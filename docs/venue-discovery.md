@@ -1,2 +1,5 @@
 # Ricerca, prenotazione e pagina locale
 Ricerca unica: unisce directory pubblicata e catalogo prenotabile, filtra al volo per nome/città/indirizzo e consente solo prenotabili. Scheda e prenotazione sono due azioni dirette; disponibilità e conferma restano sul server, fino a 8 conferma immediata, da 9 richiesta. Editor proprietario verificato dalla panoramica: presentazione, fino a tre foto JPEG ricodificate, menù testuale e una foto facoltativa. Il pubblico dell'app autenticato accede solo a schede pubblicate e locali non sospesi. Niente PDF, nessun dato reputazionale cliente in pagina. Test proprietà, visibilità e limiti; collaudo reale Safari necessario. Le recensioni reciproche reali restano separate e non ancora attive. Stripe invariato.
+
+## Menù facoltativo
+Interruttore esplicito, disattivato per impostazione predefinita anche per le schede già esistenti; contenuti conservati come bozza. La RPC pubblica non restituisce testo né foto se disattivato. L'editor proprietario li conserva. Attivazione richiede testo o foto. Indipendente da scheda e prenotazioni. PDF non implementato.
