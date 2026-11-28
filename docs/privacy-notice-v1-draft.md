@@ -32,3 +32,6 @@ Puoi chiedere accesso, rettifica, cancellazione, limitazione, portabilità ove a
 Data e versione definitiva [da stabilire]. Le modifiche significative saranno comunicate; per una nuova finalità fondata sul consenso sarà richiesta una nuova scelta. Nessuna autorizzazione retroattiva.
 
 Riferimenti: Reg. UE 2016/679 artt. 5–7, 12–14, 15–22, 25, 28, 32–36; https://eur-lex.europa.eu/eli/reg/2016/679/oj/?locale=it ; https://garanteprivacy.it/web/guest/home/docweb/-/docweb-display/docweb/9058979 .
+
+## Aggiornamento recensioni reciproche
+Le valutazioni sul cliente sono pubblicate dopo 24 ore, conservate per 12 mesi dalla pubblicazione salvo eccezioni documentate. Sono esclusi dalla consultazione ordinaria i contenuti scaduti. Il sistema mantiene edizioni già acquisite e il conteggio aggregato di valutazioni positive scadute necessario ai premi, da cancellare quando cessa la relativa finalità. La recensione sul ristorante, opzionale, è pubblicata dopo 24 ore come Ospite verificato senza esporre il nome del cliente; il locale può rispondere e gli utenti segnalare abusi. Conservazione senza scadenza automatica salvo necessità di rimozione, con riesame della finalità. La base giuridica e la completa informativa sono ancora da validare. Nessun uso dei dati di moderazione da parte di un modello esterno.

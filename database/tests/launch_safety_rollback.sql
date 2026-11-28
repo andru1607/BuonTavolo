@@ -28,6 +28,14 @@ begin
  r:=public.read_booking_reputation(b);if r->>'available'<>'true' or not exists(select 1 from jsonb_array_elements(r->'reviews') a where a->>'rating'='8') or exists(select 1 from jsonb_array_elements(r->'reviews') a where a?'comment' or a?'customer_id') then raise exception 'QA projection %',r;end if;
  perform set_config('request.jwt.claim.sub',u::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
  r:=public.my_booking_reputation_accesses();if jsonb_array_length(r)<1 then raise exception 'QA audit';end if;
+ -- Fresh, shared QR authorizes one read of the already-published source review.
+ insert into gd_private.visit_tokens(customer_id,created_at,expires_at,consumed_at,consumed_by) values(u,now()-interval '30 seconds',now()+interval '60 seconds',now()-interval '10 seconds',v) returning id into tok;
+ insert into gd_private.reputation_token_choices(token_id,chosen_at,notice_version) values(tok,now()-interval '30 seconds','sharing-v1');
+ insert into public.visits(token_id,customer_id,restaurant_id,scanned_by,guest_nickname,guest_code,visited_on,checked_in_at) values(tok,u,v,m,'QA guest','GD-QA',current_date,now()-interval '10 seconds') returning id into vi;
+ perform set_config('request.jwt.claim.sub',m::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',m,'role','authenticated')::text,true);
+ r:=public.read_shared_dinerpass_reviews(vi);if r->>'available'<>'true' or not exists(select 1 from jsonb_array_elements(r->'reviews') a where a->>'rating'='8') or exists(select 1 from jsonb_array_elements(r->'reviews') a where a?'comment' or a?'customer_id') then raise exception 'QA QR projection %',r;end if;
+ rejected:=false;begin perform public.read_shared_dinerpass_reviews(vi);exception when others then rejected:=sqlerrm='CONSULTAZIONE_GIA_ESEGUITA';end;if not rejected then raise exception 'QA QR repeat';end if;
+ perform set_config('request.jwt.claim.sub',u::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
  perform public.revoke_dinerpass_sharing();
  perform set_config('request.jwt.claim.sub',m::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',m,'role','authenticated')::text,true);
  r:=public.read_booking_reputation(b);if r->>'reason'<>'not_authorized' then raise exception 'QA global withdrawal';end if;
