@@ -28,8 +28,15 @@ begin
  insert into public.reviews(visit_id,customer_id,restaurant_id,rater_id,rating,comment,created_at,published_at) values(vi,u,source_venue,source_owner,8,'QA synthetic review',now()-interval '2 days'+interval '1 hour',now()-interval '1 day'+interval '1 hour') returning id into rv;
  rejected:=false;begin perform public.read_booking_reputation(b);exception when others then rejected:=sqlerrm='BOOKING_PROFILE_FORBIDDEN';end;if not rejected then raise exception 'QA unrelated caller allowed';end if;
  perform set_config('request.jwt.claim.sub',m::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',m,'role','authenticated')::text,true);
+ delete from gd_private.merchant_reputation_rules where restaurant_id=v;
  rejected:=false;begin perform public.read_booking_reputation(b);exception when others then rejected:=sqlerrm='REGOLE_REPUTAZIONE_DA_ACCETTARE';end;if not rejected then raise exception 'QA merchant rules bypass';end if;
  perform public.gooddiner_merchant_rules(v,true);
+ update gd_private.reputation_pilot_venues set revoked_at=now() where restaurant_id=v;
+ rejected:=false;begin perform public.read_booking_reputation(b);exception when others then rejected:=sqlerrm='LOCALE_NON_AMMESSO_AL_PILOTA';end;if not rejected then raise exception 'QA removed destination allowed';end if;
+ update gd_private.reputation_pilot_venues set revoked_at=null where restaurant_id=v;
+ update gd_private.reputation_pilot_venues set revoked_at=now() where restaurant_id=source_venue;
+ r:=public.read_booking_reputation(b);if jsonb_array_length(r->'reviews')<>0 then raise exception 'QA removed source allowed';end if;
+ update gd_private.reputation_pilot_venues set revoked_at=null where restaurant_id=source_venue;
  update gd_private.booking_reputation_grants set revoked_at=now() where booking_id=b;
  r:=public.read_booking_reputation(b);if r->>'reason'<>'not_authorized' then raise exception 'QA revoked booking';end if;
  update gd_private.booking_reputation_grants set revoked_at=null where booking_id=b;
