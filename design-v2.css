@@ -771,3 +771,14 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-back-row{margin:0 0 8px}
 .gooddiner-app .gd-back{min-height:44px;padding:6px 0!important;color:#421c39;justify-content:flex-start;text-decoration:none}
 @media(max-width:600px){.gooddiner-app .mobile-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:6px}.gooddiner-app .mobile-nav button{min-width:0;min-height:54px;gap:3px;font-size:11px;line-height:1.15;white-space:normal;padding:7px 2px;border-radius:12px}.gooddiner-app .mobile-nav button .icon{width:21px;height:21px;flex-shrink:0}.gooddiner-app .mobile-nav button.active{background:#421c39;color:white}.gooddiner-app .gd-quick-grid .btn{font-size:13px}}
+
+
+/* Compact, stable tabs for the marketing kit; preserve iOS safe-area clearance. */
+.gooddiner-app .gd-marketing-tabs{margin-bottom:18px}
+.gooddiner-app .gd-marketing-tabs .btn{min-width:0;overflow-wrap:anywhere}
+@media(max-width:600px){
+ .gooddiner-app .gd-marketing-tabs .btn{font-size:12px;padding-inline:2px}
+ .gooddiner-app .mobile-nav{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom))}
+ .gooddiner-app .mobile-spacer{height:calc(98px + env(safe-area-inset-bottom))}
+ .gooddiner-app .page-head>.btn{flex-shrink:0}
+}
