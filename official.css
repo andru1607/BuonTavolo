@@ -47,3 +47,6 @@
 
 /* Discovery and restaurant editorial content */
 .gd-discovery-card{margin:8px 0;padding:14px}.gd-discovery-card h3{margin:0 0 3px}.gd-discovery-filter{display:flex;gap:8px;align-items:center}.gd-venue-gallery{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}.gd-venue-gallery img{width:100%;height:140px;object-fit:cover;border-radius:12px}.gd-venue-gallery img:first-child{grid-column:1/-1;height:220px}.gd-venue-thumb{max-width:180px;max-height:140px;object-fit:contain;border-radius:10px}.gd-venue-menu{width:100%;height:auto;object-fit:contain;border-radius:10px}.gd-venue-text{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Shared notification center */
+.gd-notification-bell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border:1px solid currentColor;border-color:rgba(60,60,60,.15);border-radius:50%;background:transparent;color:inherit;flex-shrink:0;cursor:pointer}.gd-notification-count{position:absolute;top:-3px;right:-5px;min-width:20px;height:20px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:#a83d39;color:white;border-radius:999px;font-size:11px;font-weight:700;line-height:1}.gd-notification-count[hidden]{display:none}
