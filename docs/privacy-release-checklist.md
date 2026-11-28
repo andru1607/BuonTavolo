@@ -40,3 +40,6 @@ La durata delle recensioni personali torna a 12 mesi, salvo eccezioni documentat
 
 ## Ciclo tecnico recensioni
 Backend reciproco, 24 ore, scadenza annuale e console moderazione implementati. Collaudare flusso UI su account autorizzati. Nessuna approvazione DPIA implicita; condivisione inter-locale rimane chiusa. Non trattare esito age_check come autodichiarazione.
+
+## Cinque decisioni confermate il 28/11/2026
+Consenso distinto, accordi con i locali, supervisione umana assistita, tempi di conservazione proposti, pilota limitato confermati. Consultare docs/controlled-reputation-pilot.md per implementazione e condizioni residue. Non serve riconfermare le decisioni.

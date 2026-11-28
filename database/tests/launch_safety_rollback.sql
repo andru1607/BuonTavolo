@@ -19,6 +19,8 @@ begin
  rejected:=false;begin perform public.set_booking_reputation_choice(b,true,'booking-reputation-v1');exception when others then rejected:=sqlerrm='BOOKING_PROFILE_DISABLED';end;if not rejected then raise exception 'QA release not disabled';end if;
  update gd_private.booking_reputation_release set enabled=true,approved_at=now()-interval '3 days',notice_version='booking-reputation-v1';
  update gd_private.reputation_release set enabled=true,approved_at=now()-interval '3 days',approved_notice_version='sharing-v1';
+ insert into gd_private.merchant_reputation_rules(restaurant_id,version,accepted_by) values(v,'merchant-reputation-rules-v1',m),(source_venue,'merchant-reputation-rules-v1',source_owner);
+ insert into gd_private.reputation_pilot_venues(restaurant_id,admitted_by,evidence) values(v,op,'QA destination training verified'),(source_venue,op,'QA source training verified');
  r:=public.set_booking_reputation_choice(b,true,'booking-reputation-v1');if r->>'allowed'<>'true' then raise exception 'QA grant';end if;
  insert into gd_private.visit_tokens(customer_id,created_at,expires_at,consumed_at,consumed_by) values(u,now()-interval '2 days',now()-interval '2 days'+interval '1 minute',now()-interval '2 days'+interval '30 seconds',source_venue) returning id into tok;
  insert into gd_private.reputation_token_choices(token_id,chosen_at,notice_version) values(tok,now()-interval '2 days','sharing-v1');
