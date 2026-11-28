@@ -21,3 +21,11 @@ Non pubblicare questi testi come versione definitiva prima della verifica dell'i
 
 ## Anteprima funzionale
 QR normale e QR condiviso sono provabili nell’anteprima isolata con token DEMO-ONLY non validi per check-in reali. L’anteprima cliente contiene una prenotazione fittizia e permette di simulare autorizzazione e revoca. Nessuna chiamata di scrittura al database; gate di produzione invariati. Non costituisce approvazione DPIA.
+
+## Decisioni operative confermate dal titolare — 28/11/2026
+- Esito 18+ verificato da operatore con metodo proporzionato, senza documenti archiviati.
+- Recensioni conservate 12 mesi salvo necessità documentate; nessuna cancellazione reale fino al collaudo di dipendenze, premi, eccezioni e backup.
+- DinerPass acquisiti conservati: tabella unlocks separata, non dipende dalle recensioni per le edizioni già sbloccate.
+- Consenso distinto per ricevere nuove recensioni e condividerle; revocabile, prenotazioni e presenze ordinarie indipendenti.
+- Moderazione assistita dall'AI, decisioni umane e sospensione per violazioni.
+Migrazione gooddiner_review_eligibility.sql: registra consensi separati, esito 18+ e audit; impedisce nuove recensioni prive dei requisiti prima della visita e impedisce nuovi grant di condivisione non idonei. Richiede verifica di installazione e aggiornamento dei vecchi test SQL sintetici che non creavano consensi. La verifica umana di età deve essere organizzata e collaudata; non dichiararla completata. Nessuna apertura della condivisione, nessuna modifica Stripe. 
