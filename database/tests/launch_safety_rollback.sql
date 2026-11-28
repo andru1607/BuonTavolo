@@ -25,6 +25,8 @@ begin
  insert into public.reviews(visit_id,customer_id,restaurant_id,rater_id,rating,comment,created_at,published_at) values(vi,u,v,m,8,'QA synthetic review',now()-interval '2 days'+interval '1 hour',now()-interval '1 day'+interval '1 hour') returning id into rv;
  rejected:=false;begin perform public.read_booking_reputation(b);exception when others then rejected:=sqlerrm='BOOKING_PROFILE_FORBIDDEN';end;if not rejected then raise exception 'QA unrelated caller allowed';end if;
  perform set_config('request.jwt.claim.sub',m::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',m,'role','authenticated')::text,true);
+ rejected:=false;begin perform public.read_booking_reputation(b);exception when others then rejected:=sqlerrm='REGOLE_REPUTAZIONE_DA_ACCETTARE';end;if not rejected then raise exception 'QA merchant rules bypass';end if;
+ perform public.gooddiner_merchant_rules(v,true);
  r:=public.read_booking_reputation(b);if r->>'available'<>'true' or not exists(select 1 from jsonb_array_elements(r->'reviews') a where a->>'rating'='8') or exists(select 1 from jsonb_array_elements(r->'reviews') a where a?'comment' or a?'customer_id') then raise exception 'QA projection %',r;end if;
  perform set_config('request.jwt.claim.sub',u::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
  r:=public.my_booking_reputation_accesses();if jsonb_array_length(r)<1 then raise exception 'QA audit';end if;
