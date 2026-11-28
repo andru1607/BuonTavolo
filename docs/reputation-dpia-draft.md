@@ -32,3 +32,6 @@ Il QR normale registra la visita. Il QR facoltativo con condivisione permette al
 - [ ] Solo dopo esito documentato, approvazione esplicita e versione informativa definitiva: attivare i due gate. Fino ad allora anche le recensioni private richiedono la propria validazione prima dell'uso commerciale.
 
 Fonti: https://eur-lex.europa.eu/legal-content/IT/TXT/?uri=CELEX:32016R0679 ; https://www.garanteprivacy.it/valutazione-d-impatto-della-protezione-dei-dati-dpia- ; https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9058979 ; https://www.edpb.europa.eu/sme/be-compliant/process-personal-data-lawfully_en
+
+## Decisione del titolare — 28 novembre 2026
+Confermate tutte le otto regole operative: condivisione volontaria, soli ristoratori verificati, visite effettive, divieto di discriminazione ed esclusione basata sulla reputazione anche manuale, contestazione e revoca, finestra 12 mesi, maggiorenni, assistenza alla gestione delle richieste. L'assistente può preparare istruttorie, verifiche tecniche e bozze; il titolare o un incaricato umano autorizzato decide e risponde agli interessati. Non equivale ad approvazione DPIA né a prova di efficacia delle misure. Restano da validare la proporzionalità, basi giuridiche e trasferimenti, verifica età, retention effettiva, efficacia delle misure e rischio residuo (artt. 35–36 GDPR). Nessuna modifica ai gate.

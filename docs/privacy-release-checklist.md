@@ -4,7 +4,8 @@ Stato: bozza per revisione, non autorizzazione. Stripe escluso.
 - [ ] Verificare se occorre DPO e se sono necessari ulteriori recapiti per obblighi commerciali distinti.
 - [ ] Definire ruoli dei locali, accordi, finalità e basi giuridiche; verificare DPA, subfornitori, trasferimenti.
 - [ ] Approvare DPIA prima del trattamento ad alto rischio; valutare consultazione preventiva art. 36 se permane rischio elevato. Includere scoring, discriminazione, minori, coercizione, copie esterne, contestazioni, Rewards.
-- [ ] Approvare regole dei locali: niente penalizzazione per mancato consenso, niente liste nere o uso secondario; solo fatti osservabili; prevedere sospensione per abuso e revisione umana.
+- [x] Regole operative di prodotto confermate dal titolare il 28/11/2026: consenso volontario, soli locali verificati e visite effettive, divieto di discriminazione/esclusione reputazionale, revoca e contestazione, visibilità 12 mesi, maggiorenni, assistenza alla moderazione.
+- [ ] Attuare regole nei contratti dei locali, verifica proporzionata della maggiore età, sospensione per abuso, revisione umana effettiva; nessuna delega giuridica a un assistente AI.
 - [ ] Approvare tempi di conservazione per ciascuna categoria, implementare job verificati, gestione backup e compatibilità dei traguardi; testare diritti e revoca.
 - [ ] Designare operatore assistenza/moderazione, recapito, procedura, controllo richieste e tempi.
 - [ ] Pubblicare informativa definitiva e aggiornare scelta di registrazione, QR e prenotazione con versioni esatte; nessuna checkbox preselezionata, scelta distinta per ogni condivisione, nessun consenso retroattivo.
