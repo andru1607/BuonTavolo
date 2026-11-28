@@ -43,3 +43,6 @@ Backend reciproco, 24 ore, scadenza annuale e console moderazione implementati. 
 
 ## Cinque decisioni confermate il 28/11/2026
 Consenso distinto, accordi con i locali, supervisione umana assistita, tempi di conservazione proposti, pilota limitato confermati. Consultare docs/controlled-reputation-pilot.md per implementazione e condizioni residue. Non serve riconfermare le decisioni.
+
+## Sei approvazioni definitive
+Registrate tutte le sei approvazioni condizionate. Evidenze fornitori e condizioni di rilascio: docs/reputation-release-evidence-final.md. Nessuna ulteriore approvazione di prodotto richiesta.
