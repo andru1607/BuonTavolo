@@ -1,0 +1,34 @@
+# GoodDiner — Informativa sul trattamento dei dati personali
+**Bozza v1, 28 novembre 2026. Non pubblicare come informativa definitiva.** I campi tra parentesi quadre e le basi giuridiche proposte devono essere verificati dal titolare prima del rilascio. La bozza non autorizza l'attivazione dei gate.
+
+## 1. Chi tratta i dati
+Il titolare del trattamento per il servizio GoodDiner è [nome e cognome o denominazione del soggetto effettivo], con recapito [indirizzo professionale], email per i diritti [indirizzo email presidiato]. Responsabile della protezione dei dati (DPO), se designato: [contatto]. I ristoratori trattano i dati delle proprie prenotazioni, visite e valutazioni; la ripartizione delle responsabilità e l'eventuale contitolarità devono essere definite secondo le effettive finalità e rese note prima dell'attivazione.
+
+## 2. Dati, provenienza e finalità
+Raccogliamo da te email, nickname, identificativo account, scelte privacy, dati delle prenotazioni (nome, locale, orario, coperti, stato), richieste di assistenza, dati necessari per DinerPass e premi. Il ristorante registra le visite confermate e attribuisce le valutazioni; queste includono voto, commento, data e locale autore. Il servizio registra token temporanei, eventi tecnici, accessi alle valutazioni condivise e azioni di sicurezza. Gli eventuali referral identificano il locale di provenienza; una registrazione non certifica una visita. Non fornire dati sanitari, religiosi, politici o altre informazioni sensibili nei commenti. L'email non è mostrata ai ristoratori per consultare il DinerPass.
+
+## 3. Finalità e basi giuridiche proposte
+- Account, prenotazioni e presenze richieste dall'utente: esecuzione del servizio (art. 6.1.b GDPR), limitatamente ai dati necessari.
+- Collezione DinerPass e buoni richiesti: esecuzione del programma, secondo condizioni da validare; il locale aderente applica l'offerta scelta. Il conteggio dei traguardi non determina l'ammissione al ristorante.
+- Valutazioni private e contestazioni: [base giuridica da determinare separatamente dopo valutazione di necessità, proporzionalità e bilanciamento]. Non presumere che il contratto giustifichi ogni valutazione.
+- Condivisione tra locali: consenso specifico e revocabile (art. 6.1.a), subordinato alla valutazione che la scelta sia davvero libera e all'approvazione DPIA. Il consenso preliminare alla registrazione non autorizza la condivisione.
+- Protezione account, prevenzione abusi, registri accesso e sicurezza: [interesse legittimo documentato e bilanciato / obblighi applicabili]; gestione richieste di diritti: obbligo giuridico ove applicabile.
+- Marketing commerciale: non autorizzato dall'accettazione del servizio; eventuali comunicazioni promozionali facoltative richiedono una base distinta. Stripe live escluso da questa versione.
+
+## 4. Recensioni e condivisione facoltativa
+Le valutazioni private sono accessibili al cliente interessato e al locale autore. Il QR ordinario non condivide lo storico. Se scegli il QR con condivisione, un locale verificato che conferma la visita può consultare, una sola volta entro cinque minuti, fino a 30 valutazioni autorizzate degli ultimi 12 mesi; la schermata è temporanea. La scelta autorizza anche l'inclusione della futura valutazione della visita nello storico condivisibile. Per una prenotazione online futura puoi dare un'autorizzazione distinta al solo ristorante destinatario, revocabile prima della consultazione. Sono mostrati soltanto nome del locale, voto e data, mai commenti liberi o punteggi aggregati. Non sono condivise le valutazioni raccolte come private o contestate in attesa/accolte, né quelle anteriori alla data di approvazione. La condivisione non è una condizione per prenotare, accedere o utilizzare il servizio. Non è consentito utilizzare i dati per liste nere, discriminazioni, ritorsioni, marketing, decisioni automatiche di ammissione o diffusione a terzi.
+Puoi revocare il consenso nel Profilo o per la singola prenotazione. La revoca impedisce nuove consultazioni, non annulla quelle legittimamente già avvenute. Puoi consultare il registro degli accessi e contestare una valutazione. Le decisioni sui ricorsi sono umane.
+
+## 5. Destinatari e trasferimenti
+Personale autorizzato, ristoratori nei limiti appena indicati, fornitori necessari: Supabase (autenticazione/database, progetto UE), Vercel (hosting) e [eventuali ulteriori fornitori effettivi, posta e antiabuso]. [Verificare accordi art. 28, subresponsabili, paesi di trattamento, garanzie per trasferimenti extra SEE e modalità di accesso alle garanzie.] Non vendiamo né rendiamo pubblico lo storico delle valutazioni. Autorità competenti possono ricevere dati quando richiesto dalla legge.
+
+## 6. Conservazione
+La finestra di condivisione di 12 mesi è già un limite applicativo, non una cancellazione fisica. Tempi proposti da approvare e implementare: account fino a chiusura o 24 mesi di inattività previo avviso; prenotazioni e visite 12 mesi dall'evento; valutazioni 12 mesi dalla pubblicazione; log degli accessi 12 mesi; ticket 12 mesi dalla chiusura; token scaduti 7 giorni; backup a rotazione [durata effettiva del fornitore]; prove del consenso e contestazioni [durata giustificata e documentata]. Eccezioni solo per obblighi o controversie effettive con accesso limitato. Stabilire compatibilità con traguardi e premi e implementare procedure di cancellazione/anomizzazione prima della pubblicazione; non affermare che questi tempi siano già operativi.
+
+## 7. Diritti, sicurezza ed età
+Puoi chiedere accesso, rettifica, cancellazione, limitazione, portabilità ove applicabile, opposizione nei casi previsti e revoca del consenso. Usa Profilo > Privacy oppure scrivi al recapito del titolare indicato sopra; rispondiamo entro un mese, fatte salve le proroghe previste dal GDPR. Puoi presentare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it). I dati indispensabili sono necessari per il servizio richiesto; il rifiuto della condivisione facoltativa non comporta svantaggi. Sono previste misure di controllo accessi, sessioni e token, registri e gestione delle contestazioni. L'accesso ai servizi reputazionali è proposto per maggiorenni; verificare e implementare una misura di età proporzionata prima del rilascio. Non adottiamo decisioni di accesso automatizzate basate sulle valutazioni. L'attribuzione automatica di traguardi/premi segue le soglie del programma.
+
+## 8. Aggiornamenti
+Data e versione definitiva [da stabilire]. Le modifiche significative saranno comunicate; per una nuova finalità fondata sul consenso sarà richiesta una nuova scelta. Nessuna autorizzazione retroattiva.
+
+Riferimenti: Reg. UE 2016/679 artt. 5–7, 12–14, 15–22, 25, 28, 32–36; https://eur-lex.europa.eu/eli/reg/2016/679/oj/?locale=it ; https://garanteprivacy.it/web/guest/home/docweb/-/docweb-display/docweb/9058979 .

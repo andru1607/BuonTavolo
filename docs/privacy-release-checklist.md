@@ -1,0 +1,18 @@
+# GoodDiner — Checklist di rilascio privacy (28/11/2026)
+Stato: bozza per revisione, non autorizzazione. Stripe escluso.
+- [ ] Confermare soggetto titolare, recapito professionale, email diritti e DPO se applicabile; non inserire dati personali non confermati nel repository pubblico.
+- [ ] Definire ruoli dei locali, accordi, finalità e basi giuridiche; verificare DPA, subfornitori, trasferimenti.
+- [ ] Approvare DPIA prima del trattamento ad alto rischio; valutare consultazione preventiva art. 36 se permane rischio elevato. Includere scoring, discriminazione, minori, coercizione, copie esterne, contestazioni, Rewards.
+- [ ] Approvare regole dei locali: niente penalizzazione per mancato consenso, niente liste nere o uso secondario; solo fatti osservabili; prevedere sospensione per abuso e revisione umana.
+- [ ] Approvare tempi di conservazione per ciascuna categoria, implementare job verificati, gestione backup e compatibilità dei traguardi; testare diritti e revoca.
+- [ ] Designare operatore assistenza/moderazione, recapito, procedura, controllo richieste e tempi.
+- [ ] Pubblicare informativa definitiva e aggiornare scelta di registrazione, QR e prenotazione con versioni esatte; nessuna checkbox preselezionata, scelta distinta per ogni condivisione, nessun consenso retroattivo.
+- [ ] Eseguire test con account autorizzati, Safari iPhone, accesso inter-locale, revoca, nessuna divulgazione dei dati preesistenti, contestazioni; verificare antiabuso e approvazione.
+- [ ] Solo dopo tutti i controlli e decisione documentata, allineare gate server e browser reputazione QR e prenotazioni, verificare data/versione e monitoraggio. Nessun cambio Stripe.
+- [ ] Form contatti commerciali: recapito e informativa specifica, anti-bot e endpoint pronti; non aprire prima.
+ 
+## Testo breve proposto per UI (non approvato)
+Registrazione: “Ho letto l'informativa privacy” separato da “Accetto le condizioni del servizio”. Nessuna autorizzazione generale alla condivisione. Eventuale marketing separato e facoltativo.
+QR: “Condividi solo se lo desideri. Il locale potrà consultare voto, data e nome dei locali delle visite già autorizzate. Anche la valutazione di questa visita potrà essere condivisa in futuro. Puoi revocare la scelta dal Profilo. Il QR normale funziona ugualmente.”
+Prenotazione: “Autorizzo solo il locale di questa prenotazione a consultare le mie valutazioni già condivisibili. Non è necessario per prenotare. Posso revocare l'autorizzazione.”
+Non pubblicare questi testi come versione definitiva prima della verifica dell'informativa, della libertà della scelta e del processo tecnico.
