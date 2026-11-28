@@ -1,10 +1,14 @@
 -- Transactional fixture, never persists synthetic reviews or support requests.
-begin;
 do $qa$
-declare u uuid; m uuid; v uuid; b uuid; tok uuid; vi uuid; rv uuid; d date; r jsonb; rejected boolean; n int; x uuid;
+declare u uuid:=gen_random_uuid(); m uuid:=gen_random_uuid(); v uuid; op uuid:=gen_random_uuid(); b uuid; tok uuid; vi uuid; rv uuid; d date; r jsonb; rejected boolean; n int; x uuid;
 begin
- select id,owner_id into strict v,m from public.restaurants where verified_at is not null and suspended_at is null limit 1;
- select p.id into strict u from public.profiles p join auth.users a on a.id=p.id where a.email_confirmed_at is not null and not exists(select 1 from public.restaurants rr where rr.owner_id=p.id) limit 1;
+ begin
+ perform set_config('gooddiner.test_fixture','enabled',true);
+ insert into auth.users(id,aud,role,email,raw_user_meta_data,email_confirmed_at,is_anonymous,created_at,updated_at)
+ select i,'authenticated','authenticated','qa-launch-'||i||'@example.invalid',jsonb_build_object('nickname','QA launch'),now(),false,now(),now() from unnest(array[u,m,op]) i;
+ insert into public.restaurants(owner_id,name,city,verified_at) values(m,'QA launch venue','Garda',now()) returning id into v;
+ insert into gd_private.booking_settings(restaurant_id) values(v) on conflict do nothing;
+ insert into gd_studio_private.operators(user_id) values(op);
  d:=(now() at time zone 'Europe/Rome')::date+20;
  update gd_private.booking_settings set enabled=true,online_paused=false,capacity=180,duration_minutes=60,max_party=30,service_windows=jsonb_build_array(jsonb_build_object('day',extract(isodow from d)::int,'from','11:00','to','15:00')) where restaurant_id=v;
  delete from gd_private.booking_day_overrides where restaurant_id=v and day=d;
@@ -30,7 +34,7 @@ begin
  r:=public.gooddiner_support('create','{"category":"technical","message":"QA synthetic support request"}');select id into x from gd_private.support_requests where requester_id=u and message='QA synthetic support request';if x is null or not exists(select 1 from jsonb_array_elements(r) a where a->>'id'=x::text) then raise exception 'QA support creation';end if;
  perform set_config('request.jwt.claim.sub',m::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',m,'role','authenticated')::text,true);
  r:=public.gooddiner_support('list','{}');if exists(select 1 from jsonb_array_elements(r) a where a->>'id'=x::text) then raise exception 'QA support cross-account leakage';end if;
- select user_id into strict m from gd_studio_private.operators limit 1;
+ m:=op;
  perform set_config('request.jwt.claim.sub',u::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
  if not exists(select 1 from gd_studio_private.operators where user_id=u) then
  rejected:=false;begin perform public.gooddiner_support('operator_list','{}');exception when others then rejected:=sqlerrm='SUPPORT_OPERATOR_FORBIDDEN';end;if not rejected then raise exception 'QA operator authorization failed';end if;
@@ -41,5 +45,5 @@ begin
  perform set_config('request.jwt.claim.sub',u::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
  r:=public.gooddiner_support('list','{}');if not exists(select 1 from jsonb_array_elements(r) a where a->>'id'=x::text and a->>'status'='resolved' and a->>'reply'='QA operator response') then raise exception 'QA reply not visible';end if;
  if has_table_privilege('authenticated','gd_private.booking_reputation_grants','SELECT') or has_table_privilege('authenticated','gd_private.support_requests','SELECT') or has_function_privilege('anon','public.read_booking_reputation(uuid)','EXECUTE') then raise exception 'QA exposed private data';end if;
-end $qa$;
-rollback;
+raise exception 'ROLLBACK_LAUNCH_QA'; exception when others then if sqlerrm<>'ROLLBACK_LAUNCH_QA' then raise; end if; end; end $qa$;
+
