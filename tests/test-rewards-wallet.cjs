@@ -12,5 +12,5 @@ assert.match(sql,/gd_reward_one_per_visit unique\(redeemed_visit_id\)/);
 assert.match(sql,/customer_id=confirmed_visit.customer_id and reward_restaurant_id=venue/);
 assert.match(sql,/voucher.status<>'available'/);
 assert.match(sql,/rewards_enabled boolean not null default false/);
-assert.match(cfg,/rewardsEnabled: false/);
+assert.match(cfg,/rewardsEnabled: true/);
 console.log('PASS: reward wallet, participant offer, owner-bound claim and redemption, launch gate');
