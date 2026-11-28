@@ -1,0 +1,1 @@
+create function public.my_review_reward_progress() returns bigint language sql stable security definer set search_path='' as $$ select gd_private.reward_positive_count(auth.uid()) where auth.uid() is not null $$; revoke all on function public.my_review_reward_progress() from public,anon,authenticated; grant execute on function public.my_review_reward_progress() to authenticated;
