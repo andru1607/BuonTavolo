@@ -32,3 +32,6 @@ Migrazione gooddiner_review_eligibility.sql: registra consensi separati, esito 1
 
 ## Revisione del titolare: durata e reciprocità
 La cancellazione generalizzata a 12 mesi non è più la regola di prodotto confermata. Sospendere l'implementazione di job distruttivi e riesaminare necessità e durata legittima nella DPIA. La finestra di consultazione di 12 mesi resta invariata. Nuovo requisito: recensione cliente verso ristorante dopo presenza confermata. Specifica e decisioni aperte: docs/reciprocal-reviews.md. Nessun gate modificato.
+
+## Reciprocità e ritardo confermati
+Il titolare approva pubblicazione dopo 24 ore e scheda del locale. Interpretazione: dall'invio, senza anticipazione. Anteprima isolata implementata. Backend deve differire anche conteggi e premi, preservare storico preesistente, verificare moderazione e informativa; gate reali invariati.
