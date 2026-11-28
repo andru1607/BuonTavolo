@@ -29,3 +29,6 @@ QR normale e QR condiviso sono provabili nell’anteprima isolata con token DEMO
 - Consenso distinto per ricevere nuove recensioni e condividerle; revocabile, prenotazioni e presenze ordinarie indipendenti.
 - Moderazione assistita dall'AI, decisioni umane e sospensione per violazioni.
 Migrazione gooddiner_review_eligibility.sql: registra consensi separati, esito 18+ e audit; impedisce nuove recensioni prive dei requisiti prima della visita e impedisce nuovi grant di condivisione non idonei. Richiede verifica di installazione e aggiornamento dei vecchi test SQL sintetici che non creavano consensi. La verifica umana di età deve essere organizzata e collaudata; non dichiararla completata. Nessuna apertura della condivisione, nessuna modifica Stripe. 
+
+## Revisione del titolare: durata e reciprocità
+La cancellazione generalizzata a 12 mesi non è più la regola di prodotto confermata. Sospendere l'implementazione di job distruttivi e riesaminare necessità e durata legittima nella DPIA. La finestra di consultazione di 12 mesi resta invariata. Nuovo requisito: recensione cliente verso ristorante dopo presenza confermata. Specifica e decisioni aperte: docs/reciprocal-reviews.md. Nessun gate modificato.
