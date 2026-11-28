@@ -8,10 +8,10 @@ async function run(source){
  const passed=[],check=(label,v)=>{if(!v)throw Error(label);passed.push(label)};
  const next=new Date(Date.now()+3600000).toISOString(),past=new Date(Date.now()-3600000).toISOString();
  const users=['c1','c2','c3'],venues=[{id:'v1',owner_id:'m1',name:'Locale A',verified_at:'2026-01-01'},{id:'v2',owner_id:'m2',name:'Locale B',verified_at:'2026-01-01'},{id:'v3',owner_id:'m3',name:'Locale C',verified_at:'2026-01-01'}];
- const bookings=[['b1','v1','c1','online','confirmed',next],['b2','v2','c1','online','pending',next],['b3','v1','c2','online','confirmed',next],['b4','v2','c3','online','confirmed',next],['b5','v1',null,'phone','confirmed',next],['b6','v1','c1','online','cancelled',next],['b7','v1','c1','online','confirmed',past],['b8','v3','c3','online','confirmed',next]].map(([id,restaurant_id,customer_id,source,status,starts_at])=>({id,restaurant_id,customer_id,source,status,starts_at,booking_name:'Ospite '+(customer_id||'manuale'),restaurant_name:venues.find(v=>v.id===restaurant_id).name,party:2}));
+ const bookings=[['b1','v1','c1','online','confirmed',next],['b2','v2','c1','online','confirmed',next],['b9','v2','c1','online','pending',next],['b3','v1','c2','online','confirmed',next],['b4','v2','c3','online','confirmed',next],['b5','v1',null,'phone','confirmed',next],['b6','v1','c1','online','cancelled',next],['b7','v1','c1','online','confirmed',past],['b8','v3','c3','online','confirmed',next]].map(([id,restaurant_id,customer_id,source,status,starts_at])=>({id,restaurant_id,customer_id,source,status,starts_at,booking_name:'Ospite '+(customer_id||'manuale'),restaurant_name:venues.find(v=>v.id===restaurant_id).name,party:2}));
  const reviewData={c1:[{restaurant:'Locale storico A',rating:9,date:'2026-11-25'},{restaurant:'Locale storico B',rating:8,date:'2026-11-24'},{restaurant:'Voto contestato',rating:2,date:'2026-11-23',contested:true}],c2:[{restaurant:'Storico C2',rating:7,date:'2026-11-25'}],c3:[]};
  const grants=new Set(),audit=[],calls=[];let enabled=true;
- const eligible=b=>b&&b.source==='online'&&['pending','confirmed'].includes(b.status)&&Date.parse(b.starts_at)>Date.now();
+ const eligible=b=>b&&b.source==='online'&&b.status==='confirmed'&&Date.parse(b.starts_at)>Date.now();
  function session(uid,merchant=false,flag=true){
   const app={innerHTML:'',classList:{toggle(){}}},toast={textContent:''},handlers={},timers=new Map();let t=0;
   const doc={hidden:false,getElementById:id=>id==='app'?app:id==='toast'?toast:null,addEventListener:(n,fn)=>handlers[n]=fn};
@@ -43,7 +43,7 @@ async function run(source){
  await read(m1,'b1');check('M1 sees C1 authorized ratings',m1.st.sharedReputation?.reviews.length===2);
  check('Contested rating excluded by simulated policy',!m1.app.innerHTML.includes('Voto contestato'));
  await read(m2,'b2');check('M2 cannot reuse consent for other reservation',!m2.st.sharedReputation&&m2.toast.textContent.includes('non ha autorizzato'));
- const n=calls.length;await read(m2,'b1');await read(m1,'b5');await read(m1,'b6');await read(m1,'b7');check('Other venue, manual, cancelled and expired blocked before RPC',calls.length===n);
+ const n=calls.length;await read(m2,'b9');await a.gd.setBookingProfileChoice('b9',true);check('Pending booking cannot be used to read or grant',calls.length===n&&!grants.has('b9'));await read(m2,'b1');await read(m1,'b5');await read(m1,'b6');await read(m1,'b7');check('Other venue, manual, cancelled and expired blocked before RPC',calls.length===n);
  await read(m1,'b3');check('C2 not authorized',!m1.st.sharedReputation);
  await b.gd.setBookingProfileChoice('b3',true);await read(m1,'b3');check('C2 distinct history',m1.st.sharedReputation?.reviews[0]?.restaurant==='Storico C2'&&!m1.app.innerHTML.includes('Locale storico A'));
  await c.gd.setBookingProfileChoice('b4',true);await read(m2,'b4');check('C3 authorized empty history is not negative reputation',m2.st.sharedReputation?.reviews.length===0&&m2.app.innerHTML.includes('Nessuna valutazione condivisibile'));
