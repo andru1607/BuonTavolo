@@ -17,3 +17,6 @@ Registrazione: “Ho letto l'informativa privacy” separato da “Accetto le co
 QR: “Condividi solo se lo desideri. Il locale potrà consultare voto, data e nome dei locali delle visite già autorizzate. Anche la valutazione di questa visita potrà essere condivisa in futuro. Puoi revocare la scelta dal Profilo. Il QR normale funziona ugualmente.”
 Prenotazione: “Autorizzo solo il locale di questa prenotazione a consultare le mie valutazioni già condivisibili. Non è necessario per prenotare. Posso revocare l'autorizzazione.”
 Non pubblicare questi testi come versione definitiva prima della verifica dell'informativa, della libertà della scelta e del processo tecnico.
+
+## Anteprima funzionale
+QR normale e QR condiviso sono provabili nell’anteprima isolata con token DEMO-ONLY non validi per check-in reali. L’anteprima cliente contiene una prenotazione fittizia e permette di simulare autorizzazione e revoca. Nessuna chiamata di scrittura al database; gate di produzione invariati. Non costituisce approvazione DPIA.

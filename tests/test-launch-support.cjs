@@ -7,6 +7,7 @@ function run(source,qr){
  const win={location:{search:'?gd_preview='+role,origin:'https://buontavolo.vercel.app'},GOODDINER_PUBLIC_CONFIG:{personalReviewsEnabled:true},GoodDinerAuthUX:{emailConfirmed:()=>true},scrollTo(){},confirm:()=>true};
  new Function('window','globalThis',qr)(win,win);new Function('window','document','setTimeout','clearTimeout',source)(win,doc,()=>0,()=>{});
  const gd=win.GD,click=(action,id)=>handlers.click({preventDefault(){},target:{closest:()=>({dataset:{action,id}})}});
+ if(role==='customer'){check(app.innerHTML.includes('Genera QR con condivisione'),'demo shared QR available');click('issue-shared-qr');check(gd.state.qr?.qr_token==='DEMO-ONLY-SHARED'&&gd.state.qr?.shared===true,'demo QR cannot be used as real token');click('issue-qr');check(gd.state.qr?.shared===false,'demo private QR alternative');}
  click('help');check(app.innerHTML.includes('support-form')&&app.innerHTML.includes('Risposte rapide'),role+' help and request form');
  click('support-refresh');check(app.innerHTML.includes('Nessuna richiesta inviata'),role+' empty ticket history');
  click('privacy-rights');check(app.innerHTML.includes('privacy-request-form'),role+' dedicated privacy rights');
