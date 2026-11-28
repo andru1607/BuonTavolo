@@ -9,7 +9,7 @@ async function testRecovery() {
   const app = {innerHTML: '', classList: {toggle() {}}};
   const toast = {};
   const user = {id: 'demo'};
-  const recoveryEmails = [];
+  const recoveryEmails = [], resent=[];
   let fail = true;
   let lastInsert = null;
   let profileUpdateError = null;
@@ -27,6 +27,7 @@ async function testRecovery() {
         onAuthStateChange(fn) { fn('PASSWORD_RECOVERY'); },
         getUser: async () => ({data: {user}}),
         resetPasswordForEmail: async email => { recoveryEmails.push(email); return {error:null}; },
+        resend: async payload=>{resent.push(payload);return {error:null};},
         updateUser: async () => ({error: fail ? {message: 'Errore di prova'} : null})
       },
       from: () => query
@@ -34,7 +35,7 @@ async function testRecovery() {
     window: {scrollTo() {}, GOODDINER_PUBLIC_CONFIG: {supabaseUrl: 'https://ixczkhmvbjszgmlqznlk.supabase.co', supabasePublishableKey: 'sb_publishable_test'}},
     document: {getElementById: id => id === 'app' ? app : id === 'toast' ? toast : null,
       addEventListener: (name, handler) => { events[name] = handler; }},
-    location: {origin:'https://example.test'},
+    location: {origin:'https://example.test'}, URL, URLSearchParams,
     sessionStorage: {getItem: () => null}, setTimeout() {}, clearTimeout() {}
   };
   const js = fs.readFileSync(path.join(__dirname, '../official.js'), 'utf8');
@@ -67,6 +68,18 @@ async function testRecovery() {
   assert.deepEqual(recoveryEmails, ['cliente@example.test', 'cliente@example.test']);
   gd.setView('confirm');
   assert.match(app.innerHTML, /resend-confirm-form/);
+  const restaurant='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+  const origin='https://example.test';
+  const resend=()=>events.submit({preventDefault(){},target:{id:'resend-confirm-form',elements:{email:{value:'cliente@example.test'}}}});
+  for(const channel of ['flyer','social']){
+    context.window.location={origin,search:'?gd_invite='+restaurant+'&gd_source='+channel};
+    await resend();
+    assert.equal(resent.at(-1).options.emailRedirectTo,origin+'/?gd_invite='+restaurant+'&gd_source='+channel);
+  }
+  context.window.location={origin,search:'?gd_invite=invalid&gd_source=flyer'};
+  await resend();
+  assert.equal(resent.at(-1).options.emailRedirectTo,origin+'/');
+  context.window.location={origin,search:''};
 
   gd.state.profile = {id:'demo', nickname:'Ospite', customer_code:'GD-TEST'};
   gd.state.user = {id:'demo', is_anonymous:true};
