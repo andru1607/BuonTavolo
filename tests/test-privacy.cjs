@@ -19,9 +19,10 @@ async function exercise(){
  vm.runInNewContext(exportCode,{window:exportedWindow});
  const clientData=exportedWindow.GoodDinerDataExport;
  const user={id:'customer-1',email:'client@example.test',is_anonymous:false};
- const requested=[],pages=[];
+ const requested=[],pages=[],privateCalls=[];
  const sb={
   auth:{getUser:async()=>({data:{user},error:null})},
+  async rpc(name,p){assert.equal(name,'gooddiner_export_private');assert.equal(p.p_offset,0);privateCalls.push(p.p_category);return {data:p.p_category==='bookings'?[{id:'own-booking'}]:[],error:null};},
   from(table){
     let ownField=null,ownId=null;
     return {
@@ -42,6 +43,7 @@ async function exercise(){
  assert.equal(data.visits.length,501,'all personal rows beyond 250 are exported');
  assert.deepEqual(pages,[500,1]);
  assert.equal(data.account.email,'client@example.test');
+ assert.equal(privateCalls.length,13);assert.equal(data.bookings[0].id,'own-booking');assert.ok(privateCalls.includes('push_preferences'));
  assert.equal(requested.length,6,'two visits pages plus four additional personal tables');
  assert.ok(requested.every(item=>item.ownId===user.id));
  assert.equal(requested.find(item=>item.table==='privacy_requests').ownField,'requester_id');

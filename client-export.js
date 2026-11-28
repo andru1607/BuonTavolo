@@ -40,6 +40,19 @@
       }
       result[table]=rows;
     }
+    for(const category of ["bookings","venue_reviews","privacy_choices","review_eligibility","review_consent_events","qr_sharing_choices","qr_accesses","booking_sharing_choices","booking_accesses","support","dinerpass_unlocks","reward_carry","push_preferences"]) {
+      const rows=[];
+      for(let offset=0;;offset+=pageSize){
+        const {data,error}=await sb.rpc('gooddiner_export_private',{p_category:category,p_offset:offset});
+        if(error||!Array.isArray(data))throw Error('Esportazione '+category+' non disponibile. Riprova o contatta l’assistenza.');
+        rows.push(...data);
+        if(data.length<pageSize)break;
+        if(offset>=100000)throw Error('Archivio troppo ampio: contatta l’assistenza.');
+      }
+      result[category]=rows;
+    }
+    const finalUser=await sb.auth.getUser();
+    if(finalUser.error||finalUser.data?.user?.id!==user.id)throw Error('Sessione cambiata: esportazione annullata.');
     return result;
   }
   async function download(sb,user) {
