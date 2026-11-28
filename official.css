@@ -44,3 +44,6 @@
 .room-moving .room-table{touch-action:none;cursor:grab}.room-moving .room-table.room-dragging{z-index:10;cursor:grabbing;opacity:.85;box-shadow:0 5px 20px #0004;position:relative}
 
 .report-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.report-stats .stat{min-width:0}.card progress{width:100%;height:10px;accent-color:#18584f}
+
+/* Discovery and restaurant editorial content */
+.gd-discovery-card{margin:8px 0;padding:14px}.gd-discovery-card h3{margin:0 0 3px}.gd-discovery-filter{display:flex;gap:8px;align-items:center}.gd-venue-gallery{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}.gd-venue-gallery img{width:100%;height:140px;object-fit:cover;border-radius:12px}.gd-venue-gallery img:first-child{grid-column:1/-1;height:220px}.gd-venue-thumb{max-width:180px;max-height:140px;object-fit:contain;border-radius:10px}.gd-venue-menu{width:100%;height:auto;object-fit:contain;border-radius:10px}.gd-venue-text{white-space:pre-wrap;overflow-wrap:anywhere}
