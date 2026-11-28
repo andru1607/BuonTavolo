@@ -14,3 +14,6 @@ La precedente decisione di cancellazione generalizzata a 12 mesi è da riesamina
  
 ## Stato
 Anteprima isolata cliente: form dopo visita confermata, invio simulato con timestamp +24h, scheda pubblica con dati fittizi. Backend reciproco e ritardo effettivo di entrambe le direzioni non attivati. Definire informativa e moderazione prima della pubblicazione reale. Gate condivisione reputazione cliente invariati; Stripe escluso.
+
+## Regola definitiva del titolare
+Recensioni del cliente sul locale: storico commerciale senza scadenza automatica, salvo rimozione legittima. Recensioni sul cliente: durata 12 mesi con eccezioni legali documentate, condivisibili con ristoratori verificati tramite autorizzazione; non pubbliche. Pubblicazione dopo 24 ore in entrambi i sensi. DinerPass e premi acquisiti restano. Questa decisione sostituisce la precedente proposta di storico personale senza scadenza; attuazione server da completare.

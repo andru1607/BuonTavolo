@@ -35,3 +35,5 @@ La cancellazione generalizzata a 12 mesi non è più la regola di prodotto confe
 
 ## Reciprocità e ritardo confermati
 Il titolare approva pubblicazione dopo 24 ore e scheda del locale. Interpretazione: dall'invio, senza anticipazione. Anteprima isolata implementata. Backend deve differire anche conteggi e premi, preservare storico preesistente, verificare moderazione e informativa; gate reali invariati.
+
+La durata delle recensioni personali torna a 12 mesi, salvo eccezioni documentate; le recensioni dei locali non hanno scadenza automatica, salvo rimozioni legittime. La condivisione tra locali verificati resta elemento centrale, autorizzata. Nessun job di cancellazione ancora installato.
