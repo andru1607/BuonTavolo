@@ -1,6 +1,7 @@
 # GoodDiner — Checklist di rilascio privacy (28/11/2026)
 Stato: bozza per revisione, non autorizzazione. Stripe escluso.
-- [ ] Confermare soggetto titolare, recapito professionale, email diritti e DPO se applicabile; non inserire dati personali non confermati nel repository pubblico.
+- [x] Titolare e recapito email pubblico confermati: Alexandru Tutuianu, alexandrut04@gmail.com; nessun indirizzo privato pubblicato.
+- [ ] Verificare se occorre DPO e se sono necessari ulteriori recapiti per obblighi commerciali distinti.
 - [ ] Definire ruoli dei locali, accordi, finalità e basi giuridiche; verificare DPA, subfornitori, trasferimenti.
 - [ ] Approvare DPIA prima del trattamento ad alto rischio; valutare consultazione preventiva art. 36 se permane rischio elevato. Includere scoring, discriminazione, minori, coercizione, copie esterne, contestazioni, Rewards.
 - [ ] Approvare regole dei locali: niente penalizzazione per mancato consenso, niente liste nere o uso secondario; solo fatti osservabili; prevedere sospensione per abuso e revisione umana.

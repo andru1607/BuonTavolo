@@ -10,7 +10,7 @@ function run(source,qr){
  click('help');check(app.innerHTML.includes('support-form')&&app.innerHTML.includes('Risposte rapide'),role+' help and request form');
  click('support-refresh');check(app.innerHTML.includes('Nessuna richiesta inviata'),role+' empty ticket history');
  click('privacy-rights');check(app.innerHTML.includes('privacy-request-form'),role+' dedicated privacy rights');
- click('privacy');check(app.innerHTML.includes('VERSIONE PILOTA')&&app.innerHTML.includes('Garante'),role+' accurate pilot privacy');
+ click('privacy');check(app.innerHTML.includes('VERSIONE PILOTA')&&app.innerHTML.includes('Garante'),role+' accurate pilot privacy');check(app.innerHTML.includes('Alexandru Tutuianu')&&app.innerHTML.includes('mailto:alexandrut04@gmail.com'),role+' confirmed controller and privacy contact');
  click('terms');check(app.innerHTML.includes('Regole di utilizzo')&&app.innerHTML.includes('non condizioni commerciali definitive'),role+' terms accessible');
  check(gd.client()===null,role+' no live writes in preview');
  }
