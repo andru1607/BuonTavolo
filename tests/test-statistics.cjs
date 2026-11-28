@@ -55,6 +55,8 @@ async function run(){
      if(name==='get_my_restaurant_counts')return {data:[{confirmed_visits:920,published_reviews:600,todays_visits:37}],error:null};
      if(name==='get_my_merchant_invite_status')return {data:true,error:null};
      if(name==='get_my_merchant_license')return {data:[{license_status:'trialing',active_until:'2026-12-08T10:00:00Z',is_usable:true}],error:null};
+     if(name==='gooddiner_activity_notifications')return {data:{unread:1,items:[{key:'fixture',kind:'venue_review_received',created_at:'2026-11-28T10:00:00Z',read_at:null}]},error:null};
+     if(name==='gooddiner_booking_schedule'&&args?.p_action==='notices')return {data:{unread:2,items:[],reminders:[]},error:null};
      return {error:{message:'unexpected RPC '+name}};
    }
  };
@@ -68,7 +70,8 @@ async function run(){
  const gd=ctx.window.GD;
  assert.equal(gd.state.visits.length,251,'client and merchant histories initially separated');
  assert.equal(gd.state.totals.customer.confirmed_visits,307);
- assert.deepEqual(JSON.parse(JSON.stringify(rpcCalls.map(r=>r.name))),['get_my_dinerpass_counts','get_my_restaurant_counts','get_my_merchant_license','get_my_merchant_invite_status']);
+ assert.deepEqual(JSON.parse(JSON.stringify(rpcCalls.map(r=>r.name))),['get_my_dinerpass_counts','get_my_restaurant_counts','get_my_merchant_license','get_my_merchant_invite_status','gooddiner_activity_notifications','gooddiner_booking_schedule']);
+ assert.match(app.innerHTML,/aria-label="Notifiche, 3 non lette"/,'combined notification badge');
  gd.state.side='customer';gd.state.section='pass';gd.render();
  assert.match(app.innerHTML,/<small>Visite confermate<\/small><strong>307<\/strong>/,'personal totals do not cap at 250');
  assert.match(app.innerHTML,/<small>Valutazioni positive<\/small><strong>272<\/strong>/);
