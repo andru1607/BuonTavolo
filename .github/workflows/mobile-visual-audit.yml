@@ -1,5 +1,8 @@
 name: GoodDiner mobile visual audit
 on:
+  push:
+    branches: [main]
+    paths: ['official.js', 'design-v2.css', 'official.css', 'index.html', '.github/workflows/mobile-visual-audit.yml']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -43,7 +46,7 @@ jobs:
                 page.on('pageerror',e=>errors.push(e.message));
                 await page.goto('http://127.0.0.1:8765/?gd_preview='+role,{waitUntil:'load'});
                 await page.locator('main.page').waitFor({timeout:10000});
-                const steps=role==='customer'?[['home',null],['bookings','section:bookings'],['booking-form','booking-select'],['booking-slots','submit:slots'],['booking-history','customer-booking-tab:history'],['booking-wait','customer-booking-tab:wait'],['notices','booking-notices'],['profile','section:profile'],['guide','guide-open'],['activity','section:visits'],['reviews','reviews'],['profile-return','section:profile'],['privacy-settings','profile-panel:privacy'],['account-tools','profile-panel:tools'],['collection','collection-open'],['help','help'],['privacy-rights','privacy-rights'],['account-tools-again','profile-panel:tools']]:[['overview',null],['agenda','section:bookings'],['room','room-open'],['room-list','room-view-mode:list'],['table','room-table:t1'],['schedule','booking-settings-panel'],['reception','merchant-settings-tab:options'],['notices','booking-notices'],['profile','section:profile'],['guide','guide-open'],['profile-return','section:profile'],['privacy-settings','profile-panel:privacy'],['account-tools','profile-panel:tools'],['venue-tools','venue-tools'],['home-return','section:merchant'],['marketing','marketing-open'],['profile-help','section:profile'],['tools-help','profile-panel:tools'],['help','help'],['privacy-rights','privacy-rights']];
+                const steps=role==='customer'?[['home',null],['bookings','section:bookings'],['booking-form','booking-select'],['booking-slots','submit:slots'],['booking-history','customer-booking-tab:history'],['booking-wait','customer-booking-tab:wait'],['notices','booking-notices'],['profile','section:profile'],['guide','guide-open'],['activity','section:visits'],['reviews','reviews'],['profile-return','section:profile'],['privacy-settings','profile-panel:privacy'],['account-tools','profile-panel:tools'],['collection','collection-open'],['help','help'],['privacy-rights','privacy-rights'],['account-tools-again','profile-panel:tools']]:[['overview',null],['agenda','section:bookings'],['room','room-open'],['room-list','room-view-mode:list'],['table','room-table:t1'],['schedule','booking-settings-panel'],['reception','merchant-settings-tab:options'],['notices','booking-notices'],['profile','section:profile'],['guide','guide-open'],['profile-return','section:profile'],['privacy-settings','profile-panel:privacy'],['account-tools','profile-panel:tools'],['venue-tools','venue-tools'],['home-return','section:merchant'],['marketing','marketing-open'],['marketing-results','marketing-tab:results'],['marketing-checkins','marketing-tab:checkins'],['visits-return','section:visits'],['flyer-requests','marketing-open:checkins'],['marketing-home','section:merchant'],['marketing-reopen','marketing-open'],['profile-help','section:profile'],['tools-help','profile-panel:tools'],['help','help'],['privacy-rights','privacy-rights']];
                 for(const [screen,action] of steps){
                   try{
                     if(action==='booking-notices'){await page.locator('.mobile-nav [data-section="'+(role==='merchant'?'merchant':'pass')+'"]').click({timeout:3500});}if(action){let selector;if(action==='submit:slots')selector='#booking-create-form button[value="slots"]';else if(action.startsWith('section:'))selector='.mobile-nav [data-section="'+action.split(':')[1]+'"]';else{const [a,id]=action.split(':');selector='[data-action="'+a+'"]'+(id?'[data-id="'+id+'"]':'');}await page.locator(selector+':visible').first().click({timeout:3500});}
@@ -51,8 +54,9 @@ jobs:
                     const report=await page.evaluate(()=>{
                       const root=document.documentElement,w=root.clientWidth;
                       const nav=document.querySelector('.mobile-nav'),nr=nav?.getBoundingClientRect();
+                      const navButtons=nav?.querySelectorAll('button').length,activeButtons=nav?.querySelectorAll('button[aria-current="page"]').length;
                       const visible=[...document.querySelectorAll('main button,main input,main select,.mobile-nav button')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=='hidden'});
-                      return {viewport:w,documentWidth:root.scrollWidth,overflow:root.scrollWidth>w+2,navOutside:!!nr&&(nr.left< -2||nr.right>w+2),tinyTargets:visible.filter(el=>{const r=el.getBoundingClientRect();return r.height<43.5&&el.type!=='checkbox'&&el.type!=='radio'}).map(el=>(el.textContent||el.name||el.id).trim().slice(0,60)).slice(0,15),heading:document.querySelector('main h1,main h2')?.textContent||''};
+                      return {navButtons,activeButtons,viewport:w,documentWidth:root.scrollWidth,overflow:root.scrollWidth>w+2,navOutside:!!nr&&(nr.left< -2||nr.right>w+2),tinyTargets:visible.filter(el=>{const r=el.getBoundingClientRect();return r.height<43.5&&el.type!=='checkbox'&&el.type!=='radio'}).map(el=>(el.textContent||el.name||el.id).trim().slice(0,60)).slice(0,15),heading:document.querySelector('main h1,main h2')?.textContent||''};
                     });
                     await page.screenshot({path:'mobile-audit/'+name+'-'+role+'-'+screen+'.png',fullPage:true,animations:'disabled'});
                     results.push({name,role,screen,...report,errors:[...errors]});
@@ -64,7 +68,7 @@ jobs:
             }
             fs.writeFileSync('mobile-audit/report.json',JSON.stringify(results,null,2));
             console.log('MOBILE_REPORT '+JSON.stringify(results));
-            const failures=results.filter(r=>r.error||r.overflow||r.navOutside||r.errors?.length||!r.heading);
+            const failures=results.filter(r=>r.error||r.overflow||r.navOutside||r.navButtons!==4||r.activeButtons!==1||r.errors?.length||!r.heading);
             console.log('MOBILE_SUMMARY '+JSON.stringify({screens:results.length,failures:failures.length,touchWarnings:results.filter(r=>r.tinyTargets?.length).length}));
             if(failures.length||results.some(r=>r.tinyTargets?.length))process.exitCode=1;
           })().catch(e=>{console.error(e);process.exitCode=1});
