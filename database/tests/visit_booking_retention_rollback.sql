@@ -1,0 +1,37 @@
+do $qa$
+declare u uuid:=gen_random_uuid();m uuid:=gen_random_uuid();op uuid:=gen_random_uuid();v uuid;tok uuid;old_visit uuid;held_visit uuid;new_visit uuid;old_booking uuid;held_booking uuid;new_booking uuid;rv uuid;w uuid;j jsonb;passcode text;
+begin begin
+perform set_config('gooddiner.test_fixture','enabled',true);
+insert into auth.users(id,aud,role,email,raw_user_meta_data,email_confirmed_at,is_anonymous,created_at,updated_at) select i,'authenticated','authenticated','qa-retention-'||i||'@example.invalid',jsonb_build_object('nickname','QA retention'),now(),false,now(),now() from unnest(array[u,m,op]) i;
+insert into gd_studio_private.operators(user_id) values(op);
+insert into public.restaurants(owner_id,name,city,verified_at) values(m,'QA retention venue','Garda',now()) returning id into v;
+insert into gd_private.booking_settings(restaurant_id) values(v) on conflict do nothing;
+update gd_private.booking_settings set enabled=true,online_paused=false,capacity=100,max_party=30,duration_minutes=60,service_windows=(select jsonb_agg(jsonb_build_object('day',d,'from','11:00','to','15:00')) from generate_series(1,7) d) where restaurant_id=v;
+insert into gd_private.visit_tokens(customer_id,created_at,expires_at,consumed_at,consumed_by) values(u,now()-interval '14 months',now()-interval '14 months'+interval '90 seconds',now()-interval '14 months'+interval '10 seconds',v) returning id into tok;
+insert into public.visits(token_id,customer_id,restaurant_id,scanned_by,guest_nickname,guest_code,visited_on,checked_in_at) values(tok,u,v,m,'QA guest','GD-QA',(now()-interval '14 months')::date,now()-interval '14 months'+interval '10 seconds') returning id into old_visit;
+insert into gd_private.venue_reviews(visit_id,customer_id,restaurant_id,rating,comment,created_at,publish_at) values(old_visit,u,v,8,'QA permanent venue review',now()-interval '13 months',now()-interval '13 months'+interval '24 hours') returning id into rv;
+insert into public.vouchers(customer_id,milestone,status,reward_restaurant_id,discount_percent,redeemed_at,redeemed_visit_id) values(u,10,'redeemed',v,10,now()-interval '14 months',old_visit) returning id into w;
+select c.code into passcode from gd_private.dinerpass_catalog c where c.enabled order by c.code limit 1;
+insert into gd_private.dinerpass_unlocks(customer_id,code) values(u,passcode) on conflict do nothing;
+insert into gd_private.visit_tokens(customer_id,created_at,expires_at,consumed_at,consumed_by) values(u,now()-interval '13 months',now()-interval '13 months'+interval '90 seconds',now()-interval '13 months'+interval '10 seconds',v) returning id into tok;
+insert into public.visits(token_id,customer_id,restaurant_id,scanned_by,guest_nickname,guest_code,visited_on,checked_in_at) values(tok,u,v,m,'QA guest','GD-QA',(now()-interval '13 months')::date,now()-interval '13 months'+interval '10 seconds') returning id into held_visit;
+insert into gd_private.visit_tokens(customer_id,created_at,expires_at,consumed_at,consumed_by) values(u,now()-interval '1 day',now()-interval '1 day'+interval '90 seconds',now()-interval '1 day'+interval '10 seconds',v) returning id into tok;
+insert into public.visits(token_id,customer_id,restaurant_id,scanned_by,guest_nickname,guest_code,visited_on,checked_in_at) values(tok,u,v,m,'QA guest','GD-QA',current_date-1,now()-interval '1 day'+interval '10 seconds') returning id into new_visit;
+insert into gd_private.bookings(restaurant_id,customer_id,booking_name,starts_at,party,status,created_at,updated_at) values(v,u,'QA old',((now()-interval '14 months')::date+time '12:00') at time zone 'Europe/Rome',2,'completed',now()-interval '14 months',now()-interval '14 months') returning id into old_booking;
+insert into gd_private.bookings(restaurant_id,customer_id,booking_name,starts_at,party,status,created_at,updated_at) values(v,u,'QA held',((now()-interval '13 months')::date+time '12:00') at time zone 'Europe/Rome',2,'cancelled',now()-interval '13 months',now()-interval '13 months') returning id into held_booking;
+insert into gd_private.bookings(restaurant_id,customer_id,booking_name,starts_at,party,status,created_at,updated_at) values(v,u,'QA new',((now()-interval '1 day')::date+time '12:00') at time zone 'Europe/Rome',2,'completed',now()-interval '1 day',now()-interval '1 day') returning id into new_booking;
+update gd_private.bookings set status='completed',updated_at=now()-interval '14 months' where id=old_booking;
+update gd_private.bookings set status='cancelled',updated_at=now()-interval '13 months' where id=held_booking;
+update gd_private.bookings set status='completed',updated_at=now()-interval '1 day' where id=new_booking;
+insert into gd_private.booking_changes(booking_id,actor_id,created_at) values(old_booking,m,now()-interval '14 months');
+perform set_config('request.jwt.claim.sub',op::text,true);
+perform public.gooddiner_retention_hold('visit',held_visit::text,'QA legal evidence hold',now()+interval '1 month');
+perform public.gooddiner_retention_hold('booking',held_booking::text,'QA legal evidence hold',now()+interval '1 month');
+j:=gd_private.cleanup_visit_booking_retention(false,100);
+if not exists(select 1 from public.visits where id=old_visit) or not exists(select 1 from gd_private.bookings where id=old_booking) then raise exception 'FAIL dry run deletes';end if;
+j:=gd_private.cleanup_visit_booking_retention(true,100);
+if exists(select 1 from public.visits where id=old_visit) or exists(select 1 from gd_private.bookings where id=old_booking) or exists(select 1 from gd_private.booking_changes where booking_id=old_booking) then raise exception 'FAIL expired deletion';end if;
+if not exists(select 1 from gd_private.venue_reviews where id=rv and visit_id is null and rating=8 and comment='QA permanent venue review') or not exists(select 1 from public.vouchers where id=w and redeemed_visit_id is null and status='redeemed' and redeemed_at is not null) or not exists(select 1 from gd_private.dinerpass_unlocks where customer_id=u) then raise exception 'FAIL preservation';end if;
+if (select count(*) from public.visits where id in (held_visit,new_visit))<>2 or (select count(*) from gd_private.bookings where id in (held_booking,new_booking))<>2 then raise exception 'FAIL protected records';end if;
+raise exception 'ROLLBACK_RETENTION_QA';exception when others then if sqlerrm<>'ROLLBACK_RETENTION_QA' then raise;end if;end;
+end $qa$;
