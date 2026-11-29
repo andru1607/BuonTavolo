@@ -1,0 +1,57 @@
+name: GoodDiner backup restore fixture
+on:
+  push:
+    paths:
+      - 'scripts/backup-gooddiner.sh'
+      - 'scripts/verify-gooddiner-backup.sh'
+      - '.github/workflows/backup-restore-fixture.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-only
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install backup tooling
+        run: sudo apt-get update && sudo apt-get install -y age
+      - name: Encrypt, verify and restore synthetic database
+        shell: bash
+        env:
+          PGPASSWORD: synthetic-only
+          PGHOST: localhost
+          PGUSER: postgres
+        run: |
+          set -euo pipefail
+          umask 077
+          bash -n scripts/backup-gooddiner.sh
+          bash -n scripts/verify-gooddiner-backup.sh
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          mkdir "$tmp/source" "$tmp/restored"
+          psql -v ON_ERROR_STOP=1 -d fixture -c "create table example(id int primary key, value text); insert into example values(1,'fixture-only');"
+          printf '%s\n' '-- fixture roles' > "$tmp/source/roles.sql"
+          docker exec $(docker ps --filter ancestor=postgres:17 -q | head -1) pg_dump -U postgres -d fixture --schema-only > "$tmp/source/schema.sql"
+          docker exec $(docker ps --filter ancestor=postgres:17 -q | head -1) pg_dump -U postgres -d fixture --data-only > "$tmp/source/data.sql"
+          (cd "$tmp/source"; shasum -a 256 roles.sql schema.sql data.sql > SHA256SUMS)
+          age-keygen -o "$tmp/key" 2>/dev/null
+          recipient=$(age-keygen -y "$tmp/key")
+          tar -C "$tmp/source" -cf - roles.sql schema.sql data.sql SHA256SUMS | age -r "$recipient" -o "$tmp/fixture.tar.age"
+          GD_AGE_IDENTITY="$tmp/key" GD_RESTORE_DIR="$tmp/restored" bash scripts/verify-gooddiner-backup.sh "$tmp/fixture.tar.age" --extract-for-isolated-restore
+          psql -v ON_ERROR_STOP=1 -d postgres -c "create database fixture_restored"
+          psql -v ON_ERROR_STOP=1 -d fixture_restored -f "$tmp/restored/schema.sql" -f "$tmp/restored/data.sql"
+          test "$(psql -At -d fixture_restored -c 'select value from example where id=1')" = fixture-only
+          echo 'PASS synthetic encrypted archive and PostgreSQL restore; not production backup'
