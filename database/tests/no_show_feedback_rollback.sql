@@ -1,0 +1,33 @@
+do $qa$
+declare u uuid:=gen_random_uuid(); m uuid:=gen_random_uuid(); op uuid:=gen_random_uuid(); venue uuid; b1 uuid;b2 uuid;b3 uuid;b4 uuid; slot timestamptz; tok uuid;j jsonb;blocked boolean;vcount int;
+begin begin
+perform set_config('gooddiner.test_fixture','enabled',true);
+insert into auth.users(id,aud,role,email,raw_user_meta_data,email_confirmed_at,is_anonymous,created_at,updated_at) select i,'authenticated','authenticated','qa-noshow-'||i||'@example.invalid',jsonb_build_object('nickname','QA no show'),now(),false,now(),now() from unnest(array[u,m,op]) i;
+insert into gd_studio_private.operators(user_id) values(op);
+insert into public.restaurants(owner_id,name,city,verified_at) values(m,'QA absence','Garda',now()) returning id into venue;
+insert into gd_private.booking_settings(restaurant_id) values(venue) on conflict do nothing;
+update gd_private.booking_settings set enabled=true,online_paused=false,capacity=100,max_party=30,duration_minutes=60,service_windows=(select jsonb_agg(jsonb_build_object('day',d,'from','11:00','to','15:00')) from generate_series(1,7) d) where restaurant_id=venue;
+insert into gd_private.review_eligibility(customer_id,adult_verified_at,adult_method,adult_operator,review_consent_at,review_notice_version) values(u,now()-interval '10 days','operator_in_person',op,now()-interval '10 days','review-consent-v1');
+slot:=((current_date-3)+time '12:00') at time zone 'Europe/Rome';
+insert into gd_private.bookings(restaurant_id,customer_id,booking_name,starts_at,party,no_show_consent_at) values(venue,u,'QA authorized',slot,2,now()-interval '5 days') returning id into b1;
+insert into gd_private.bookings(restaurant_id,customer_id,booking_name,starts_at,party,no_show_consent_at) values(venue,u,'QA warned',slot+interval '1 day',2,now()-interval '5 days') returning id into b2;
+insert into gd_private.bookings(restaurant_id,customer_id,booking_name,starts_at,party) values(venue,u,'QA private',slot+interval '2 days',2) returning id into b3;
+insert into gd_private.bookings(restaurant_id,customer_id,booking_name,starts_at,party,no_show_consent_at) values(venue,u,'QA arrived',slot-interval '1 day',2,now()-interval '5 days') returning id into b4;
+insert into gd_private.visit_tokens(customer_id,created_at,expires_at,consumed_at,consumed_by) values(u,slot-interval '1 day',slot-interval '1 day'+interval '90 seconds',slot-interval '1 day'+interval '10 seconds',venue) returning id into tok;
+insert into public.visits(token_id,customer_id,restaurant_id,scanned_by,guest_nickname,guest_code,visited_on,checked_in_at) values(tok,u,venue,m,'QA guest','GD-QA',(slot at time zone 'Europe/Rome')::date-1,slot-interval '1 day'+interval '10 seconds');
+select count(*) into vcount from public.visits where customer_id=u;
+perform set_config('request.jwt.claim.sub',m::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',m,'role','authenticated')::text,true);
+j:=public.gooddiner_bookings('no_show',jsonb_build_object('id',b1,'without_notice',true));if j->>'no_show_feedback_at' is null then raise exception 'FAIL feedback';end if;
+j:=public.gooddiner_bookings('no_show',jsonb_build_object('id',b2,'without_notice',false));if j->>'no_show_feedback_at' is not null then raise exception 'FAIL warned';end if;
+j:=public.gooddiner_bookings('no_show',jsonb_build_object('id',b3,'without_notice',true));if j->>'no_show_feedback_at' is not null then raise exception 'FAIL consent';end if;
+blocked:=false;begin perform public.gooddiner_bookings('no_show',jsonb_build_object('id',b4,'without_notice',true));exception when others then blocked:=sqlerrm='ROOM_ALREADY_ARRIVED';end;if not blocked then raise exception 'FAIL actual visit';end if;
+if (select count(*) from public.visits where customer_id=u)<>vcount then raise exception 'FAIL visit counts';end if;
+perform set_config('request.jwt.claim.sub',u::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+j:=public.gooddiner_bookings('list','{"mode":"customer"}');if not exists(select 1 from jsonb_array_elements(j) x where x->>'id'=b1::text and x->>'no_show_feedback_status'='pending') then raise exception 'FAIL delay';end if;
+perform public.gooddiner_no_show_feedback('contest',jsonb_build_object('booking_id',b1,'reason','QA mistaken absence'));
+j:=public.gooddiner_bookings('list','{"mode":"customer"}');if not exists(select 1 from jsonb_array_elements(j) x where x->>'id'=b1::text and x->>'no_show_feedback_status'='contested') then raise exception 'FAIL contest';end if;
+perform set_config('request.jwt.claim.sub',op::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',op,'role','authenticated')::text,true);
+perform public.gooddiner_no_show_feedback('operator_resolve',jsonb_build_object('booking_id',b1,'decision','remove','note','QA verified false report'));
+if not exists(select 1 from gd_private.bookings where id=b1 and no_show_resolved='remove') then raise exception 'FAIL resolution';end if;
+raise exception 'ROLLBACK_NOSHOW_QA';exception when others then if sqlerrm<>'ROLLBACK_NOSHOW_QA' then raise;end if;end;
+end $qa$;
