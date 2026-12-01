@@ -782,3 +782,47 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
  .gooddiner-app .mobile-spacer{height:calc(98px + env(safe-area-inset-bottom))}
  .gooddiner-app .page-head>.btn{flex-shrink:0}
 }
+
+
+/* Customer home: concise pass, immediate actions, no account settings in the QR card. */
+.gooddiner-app .gd-customer-home{display:grid;gap:16px;min-width:0}
+.gooddiner-app .gd-customer-home .client-banner{margin:0;padding:0}
+.gooddiner-app .gd-customer-home .client-banner h2{font-size:clamp(1.65rem,6vw,2.25rem);overflow-wrap:anywhere}
+.gooddiner-app .gd-customer-home .gd-home-pass{margin:0;gap:12px}
+.gooddiner-app .gd-customer-home .pass-card{min-height:170px;padding:20px;gap:12px}
+.gooddiner-app .gd-customer-home .qr-space{padding:16px;gap:8px;min-width:0}
+.gooddiner-app .gd-customer-home .qr-space h2{margin:0;font-size:1.25rem}
+.gooddiner-app .gd-customer-home .gd-home-disclosure{font-size:.8rem;line-height:1.45;margin:0;text-align:center}
+.gooddiner-app .gd-customer-home .gd-home-privacy-link{min-height:44px;padding:6px 8px;white-space:normal;text-decoration:underline;font-size:.8rem;display:inline-flex}
+.gooddiner-app .gd-home-sharing{width:100%;text-align:left;border-top:1px solid var(--line);padding-top:8px;font-size:.875rem}
+.gooddiner-app .gd-home-sharing summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650}
+.gooddiner-app .gd-home-book h2,.gooddiner-app .gd-home-collection h2{font-size:1.2rem;margin:4px 0}
+.gooddiner-app .gd-home-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gooddiner-app .gd-home-shortcuts .btn{min-width:0;white-space:normal;font-size:.875rem;min-height:44px}
+.gooddiner-app .gd-home-collection{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.gooddiner-app .gd-home-collection .btn{min-height:44px}
+.gooddiner-app .gd-customer-home .stats{margin:0;gap:8px}
+.gooddiner-app .gd-customer-home .section-label{margin:0}
+.gooddiner-app .gd-review-consent .btn{min-height:44px;white-space:normal}
+@media(max-width:600px){
+ .gooddiner-app .gd-customer-home{gap:12px;overflow-wrap:anywhere}
+ .gooddiner-app .gd-home-pass{grid-template-columns:minmax(0,1fr)}
+ .gooddiner-app .gd-customer-home .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .gooddiner-app .gd-customer-home .stats .stat{min-width:0;padding:10px 6px}
+ .gooddiner-app .gd-customer-home .stats .stat small{font-size:.73rem;line-height:1.3}
+ .gooddiner-app .gd-customer-home .qr-space>svg:not(.icon){max-width:220px}
+}
+
+
+/* DinerPass Studio Vol. 01 — graphics only; not reputation or rewards. */
+.gooddiner-app .gd-premium-catalog{margin-top:16px}
+.gooddiner-app .gd-premium-art{aspect-ratio:1.586;position:relative;isolation:isolate;overflow:hidden;border-radius:16px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;min-width:0}
+.gooddiner-app .gd-premium-art::before,.gooddiner-app .gd-premium-art::after{content:'';position:absolute;z-index:-1;pointer-events:none}
+.gooddiner-app .gd-premium-art span,.gooddiner-app .gd-premium-art small{font-size:.67rem;font-weight:650;letter-spacing:.13em}
+.gooddiner-app .gd-premium-art strong{font-size:clamp(1.6rem,6vw,2.1rem);letter-spacing:-.03em}
+.gooddiner-app .gd-premium-notte{background:#18151e;color:#f6dfa5}
+.gooddiner-app .gd-premium-notte::before{inset:-90% -35% -45% 28%;border:1px solid #d5b36c;border-radius:50%;box-shadow:0 0 0 17px #9b7d44,0 0 0 18px #e6ca82,0 0 0 34px #18151e,0 0 0 35px #987b46;transform:rotate(-30deg)}
+.gooddiner-app .gd-premium-aurora{background:linear-gradient(140deg,#33203e,#794d8d 56%,#c88ea8);color:#fff}
+.gooddiner-app .gd-premium-aurora::before{width:125%;height:65%;right:-50%;bottom:-30%;border-radius:50%;border:2px solid #f6c4df;box-shadow:0 0 0 11px #8e668b,0 0 0 12px #f4c3df,0 0 0 23px #9c7299,0 0 0 24px #f6c4df;transform:rotate(-25deg)}
+.gooddiner-app .gd-premium-smeraldo{background:linear-gradient(130deg,#103c32,#216e57);color:#e2f6d5}
+.gooddiner-app .gd-premium-smeraldo::before{inset:10% -18% -40% 56%;background:repeating-linear-gradient(45deg,transparent 0 15px,#88c5a13b 15px 17px);transform:rotate(15deg)}
