@@ -814,15 +814,17 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 }
 
 
-/* DinerPass Studio Vol. 01 — graphics only; not reputation or rewards. */
+/* Italia Icons · Collection 01 — original vector illustrations, cosmetic only. */
 .gooddiner-app .gd-premium-catalog{margin-top:16px}
-.gooddiner-app .gd-premium-art{aspect-ratio:1.586;position:relative;isolation:isolate;overflow:hidden;border-radius:16px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;min-width:0}
-.gooddiner-app .gd-premium-art::before,.gooddiner-app .gd-premium-art::after{content:'';position:absolute;z-index:-1;pointer-events:none}
-.gooddiner-app .gd-premium-art span,.gooddiner-app .gd-premium-art small{font-size:.67rem;font-weight:650;letter-spacing:.13em}
-.gooddiner-app .gd-premium-art strong{font-size:clamp(1.6rem,6vw,2.1rem);letter-spacing:-.03em}
-.gooddiner-app .gd-premium-notte{background:#18151e;color:#f6dfa5}
-.gooddiner-app .gd-premium-notte::before{inset:-90% -35% -45% 28%;border:1px solid #d5b36c;border-radius:50%;box-shadow:0 0 0 17px #9b7d44,0 0 0 18px #e6ca82,0 0 0 34px #18151e,0 0 0 35px #987b46;transform:rotate(-30deg)}
-.gooddiner-app .gd-premium-aurora{background:linear-gradient(140deg,#33203e,#794d8d 56%,#c88ea8);color:#fff}
-.gooddiner-app .gd-premium-aurora::before{width:125%;height:65%;right:-50%;bottom:-30%;border-radius:50%;border:2px solid #f6c4df;box-shadow:0 0 0 11px #8e668b,0 0 0 12px #f4c3df,0 0 0 23px #9c7299,0 0 0 24px #f6c4df;transform:rotate(-25deg)}
-.gooddiner-app .gd-premium-smeraldo{background:linear-gradient(130deg,#103c32,#216e57);color:#e2f6d5}
-.gooddiner-app .gd-premium-smeraldo::before{inset:10% -18% -40% 56%;background:repeating-linear-gradient(45deg,transparent 0 15px,#88c5a13b 15px 17px);transform:rotate(15deg)}
+.gooddiner-app .gd-premium-catalog .gd-collection-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.gooddiner-app .gd-premium-catalog .gd-collection-grid>.card{padding:10px;min-width:0}
+.gooddiner-app .gd-premium-catalog h3,.gooddiner-app .gd-premium-catalog p{margin:0}
+.gooddiner-app .gd-premium-art{aspect-ratio:1000/606;position:relative;isolation:isolate;overflow:hidden;border-radius:14px;padding:13px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;min-width:0;background:#211e2c}
+.gooddiner-app .gd-premium-art .gd-icon-art{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.gooddiner-app .gd-premium-art::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(8,10,17,.57),transparent 85%),linear-gradient(0deg,rgba(8,10,17,.55),transparent 35%);pointer-events:none}
+.gooddiner-app .gd-premium-art span,.gooddiner-app .gd-premium-art small{font-size:.62rem;font-weight:650;letter-spacing:.09em;text-shadow:0 1px 3px #000}
+.gooddiner-app .gd-premium-art strong{font-size:clamp(1.35rem,5vw,2rem);letter-spacing:-.03em;max-width:62%;line-height:1.04;text-shadow:0 2px 6px #000}
+.gooddiner-app .gd-premium-arena{color:#f8e9ca}
+.gooddiner-app .gd-premium-brew{color:#fff2d6}
+.gooddiner-app .gd-premium-bundle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#f8f3fa}
+.gooddiner-app .gd-premium-bundle>strong{white-space:nowrap;color:var(--plum)}
