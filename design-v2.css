@@ -819,13 +819,6 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-premium-catalog .gd-collection-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
 .gooddiner-app .gd-premium-catalog .gd-collection-grid>.card{padding:10px;min-width:0}
 .gooddiner-app .gd-premium-catalog h3,.gooddiner-app .gd-premium-catalog p{margin:0}
-.gooddiner-app .gd-premium-art{aspect-ratio:1000/606;position:relative;isolation:isolate;overflow:hidden;border-radius:14px;padding:13px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;min-width:0;background:#211e2c}
-.gooddiner-app .gd-premium-art .gd-icon-art{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
-.gooddiner-app .gd-premium-art::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(8,10,17,.57),transparent 85%),linear-gradient(0deg,rgba(8,10,17,.55),transparent 35%);pointer-events:none}
-.gooddiner-app .gd-premium-art span,.gooddiner-app .gd-premium-art small{font-size:.62rem;font-weight:650;letter-spacing:.09em;text-shadow:0 1px 3px #000}
-.gooddiner-app .gd-premium-art strong{font-size:clamp(1.35rem,5vw,2rem);letter-spacing:-.03em;max-width:62%;line-height:1.04;text-shadow:0 2px 6px #000}
-.gooddiner-app .gd-premium-arena{color:#f8e9ca}
-.gooddiner-app .gd-premium-brew{color:#fff2d6}
 .gooddiner-app .gd-premium-bundle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#f8f3fa}
 .gooddiner-app .gd-premium-bundle>strong{white-space:nowrap;color:var(--plum)}
 
@@ -889,3 +882,7 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
  .gooddiner-app .gd-booking-screen .stats .stat small{font-size:.73rem}
 }
 @media(max-width:360px){.gooddiner-app .gd-booking-screen .gd-booking-fields{grid-template-columns:1fr}.gooddiner-app .gd-booking-screen .gd-slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Approved Italia Icons minimal cards, 1000 x 606, no overlaid lettering. */
+.gooddiner-app .gd-premium-art{aspect-ratio:1000/606;overflow:hidden;border-radius:14px;min-width:0;background:#211e2c;padding:0;line-height:0}
+.gooddiner-app .gd-premium-image{display:block;width:100%;height:100%;object-fit:contain;max-width:100%;border-radius:inherit}
