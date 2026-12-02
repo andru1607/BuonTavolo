@@ -951,3 +951,15 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 /* Header mark: original inline SVG, independent of image fetching and decoding. */
 .gooddiner-app .topbar .brand>.gd-brand-mark{display:block;flex:0 0 36px;width:36px;height:36px;max-width:none;box-sizing:border-box;background:var(--lavender);border-radius:10px;padding:2px;filter:none;opacity:1;stroke:none;animation:none;transition:none}
 @media(max-width:600px){.gooddiner-app .topbar .brand>.gd-brand-mark{flex-basis:31px;width:31px;height:31px}}
+
+/* Keep the entire app opaque during server requests. Only a delayed local indicator is visible. */
+.gooddiner-app #app.loading{opacity:1;pointer-events:none;filter:none}
+.gooddiner-app #app .site-view{animation:none}
+.gooddiner-app #app.gd-loading-slow .topbar::after{content:"";position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--lavender,#D6BCEB);pointer-events:none;animation:none}
+.gooddiner-app .gd-visit-filter-card{min-width:0;max-width:100%}
+.gooddiner-app .gd-visit-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.gooddiner-app .gd-visit-filter-card .field{min-width:0;max-width:100%}
+.gooddiner-app .gd-visit-filter-card input,.gooddiner-app .gd-visit-filter-card select{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+.gooddiner-app .gd-visit-filter-card input[type=date]{-webkit-min-logical-width:0;min-inline-size:0;display:block;min-height:44px}
+.gooddiner-app .gd-visit-filter-card input[type=date]::-webkit-date-and-time-value{text-align:left;min-width:0}
+@media(max-width:480px){.gooddiner-app .gd-visit-filter-grid{grid-template-columns:minmax(0,1fr)}}
