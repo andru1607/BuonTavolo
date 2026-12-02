@@ -947,3 +947,7 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
  .gooddiner-app .mobile-nav button.active .icon{stroke-width:2.4}
 }
 @media(prefers-reduced-motion:reduce){.gooddiner-app .mobile-nav button,.gooddiner-app .gd-menu-item{transition:none!important}}
+
+/* Header mark: original inline SVG, independent of image fetching and decoding. */
+.gooddiner-app .topbar .brand>.gd-brand-mark{display:block;flex:0 0 36px;width:36px;height:36px;max-width:none;box-sizing:border-box;background:var(--lavender);border-radius:10px;padding:2px;filter:none;opacity:1;stroke:none;animation:none;transition:none}
+@media(max-width:600px){.gooddiner-app .topbar .brand>.gd-brand-mark{flex-basis:31px;width:31px;height:31px}}
