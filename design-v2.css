@@ -886,3 +886,20 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 /* Approved Italia Icons minimal cards, 1000 x 606, no overlaid lettering. */
 .gooddiner-app .gd-premium-art{aspect-ratio:1000/606;overflow:hidden;border-radius:14px;min-width:0;background:#211e2c;padding:0;line-height:0}
 .gooddiner-app .gd-premium-image{display:block;width:100%;height:100%;object-fit:contain;max-width:100%;border-radius:inherit}
+
+/* Role-specific navigation: stable four destinations and compact menu rows. */
+.gooddiner-app .gd-menu-group{gap:4px;padding:14px;min-width:0}
+.gooddiner-app .gd-menu-group h2{margin:2px 0 8px;font-size:1.15rem;line-height:1.3}
+.gooddiner-app .gd-menu-item{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-width:0;min-height:64px;text-align:left;padding:10px 6px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--plum);white-space:normal;box-shadow:none}
+.gooddiner-app .gd-menu-item:last-child{border-bottom:0}
+.gooddiner-app .gd-menu-item:focus-visible,.gooddiner-app .gd-account-shortcut:focus-visible{outline:2px solid #9461bc;outline-offset:2px}
+.gooddiner-app .gd-menu-icon{flex:0 0 40px;height:40px;border-radius:11px;background:#eee3f3;display:grid;place-items:center;color:#421c39}
+.gooddiner-app .gd-menu-copy{min-width:0;flex:1;display:grid;gap:3px}
+.gooddiner-app .gd-menu-copy strong{font-size:14px;line-height:1.25;color:var(--plum)}
+.gooddiner-app .gd-menu-copy small{font-size:12px;line-height:1.4;color:#69465f;overflow-wrap:anywhere}
+.gooddiner-app .gd-menu-chevron{flex:0 0 16px;font-size:24px;color:#846b80}
+.gooddiner-app .gd-account-shortcut{border:0;background:transparent;font:inherit;cursor:pointer;min-height:44px}
+.gooddiner-app .gd-activity-four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.gooddiner-app .gd-activity-four .btn{font-size:13px;min-width:0;padding:10px 2px}
+.gooddiner-app .gd-back-row .btn{min-height:44px}
+@media(max-width:600px){.gooddiner-app .gd-menu-group{padding:12px}.gooddiner-app .gd-menu-item{gap:9px;min-height:60px}.gooddiner-app .gd-menu-icon{flex-basis:36px;height:36px}.gooddiner-app .gd-activity-four .btn{font-size:12px}.gooddiner-app .merchant-hero{padding:20px;gap:14px}.gooddiner-app .merchant-hero h2{overflow-wrap:anywhere}.gooddiner-app .site:has(.gd-menu-group) .foot{padding-bottom:calc(90px + env(safe-area-inset-bottom))}}
