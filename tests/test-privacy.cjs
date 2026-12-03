@@ -25,14 +25,19 @@ async function exercise(){
   async rpc(name,p){assert.equal(name,'gooddiner_export_private');assert.equal(p.p_offset,0);privateCalls.push(p.p_category);return {data:p.p_category==='bookings'?[{id:'own-booking'}]:[],error:null};},
   from(table){
     let ownField=null,ownId=null;
+    const ordering=[];
     return {
-      select(){return this;},eq(field,value){ownField=field;ownId=value;return this;},order(){return this;},
+      select(){return this;},eq(field,value){ownField=field;ownId=value;return this;},order(field){ordering.push(field);return this;},
       async single(){return {data:{id:user.id,nickname:'Cliente',customer_code:'GD-OWN'},error:null};},
       async range(start,end){
         requested.push({table,ownField,ownId,start,end});
         if(ownId!==user.id)throw Error('Export not restricted to authenticated user');
         if(table!=='visits')return {data:[],error:null};
-        const result=Array.from({length:501},(_,i)=>({id:'visit-'+i,customer_id:user.id})).slice(start,end+1);
+        // Equal timestamps can be returned in different orders for separate requests.
+        const tied=Array.from({length:501},(_,i)=>({id:'visit-'+i,customer_id:user.id,checked_in_at:'2026-11-30T12:00:00Z'}));
+        if(ordering.includes('id')) tied.sort((a,b)=>a.id.localeCompare(b.id));
+        else if(start>0) tied.reverse();
+        const result=tied.slice(start,end+1);
         pages.push(result.length);
         return {data:result,error:null};
       }
@@ -41,6 +46,7 @@ async function exercise(){
  };
  const data=await clientData.collect(sb,user);
  assert.equal(data.visits.length,501,'all personal rows beyond 250 are exported');
+ assert.equal(new Set(data.visits.map(row=>row.id)).size,501,'each visit with an identical timestamp exported once');
  assert.deepEqual(pages,[500,1]);
  assert.equal(data.account.email,'client@example.test');
  assert.equal(privateCalls.length,13);assert.equal(data.bookings[0].id,'own-booking');assert.ok(privateCalls.includes('push_preferences'));
