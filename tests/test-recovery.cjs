@@ -184,9 +184,11 @@ async function testRecovery() {
   gd.state.section='reviews';gd.render();
   assert.match(app.innerHTML,/Commento della mia visita/);
   assert.doesNotMatch(app.innerHTML,/RECENSIONE DI UN ALTRO OSPITE/);
+  gd.state.view="customer-wallet";gd.render();
   assert.match(app.innerHTML,/Traguardo: 10 recensioni positive/);
   assert.doesNotMatch(app.innerHTML,/Traguardo: 20 recensioni positive/);
   // Merchant register remains available to this verified operator.
+  gd.state.view="app";
   gd.state.side='merchant';gd.state.section='visits';gd.render();
   assert.match(app.innerHTML,/Ospite Esterno/);
 
