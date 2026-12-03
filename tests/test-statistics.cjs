@@ -91,7 +91,7 @@ async function run(){
  const day=nodes['gd-visit-day'];day.value='2026-11-01';day.handlers.change();
  assert.match(results.innerHTML,/Nessuna visita trovata/);
  nodes['gd-visit-clear'].handlers.click();
- assert.equal(count.textContent,'250 di 250 visite caricate');
+ assert.equal(count.textContent,'250 visite caricate'); // No active filters: the UI shows the loaded total once.
  search.value='GD-250';search.handlers.input();
  assert.equal(count.textContent,'0 di 250 visite caricate');
  await events.click({preventDefault(){},target:{closest:()=>({dataset:{action:'more-merchantVisits'}})}});
