@@ -789,7 +789,10 @@ const GD = (() => {
           state.visits.unshift({id:demoScanId,restaurant_id:venue.id,customer_id:'preview-qr-guest',guest_nickname:'Ospite QR demo',guest_code:'GD-DEMO-QR',checked_in_at:now.toISOString(),visited_on:romeDay(now),status:'confirmed'});
         }
       } else if(name==='launch-refresh'&&merchant){state.launchStatus={published:state.marketingPartner.published,online:state.bookingSettings.online_paused?'paused':state.bookingSettings.enabled?'active':'setup'};}
-      else if(name==='venue-page-edit'&&merchant){state.venuePage={id:venue.id,name:venue.name,city:venue.city,description:'',photos:[],menu_enabled:false,menu_text:'',menu_photo:null,published:state.marketingPartner.published};state.view='venue-page-edit';}
+      else if(name==='venue-add'&&merchant&&!state.applications.some(a=>a.status==='pending')){state.view='venue-add';}
+      else if(name==='venue-list-refresh'&&merchant){state.view='app';state.section='profile';}
+      else if(name==='venue-page-edit'&&merchant){const selected=ownVerifiedVenue(btn.dataset.id||venue.id);if(selected){state.venuePage={id:selected.id,name:selected.name,city:selected.city,description:'',photos:[],menu_enabled:false,menu_text:'',menu_photo:null,published:state.marketingPartner.published};state.view='venue-page-edit';}}
+      else if(name==='venue-showcase-publish'&&merchant&&state.view==='venue-page-edit'&&ownVerifiedVenue(state.venuePage?.id)){state.venuePage.published=!state.venuePage.published;toast('Pubblicazione simulata.');}
       else if(name==='venue-page-open'&&!merchant){state.previewVenueCard=btn.dataset.id;state.view='preview-venue-card';}
       else if(name==='launch-publish'&&merchant){state.marketingPartner.published=!state.marketingPartner.published;state.launchStatus.published=state.marketingPartner.published;toast('Pubblicazione simulata.');}
       else if(name==='launch-bookings'&&merchant){state.view='booking-merchant';state.bookingAgendaPanel='settings';state.merchantSettingsTab='hours';}
