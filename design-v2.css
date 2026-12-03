@@ -979,3 +979,5 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-review-item summary{font-size:14px;font-weight:650;cursor:pointer;min-height:44px;display:list-item;padding:9px 0}
 .gooddiner-app .gd-review-item textarea{min-width:0;width:100%;max-width:100%}
 @media(max-width:480px){.gooddiner-app .gd-review-stars{font-size:11px;gap:1px}.gooddiner-app .gd-review-item{padding:12px}}
+
+.gooddiner-app .gd-booking-history-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gooddiner-app .gd-booking-history-tabs .btn{min-height:44px}
