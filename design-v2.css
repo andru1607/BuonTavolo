@@ -963,3 +963,19 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-visit-filter-card input[type=date]{-webkit-min-logical-width:0;min-inline-size:0;display:block;min-height:44px}
 .gooddiner-app .gd-visit-filter-card input[type=date]::-webkit-date-and-time-value{text-align:left;min-width:0}
 @media(max-width:480px){.gooddiner-app .gd-visit-filter-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Read-only review surfaces: consistent ten-point scores, clearly separated comment and reply. */
+.gooddiner-app .gd-review-list{gap:12px;min-width:0}
+.gooddiner-app .gd-review-item{display:grid;gap:9px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.gooddiner-app .gd-review-item .row{flex-wrap:wrap;gap:6px;align-items:flex-start}
+.gooddiner-app .gd-review-item p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.gooddiner-app .gd-review-score{display:inline-flex;align-items:baseline;gap:3px;flex-wrap:wrap;max-width:100%;color:var(--plum)}
+.gooddiner-app .gd-review-score>strong{font-size:1.55rem;font-weight:750;font-variant-numeric:tabular-nums}
+.gooddiner-app .gd-review-score>small{font-size:.85rem;color:#756372}
+.gooddiner-app .gd-review-stars{display:inline-flex;align-items:center;gap:2px;margin-left:5px;font-size:12px;line-height:1.1;white-space:nowrap}
+.gooddiner-app .gd-star-on{color:#69415f}.gooddiner-app .gd-star-off{color:#c8b8c5}
+.gooddiner-app .gd-review-summary{display:grid;gap:5px;padding:13px;border-radius:12px;background:#f1e7f4;color:var(--plum)}
+.gooddiner-app .gd-review-item details{padding:8px 0;border-top:1px solid var(--line)}
+.gooddiner-app .gd-review-item summary{font-size:14px;font-weight:650;cursor:pointer;min-height:44px;display:list-item;padding:9px 0}
+.gooddiner-app .gd-review-item textarea{min-width:0;width:100%;max-width:100%}
+@media(max-width:480px){.gooddiner-app .gd-review-stars{font-size:11px;gap:1px}.gooddiner-app .gd-review-item{padding:12px}}
