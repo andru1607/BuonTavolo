@@ -981,3 +981,14 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 @media(max-width:480px){.gooddiner-app .gd-review-stars{font-size:11px;gap:1px}.gooddiner-app .gd-review-item{padding:12px}}
 
 .gooddiner-app .gd-booking-history-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gooddiner-app .gd-booking-history-tabs .btn{min-height:44px}
+
+/* Edition art is the actual pass face, never a faded background. */
+.gd-edition-preview:has(> .gd-edition-art:not([hidden])){display:block;aspect-ratio:auto;padding:0;min-height:0;background:#260719;line-height:0}
+.gd-edition-preview:has(> .gd-edition-art:not([hidden])) > :not(.gd-edition-art){display:none}
+.gooddiner-app .gd-edition-preview > .gd-edition-art:not([hidden]),
+.gooddiner-app .pass-card > .gd-edition-art:not([hidden]){display:block;position:relative;inset:auto;width:100%;height:auto;max-width:100%;object-fit:contain;opacity:1;pointer-events:none;border-radius:inherit}
+.gooddiner-app .pass-card:has(> .gd-edition-art:not([hidden])){display:flex;flex-direction:column;justify-content:flex-start;gap:12px;padding:0 0 16px;min-height:0;background:#260719;color:#fff4e6}
+.gooddiner-app .pass-card:has(> .gd-edition-art:not([hidden])) > .pass-head{display:none}
+.gooddiner-app .pass-card:has(> .gd-edition-art:not([hidden])) > div:not(.pass-head){margin-inline:16px;min-width:0;overflow-wrap:anywhere}
+.gooddiner-app .pass-card:has(> .gd-edition-art:not([hidden])) .pass-detail,
+.gooddiner-app .pass-card:has(> .gd-edition-art:not([hidden])) .pass-code{color:inherit}
