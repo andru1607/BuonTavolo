@@ -10,7 +10,7 @@ assert.equal(headers['x-content-type-options'],'nosniff');
 assert.equal(headers['x-frame-options'],'DENY');
 assert.match(headers['strict-transport-security'],/max-age=31536000/);
 assert.match(headers['permissions-policy'],/camera=\(self\)/);
-assert.match(headers['x-robots-tag'],/noindex/);
+const robotsRule=config.headers.find(x=>x.headers.some(h=>h.key==='X-Robots-Tag'&&h.value.includes('noindex')));assert.ok(robotsRule);const re=new RegExp('^'+robotsRule.source+'$');for(const p of ['/','/index.html','/business.html','/demo.html','/official.js'])assert.ok(re.test(p),p+' remains noindex');for(const p of ['/scopri.html','/robots.txt','/sitemap.xml'])assert.ok(!re.test(p),p+' public');
 for(const source of ['/','/index.html','/business.html']){
  const route=config.headers.find(x=>x.source===source);
  assert.ok(route,source+' header route missing');

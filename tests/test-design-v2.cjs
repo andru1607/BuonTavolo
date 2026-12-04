@@ -30,11 +30,11 @@ assert.match(css,/@media\(max-width:360px\)/);
 assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 assert.match(demoCss,/\.v73-app \.mobile-bottom/);
 assert.match(demoCss,/\.v73-app \.sidebar/);
-assert.match(app,/const navIcons=\{merchant:'store',pass:'scan',bookings:'calendar',visits:'clock',reviews:'star',profile:'user'\}/);
+assert.match(app,/const navIcons=\{merchant:'store',pass:'scan',bookings:merchant\?'calendar':'search',visits:'clock',reviews:'star',profile:'user'\}/);
 assert.match(app,/\$\{navIcon\(s\)\}<span>\$\{label\}<\/span>/);
 assert.match(app,/Il tuo pass personale per registrare una presenza al ristorante/);
 assert.match(app,/Le valutazioni personali non sono attive durante il pilota/);
-const cacheVersion=sw.match(/const CACHE='gooddiner-real-v(\d+)'/);assert.ok(cacheVersion&&Number(cacheVersion[1])>=106,'production cache version must not regress');
+const cacheVersion=sw.match(/const CACHE='gooddiner-real-v(\d+)(?:-[a-z0-9-]+)?'/);assert.ok(cacheVersion&&Number(cacheVersion[1])>=106,'production cache version must not regress');
 assert.match(sw,/'\/design-v2\.css'/);
 assert.match(sw,/'\/demo-design-v2\.css'/);
 const lines=css.split('\n').filter(x=>!x.trim().startsWith('/*'));
@@ -58,6 +58,6 @@ assert.equal(css.split('{').length-1,css.split('}').length-1,'main design CSS br
 assert.equal(demoCss.split('{').length-1,demoCss.split('}').length-1,'demo design CSS braces unbalanced');
 console.log('PASS: design 2.0 pages, iPhone tabs, QR/dashboard styles, cache and readable palette');
 
-const approved=css.split('/* GoodDiner 2.0')[1];assert.ok(approved,'approved unified design missing');assert.doesNotMatch(approved,/gradient\(/,'approved design must not use decorative gradients');assert.match(approved,/--plum:#421C39/);assert.match(approved,/min-height:48px/);assert.match(approved,/min-height:60px/);assert.match(approved,/prefers-reduced-motion/);assert.match(approved,/background-image:none/);
+const approved=css.split('/* GoodDiner 2.0')[1];assert.ok(approved,'approved unified design missing');const [flat,premium]=approved.split('/* GoodDiner premium depth');assert.doesNotMatch(flat,/gradient\(/,'base identity remains unchanged');assert.ok(premium,'approved premium depth missing');assert.match(premium,/linear-gradient/);assert.match(premium,/object-fit:contain;filter:none/);assert.match(approved,/--plum:#421C39/);assert.match(approved,/min-height:48px/);assert.match(approved,/min-height:60px/);assert.match(approved,/prefers-reduced-motion/);assert.match(approved,/background-image:none/);
 for(const bg of ['#E5D6EF','#F8DECF','#F0D6E2','#FAF7F5','#FFFFFF']){const a=luminance('#421C39'),b=luminance(bg);assert.ok((b+.05)/(a+.05)>=4.5,'plum contrast on '+bg);}
 console.log('PASS: approved Plum & Pastel identity, flat surfaces, contrast and control sizing rules');

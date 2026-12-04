@@ -13,15 +13,15 @@ Deno.serve(async(req)=>{
    cfg=await rpc("gooddiner_push_worker_config",{p_token:token,p_public:await webpush.exportApplicationServerKey(generated),p_keys:await webpush.exportVapidKeys(generated)});
   }
   const vapidKeys=await webpush.importVapidKeys(cfg.keys);
-  const app=await webpush.ApplicationServer.new({contactInformation:"https://buontavolo.vercel.app/",vapidKeys});
+  const app=await webpush.ApplicationServer.new({contactInformation:"https://www.gooddiner.it/",vapidKeys});
   const jobs=await rpc("gooddiner_push_worker_claim",{p_token:token});
-  let sent=0,failed=0;
+  let sent=0,failed=0;const failureStatuses:Record<string,number>={};
   await Promise.all(jobs.map(async(j: {id:string;lease:string;endpoint:string;p256dh:string;auth:string;keys:string[]})=>{
    let outcome="retry";
-   try{if(!allowed(j.endpoint)){outcome="gone";}else{const sub=app.subscribe({endpoint:j.endpoint,keys:{p256dh:j.p256dh,auth:j.auth}});await sub.pushTextMessage(JSON.stringify({type:j.keys.some(k=>k.startsWith("test:"))?"test":"activity"}),{ttl:300,urgency:webpush.Urgency.Normal,topic:"gooddiner"});outcome="sent";sent++;}}
-   catch(e){const status=e instanceof webpush.PushMessageError?e.response.status:0;outcome=status===404||status===410?"gone":"retry";failed++;}
+   try{if(!allowed(j.endpoint)){outcome="gone";}else{const sub=app.subscribe({endpoint:j.endpoint,keys:{p256dh:j.p256dh,auth:j.auth}});await sub.pushTextMessage(JSON.stringify({type:j.keys.some(k=>k.startsWith("test:"))?"test":"activity"}),{ttl:300});outcome="sent";sent++;}}
+   catch(e){const status=e instanceof webpush.PushMessageError?e.response.status:0;outcome=status===404||status===410?"gone":"retry";failed++;const key=String(status||0);failureStatuses[key]=(failureStatuses[key]||0)+1;console.warn("GoodDiner push failed",JSON.stringify({provider: new URL(j.endpoint).hostname.endsWith(".apple.com")?"apple":new URL(j.endpoint).hostname==="fcm.googleapis.com"?"google":"mozilla",status}));}
    await rpc("gooddiner_push_worker_ack",{p_token:token,p_id:j.id,p_lease:j.lease,p_keys:j.keys,p_result:outcome});
   }));
-  return Response.json({ok:true,claimed:jobs.length,sent,failed});
+  return Response.json({ok:true,claimed:jobs.length,sent,failed,failureStatuses});
  }catch{return Response.json({ok:false},{status:503});}
 });
