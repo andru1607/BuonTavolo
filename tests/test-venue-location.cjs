@@ -9,7 +9,7 @@ async function run(source){
  const doc={getElementById:id=>id==='app'?app:id==='toast'?toast:id==='reward-location-form'?form:null,addEventListener:(n,fn)=>handlers[n]=fn};
  const win={location:{search:'',origin:'https://buontavolo.vercel.app'},GOODDINER_PUBLIC_CONFIG:{personalReviewsEnabled:true},GoodDinerAuthUX:{emailConfirmed:()=>true},scrollTo(){},confirm:()=>true};
  const response={features:[{geometry:{type:'Point',coordinates:[10.7,45.5]},properties:{street:'Via Roma',housenumber:'1',city:'Garda',countrycode:'IT'}},{geometry:{type:'Point',coordinates:[5,50]},properties:{name:'Wrong country',countrycode:'FR'}}]};
- let fetcher=async url=>{calls.push({url});return {ok:true,json:async()=>response}};
+ let fetcher=async url=>{calls.push({url});return {ok:url.endsWith('&lang=default'),json:async()=>response}};
  const nav={geolocation:{getCurrentPosition(success){success({coords:{latitude:45.51,longitude:10.71}})}}};
  new Function('window','document','setTimeout','clearTimeout','fetch','navigator',h)(win,doc,()=>0,()=>{},(...args)=>fetcher(...args),nav);
  const gd=win.GD,st=gd.state,check=(v,msg)=>{if(!v)throw Error(msg);passed.push(msg)};
