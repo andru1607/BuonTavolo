@@ -1,0 +1,16 @@
+# GoodDiner · Collaudo email prenotazioni
+
+Questa PR resta in bozza ed è esclusivamente per una preview. Non promuovere o fare merge del ramo di prova verso produzione. La route restituisce un errore in produzione e il build del ramo QA è bloccato per production. Non toccare l'SMTP Auth e non configurare cron o invii reali.
+
+## Isolamento
+- Sul ramo QA, il build rimuove la configurazione pubblica del sito live; usare solo `/booking-mail-qa.html` su un URL di deployment Vercel non canonico e protetto. L'endpoint di configurazione accetta solo lo stesso host del deployment, il riferimento non-prod e una chiave pubblicabile QA. Non contiene chiavi server.
+- Predisporre un database Supabase QA vuoto, senza clone dati di produzione, con due locali verificati fittizi A e B del primo gestore, un locale fittizio C di un secondo gestore, un cliente fittizio e prenotazioni distinte per locale. Le credenziali degli account devono essere di prova, con registrazione e invio Auth non usati per il collaudo. Applicare schema app e outbox solo al database QA. La coda resta disattivata finché non è autorizzata una prova.
+- Nell'ambiente **Preview**, limitato al ramo `feat/booking-email-communications`, impostare `GD_BOOKING_MAIL_QA_PROJECT_REF`, `GD_BOOKING_MAIL_QA_DB_URL` e `GD_BOOKING_MAIL_QA_PUBLISHABLE_KEY` del progetto fittizio. Lasciare `GD_BOOKING_MAIL_QA_ENABLED=false`, `GD_BOOKING_MAIL_ENABLED=false`, senza valori produttivi. Verificare che un host di produzione o un ref inatteso non possano essere utilizzati.
+- Prima della prova SMTP, solo dopo il collaudo dell'agenda e con conferma delle caselle di prova, predisporre secreti server-side QA `GD_BOOKING_MAIL_QA_DB_KEY`, `GD_BOOKING_MAIL_CRON_SECRET` (almeno 32 caratteri casuali) e `GD_BOOKING_MAIL_QA_RECIPIENTS` (1–5 caselle esplicitamente autorizzate). L'utente inserisce direttamente in Vercel `GD_BOOKING_MAIL_SMTP_USER` e la nuova password specifica Apple in `GD_BOOKING_MAIL_SMTP_PASSWORD`. Mai usare chiavi o password Auth/produzione. Nessuna credenziale in chat, nel repo o nei log.
+- Route POST `/api/booking-mail-qa`: autenticata con segreto separato, modalità preview, host e URL QA obbligatori, niente redirect di rete verso altri database. Blocca destinatari non ammessi prima dell'SMTP, marca `[TEST]` e include il logo ufficiale nella mail. Tutti i link aprono esclusivamente la pagina QA dello stesso deployment.
+
+## Criteri e verifiche
+1. Senza sessione, il link al locale A resta nella barra fino al login; con B attivo si apre comunque A. Locale C, non verificato, sospeso o utente non ristoratore: nessuna chiamata all'agenda del locale. Controllare anche il nome del locale e la lista delle prenotazioni, non solo il titolo della schermata.
+2. Verificare l'isolamento nel browser con dati fittizi, e l'autorizzazione server del normale RPC di prenotazione. Ripetere confronto su schermi 320, 360 e 390 px, poi Gmail, iPhone e Android fisici durante la prova autorizzata di consegna.
+3. Nessun SMTP per il collaudo software. Quando autorizzato, solo una prenotazione fittizia in allowlist; verificare ricezione, mittente, SPF/DKIM/DMARC, logo, pulsanti e note sulla consegna. L'accettazione SMTP non è prova di ricezione.
+4. Per fermare un test: mettere `GD_BOOKING_MAIL_QA_ENABLED=false`, disattivare la coda QA e non riaccodare gli esiti incerti.
