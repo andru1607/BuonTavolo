@@ -30,7 +30,7 @@
       const rows=[];
       for(let offset=0; ;offset+=pageSize) {
         const response=await sb.from(table).select(fields)
-          .eq(ownerField,user.id).order(sortField,{ascending:true})
+          .eq(ownerField,user.id).order(sortField,{ascending:true}).order("id",{ascending:true})
           .range(offset,offset+pageSize-1);
         if(response.error) throw Error('Esportazione '+table+': '+response.error.message);
         const page=response.data||[];

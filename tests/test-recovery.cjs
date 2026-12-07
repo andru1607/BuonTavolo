@@ -26,7 +26,7 @@ async function testRecovery() {
       auth: {
         onAuthStateChange(fn) { fn('PASSWORD_RECOVERY'); },
         getUser: async () => ({data: {user}}),
-        resetPasswordForEmail: async email => { recoveryEmails.push(email); return {error:null}; },
+        resetPasswordForEmail: async (email,options) => { recoveryEmails.push({email,redirectTo:options.redirectTo}); return {error:null}; },
         resend: async payload=>{resent.push(payload);return {error:null};},
         updateUser: async () => ({error: fail ? {message: 'Errore di prova'} : null})
       },
@@ -65,20 +65,20 @@ async function testRecovery() {
   assert.doesNotMatch(app.innerHTML, /resend-confirm-form/);
   gd.setView('forgot');
   await requestRecovery();
-  assert.deepEqual(recoveryEmails, ['cliente@example.test', 'cliente@example.test']);
+  assert.deepEqual(recoveryEmails, [1,2].map(()=>({email:'cliente@example.test',redirectTo:'https://www.gooddiner.it/'})));
   gd.setView('confirm');
   assert.match(app.innerHTML, /resend-confirm-form/);
   const restaurant='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
-  const origin='https://example.test';
+  const origin='https://buontavolo.vercel.app', official='https://www.gooddiner.it';
   const resend=()=>events.submit({preventDefault(){},target:{id:'resend-confirm-form',elements:{email:{value:'cliente@example.test'}}}});
   for(const channel of ['flyer','social']){
     context.window.location={origin,search:'?gd_invite='+restaurant+'&gd_source='+channel};
     await resend();
-    assert.equal(resent.at(-1).options.emailRedirectTo,origin+'/?gd_invite='+restaurant+'&gd_source='+channel);
+    assert.equal(resent.at(-1).options.emailRedirectTo,official+'/?gd_invite='+restaurant+'&gd_source='+channel);
   }
   context.window.location={origin,search:'?gd_invite=invalid&gd_source=flyer'};
   await resend();
-  assert.equal(resent.at(-1).options.emailRedirectTo,origin+'/');
+  assert.equal(resent.at(-1).options.emailRedirectTo,official+'/');
   context.window.location={origin,search:''};
 
   gd.state.profile = {id:'demo', nickname:'Ospite', customer_code:'GD-TEST'};
@@ -184,9 +184,11 @@ async function testRecovery() {
   gd.state.section='reviews';gd.render();
   assert.match(app.innerHTML,/Commento della mia visita/);
   assert.doesNotMatch(app.innerHTML,/RECENSIONE DI UN ALTRO OSPITE/);
+  gd.state.view="customer-wallet";gd.render();
   assert.match(app.innerHTML,/Traguardo: 10 recensioni positive/);
   assert.doesNotMatch(app.innerHTML,/Traguardo: 20 recensioni positive/);
   // Merchant register remains available to this verified operator.
+  gd.state.view="app";
   gd.state.side='merchant';gd.state.section='visits';gd.render();
   assert.match(app.innerHTML,/Ospite Esterno/);
 
