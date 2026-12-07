@@ -77,6 +77,11 @@ BEGIN
     IF NOT seen_error THEN RAISE EXCEPTION 'FAIL: anonymous user submitted merchant request'; END IF;
     EXECUTE 'RESET ROLE';
 
+    -- Seed consent and adult verification before the synthetic visit, without changing real accounts.
+    INSERT INTO gd_private.review_eligibility(customer_id,adult_verified_at,adult_method,review_consent_at,review_notice_version)
+    VALUES(guest_a,now()-interval '1 minute','operator_in_person',now()-interval '1 minute','review-consent-v1')
+    ON CONFLICT(customer_id) DO UPDATE SET adult_verified_at=excluded.adult_verified_at,adult_method=excluded.adult_method,review_consent_at=excluded.review_consent_at,review_notice_version=excluded.review_notice_version;
+
     -- Guest A issues a one-time 90-second QR.
     PERFORM set_config('request.jwt.claim.sub',guest_a::text,true);
     PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',guest_a::text,'is_anonymous',false)::text,true);
@@ -247,6 +252,12 @@ BEGIN
     END;
     IF NOT seen_error THEN RAISE EXCEPTION 'FAIL: duplicate review was accepted'; END IF;
     EXECUTE 'RESET ROLE';
+
+    IF (SELECT status FROM public.reviews WHERE id=review_a) IS DISTINCT FROM 'pending' THEN
+      RAISE EXCEPTION 'FAIL: review bypassed moderation';
+    END IF;
+    -- Simulate publication of this synthetic review only, for the downstream dispute tests.
+    UPDATE public.reviews SET status='published',published_at=now() WHERE id=review_a;
 
     -- Guest B cannot open a dispute on guest A's review.
     PERFORM set_config('request.jwt.claim.sub',guest_b::text,true);
