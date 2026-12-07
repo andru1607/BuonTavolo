@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {renderBookingEmail}=require('../workers/booking-email/templates.cjs');
 const {processOne}=require('../workers/booking-email/worker.cjs');
-const row={id:'a',lease:'b',audience:'customer',kind:'confirmed',booking_status:'confirmed',restaurant:'Locale <test>',starts_at:'2026-12-10T18:00:00Z',party:2,email:'qa@example.invalid'};
+const row={id:'a',lease:'b',audience:'customer',kind:'confirmed',booking_status:'confirmed',restaurant:'Locale <test>',restaurant_id:'00000000-0000-4000-8000-000000000003',starts_at:'2026-12-10T18:00:00Z',party:2,email:'qa@example.invalid'};
 (async()=>{
  let n=0;
  for(const audience of ['customer','merchant'])for(const kind of ['pending','confirmed','modified','cancelled','rejected','expired','reminder']){

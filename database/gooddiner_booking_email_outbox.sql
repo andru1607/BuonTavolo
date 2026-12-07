@@ -95,7 +95,7 @@ begin
  if not found then return null;end if;
  update gd_private.booking_email_outbox set state='sending',lease=gen_random_uuid(),claimed_at=now() where id=q.id returning * into q;
  select jsonb_build_object('id',q.id,'lease',q.lease,'audience',q.audience,'kind',q.kind,'booking_status',q.booking_status,
-  'starts_at',q.starts_at,'party',q.party,'restaurant',r.name,'email',u.email)
+  'starts_at',q.starts_at,'party',q.party,'restaurant_id',b.restaurant_id,'restaurant',r.name,'email',u.email)
  into result from gd_private.bookings b join public.restaurants r on r.id=b.restaurant_id join auth.users u on u.id=q.recipient_id where b.id=q.booking_id;
  return result;
 end $$;
