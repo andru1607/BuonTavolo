@@ -643,7 +643,35 @@ const GD = (() => {
     if(message.includes('MERCHANT_LICENSE')||message.includes('ABBONAMENTO'))return 'Accesso del locale da verificare. Contatta GoodDiner.';
     return 'Registrazione non riuscita. Controlla la connessione e riprova.';
   }
-  async function claim(token){clearSharedReputation();const uid=state.user?.id;token=validateDinerPassToken(token);const restaurant=verifiedRestaurant();if(!restaurant)throw Error('Il tuo ristorante non è verificato.');if(!state.merchantLicense?.is_usable)throw Error('Accesso del locale da verificare. Contatta GoodDiner.');const {data,error}=await sb.rpc('checkin_guest',{p_qr_token:token,p_restaurant_id:restaurant.id});if(error)throw Error(checkinError(error));resetScanner();await refresh();const result=Array.isArray(data)?data[0]:data;toast('Presenza registrata: '+(result?.guest_nickname||'cliente'));if(reputationSharingEnabled&&result?.visit_id&&uid===state.user?.id&&state.side==='merchant'){try{const response=await sb.rpc('read_shared_dinerpass_reviews',{p_visit_id:result.visit_id});if(uid!==state.user?.id||state.side!=='merchant'||verifiedRestaurant()?.id!==restaurant.id||document.hidden)return;if(!response.error&&response.data?.available===true){state.sharedReputation={nickname:result.guest_nickname,reviews:(Array.isArray(response.data.reviews)?response.data.reviews:[]).filter(r=>typeof r.restaurant==='string'&&typeof r.date==='string'&&Number.isInteger(r.rating)&&r.rating>=1&&r.rating<=10).slice(0,30)};state.view='shared-reputation';reputationTimer=setTimeout(()=>{clearSharedReputation();if(state.view==='shared-reputation'){state.view='app';render();}},120000);render();}}catch{toast('Presenza registrata. Storico condiviso non disponibile.');}}}
+  async function claim(token){
+    clearSharedReputation();
+    const uid=state.user?.id, generation=accountLoadGeneration;
+    token=validateDinerPassToken(token);
+    const restaurant=verifiedRestaurant();
+    if(!uid||state.side!=='merchant'||!restaurant)throw Error('Il tuo ristorante non è verificato.');
+    if(!state.merchantLicense?.is_usable)throw Error('Accesso del locale da verificare. Contatta GoodDiner.');
+    const sameVenue=()=>uid===state.user?.id&&state.side==='merchant'&&verifiedRestaurant()?.id===restaurant.id;
+    const {data,error}=await sb.rpc('checkin_guest',{p_qr_token:token,p_restaurant_id:restaurant.id});
+    if(!sameVenue()||generation!==accountLoadGeneration)return;
+    if(error)throw Error(checkinError(error));
+    resetScanner();
+    await refresh();
+    if(!sameVenue())return;
+    const refreshedGeneration=accountLoadGeneration,result=Array.isArray(data)?data[0]:data;
+    toast('Presenza registrata: '+(result?.guest_nickname||'cliente'));
+    if(reputationSharingEnabled&&result?.visit_id){
+      try{
+        const response=await sb.rpc('read_shared_dinerpass_reviews',{p_visit_id:result.visit_id});
+        if(!sameVenue()||refreshedGeneration!==accountLoadGeneration||document.hidden)return;
+        if(!response.error&&response.data?.available===true){
+          state.sharedReputation={nickname:result.guest_nickname,reviews:(Array.isArray(response.data.reviews)?response.data.reviews:[]).filter(r=>typeof r.restaurant==='string'&&typeof r.date==='string'&&Number.isInteger(r.rating)&&r.rating>=1&&r.rating<=10).slice(0,30)};
+          state.view='shared-reputation';
+          reputationTimer=setTimeout(()=>{clearSharedReputation();if(state.view==='shared-reputation'){state.view='app';render();}},120000);
+          render();
+        }
+      }catch{if(sameVenue()&&refreshedGeneration===accountLoadGeneration)toast('Presenza registrata. Storico condiviso non disponibile.');}
+    }
+  }
   async function voidVisit(form){const visit=state.visits.find(v=>v.id===state.voidVisitId),merchant=verifiedRestaurant();if(!visit||!merchant||visit.restaurant_id!==merchant.id||visit.status!=='confirmed'||state.reviews.some(r=>r.visit_id===visit.id))throw Error('Questa visita non può essere annullata.');const reason=form.elements.reason.value.trim();if(reason.length<10||reason.length>500)throw Error('Il motivo deve contenere tra 10 e 500 caratteri.');const {error}=await sb.rpc('void_guest_visit',{p_visit_id:visit.id,p_reason:reason});if(error)throw Error(error.message);state.voidVisitId=null;state.section='visits';state.view='app';await refresh();toast('Visita annullata e motivazione registrata.');}
   async function publishReview(form){if(!personalReviewsEnabled)throw Error('Le recensioni non sono attive.');if(state.side!=='merchant'||!verifiedRestaurant()||!state.merchantLicense?.is_usable)throw Error('Accesso ristoratore richiesto.');const rating=Number(form.elements.rating.value),comment=form.elements.comment.value.trim();if(!Number.isInteger(rating)||rating<1||rating>10||comment.length<10||comment.length>1200)throw Error('Seleziona il voto e descrivi il comportamento (10–1200 caratteri).');if(!state.reviewVisit)throw Error('Visita non selezionata.');const {error}=await sb.rpc('publish_guest_review',{p_visit_id:state.reviewVisit,p_rating:rating,p_comment:comment});if(error)throw Error(error.message);state.reviewVisit=null;state.view='app';state.section='visits';await refresh();toast('Recensione inviata. Visibile al cliente dopo 24 ore.');}
   async function createDispute(form){const review=ownReviews().find(r=>r.id===state.disputeReview);if(!review||review.status!=='published'||ownDisputes().some(d=>d.review_id===review.id))throw Error('Recensione già contestata o non disponibile.');const reason=form.elements.reason.value.trim();if(reason.length<10||reason.length>1000)throw Error('Il motivo deve essere compreso tra 10 e 1000 caratteri.');const {error}=await sb.from('disputes').insert({review_id:review.id,customer_id:state.user.id,reason});if(error)throw Error(error.message);state.disputeReview=null;state.section='reviews';state.view='app';await refresh();toast('Contestazione registrata: in attesa di valutazione.');}
@@ -699,7 +727,7 @@ const GD = (() => {
             const value=String(codes[0].rawValue||'').trim();scannedValue=value;
             if(value.startsWith('GD1:')&&!(value===rejectedScanToken&&Date.now()<rejectedScanUntil)){lockedScan=true;await claim(value);return;}
           }
-        }catch(err){if(lockedScan){rejectedScanToken=scannedValue;rejectedScanUntil=Date.now()+4000;toast(err.message||'Lettura non riuscita.');lockedScan=false;}}
+        }catch(err){if(lockedScan&&scannerOpen&&generation===cameraGeneration){rejectedScanToken=scannedValue;rejectedScanUntil=Date.now()+4000;toast(err.message||'Lettura non riuscita.');lockedScan=false;}}
         if(scannerOpen&&generation===cameraGeneration&&scanStream&&!document.hidden)scanTimer=setTimeout(frame,300);
       };
       frame();
