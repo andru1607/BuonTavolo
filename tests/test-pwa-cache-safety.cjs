@@ -2,12 +2,14 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const src=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
 async function run(){
+ const currentCache=src.match(/^const CACHE='(gooddiner-[^']+)';/m)?.[1];
+ assert.ok(currentCache,'versioned GoodDiner cache must be declared');
  const handlers={},written=[],deleted=[],opened=[];
  const origin='https://www.gooddiner.it';
  const self={location:{origin},addEventListener:(name,fn)=>handlers[name]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{claimed=true}}};
  let claimed=false,fail=false,available=true,responseMode='basic',cached={cached:true};
  const cache={addAll:async()=>{},put:async(req)=>written.push(req.url),match:async()=>available?cached:undefined};
- const caches={open:async(name)=>{opened.push(name);return cache},keys:async()=>['gooddiner-old','unrelated','gooddiner-real-v150-safe-shell'],delete:async(name)=>deleted.push(name)};
+ const caches={open:async(name)=>{opened.push(name);return cache},keys:async()=>['gooddiner-old','unrelated',currentCache],delete:async(name)=>deleted.push(name)};
  const fetch=async()=>{if(fail)throw Error('offline');return {ok:responseMode!=='error',redirected:responseMode==='redirect',type:responseMode,clone(){return this}}};
  class Response{constructor(body,options){this.body=body;this.status=options.status}}
  new Function('self','caches','fetch','URL','Response',src)(self,caches,fetch,URL,Response);
@@ -25,6 +27,6 @@ async function run(){
  available=false;assert.equal((await event(request(origin+'/'))).status,503);
  let activation;handlers.activate({waitUntil:p=>{activation=p}});await activation;
  assert.deepEqual(deleted,['gooddiner-old']);assert.equal(claimed,true);
- assert.ok(opened.every(name=>name==='gooddiner-real-v150-safe-shell'));
+ assert.ok(opened.every(name=>name===currentCache));
 }
 run().then(()=>console.log('PASS PWA cache isolation and offline fallback')).catch(err=>{console.error(err);process.exitCode=1});
