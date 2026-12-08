@@ -78,6 +78,32 @@ async function run(source){
  check(failed&&!failure.state.busy,'current error still propagates and unlocks');
  const reload=setup(statusCode);let releaseReload;reload.deferReload(new Promise(r=>releaseReload=r));const during=reload.invoke('cancel','b1');reload.resolve({});await Promise.resolve();await Promise.resolve();reload.venue('v2');releaseReload();await during;
  check(reload.reloads.length===1&&!reload.notices.length&&reload.state.busy,'venue change during agenda refresh suppresses old notification');
+ // Validate actual slot filtering against the Rome calendar and invalidation on edits.
+ const slotStart=source.indexOf('  function bookingFutureSlots('),slotEnd=source.indexOf('  function bookingDraftFrom(',slotStart);
+ const rome=source.match(/const romeDay=.*?;\n/)?.[0];
+ check(slotStart>=0&&slotEnd>slotStart&&!!rome,'slot validation helpers available');
+ const slotState={customerBookingEdit:{id:'b1',day:'2027-01-02',party:2,slots:[{starts_at:'2027-01-02T18:00:00Z'}]}};
+ let renders=0;
+ const helpers=new Function('state','render',rome+source.slice(slotStart,slotEnd)+'return {bookingFutureSlots,validBookingSelection,invalidateBookingEditSlots,romeDay};')(slotState,()=>renders++);
+ const {bookingFutureSlots,validBookingSelection,invalidateBookingEditSlots,romeDay}=helpers;
+ const now=Date.parse('2027-01-02T10:00:00Z'),day='2027-01-02';
+ const slots=bookingFutureSlots([null,{}, {starts_at:'invalid'}, {starts_at:'2027-01-02T09:00:00Z'}, {starts_at:'2027-01-02T10:00:00Z'}, {starts_at:'2027-01-02T23:30:00Z'}, {starts_at:'2027-01-02T20:00:00Z'}, {starts_at:'2027-01-02T18:00:00Z'}, {starts_at:'2027-01-02T19:00:00+01:00'}],day,now);
+ check(slots.length===2,'reject malformed, expired, wrong Rome day and duplicate slots');
+ check(slots[0].starts_at==='2027-01-02T18:00:00Z'&&slots[1].starts_at==='2027-01-02T20:00:00Z','sort available slots chronologically');
+ check(bookingFutureSlots(null,day,now).length===0,'missing slot list treated as empty');
+ check(bookingFutureSlots([{starts_at:'2027-07-02T22:15:00Z'}],'2027-07-03',Date.parse('2027-07-02T10:00:00Z')).length===1,'Rome summer midnight date handled');
+ const today=romeDay(),tomorrow=romeDay(new Date(Date.now()+86400000));
+ let accepted=true;try{validBookingSelection(today,1,8);validBookingSelection(tomorrow,8,8);validBookingSelection(tomorrow,9,30);}catch{accepted=false;}check(accepted,'valid parties including large group request accepted');
+ for(const [date,party,max] of [['2027-02-30',2,30],[romeDay(new Date(Date.now()-86400000)),2,30],[romeDay(new Date(Date.now()+92*86400000)),2,30],[today,0,30],[today,2.5,30],[today,31,30],[today,9,8]]){
+  let rejected=false;try{validBookingSelection(date,party,max);}catch{rejected=true;}check(rejected,'reject invalid selection '+date+'/'+party+'/'+max);
+ }
+ const original=slotState.customerBookingEdit;
+ invalidateBookingEditSlots({dataset:{id:'other'},elements:{day:{value:day},party:{value:'4'}}});
+ check(slotState.customerBookingEdit===original&&renders===0,'unrelated edit does not alter current draft');
+ invalidateBookingEditSlots({dataset:{id:'b1'},elements:{day:{value:day},party:{value:'4'}}});
+ check(slotState.customerBookingEdit!==original&&slotState.customerBookingEdit.party===4&&slotState.customerBookingEdit.slots===null&&renders===1,'party edit removes stale options and invalidates previous request identity');
+ invalidateBookingEditSlots({dataset:{id:'b1'},elements:{day:{value:'2027-01-03'},party:{value:'4'}}});
+ check(slotState.customerBookingEdit.day==='2027-01-03'&&slotState.customerBookingEdit.slots===null&&renders===2,'date edit removes stale options');
  return passed;
 }
 module.exports=run;
