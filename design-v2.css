@@ -1032,3 +1032,10 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-active-venue .item-main{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
 .gooddiner-app .gd-active-venue .btn{flex-shrink:0;min-height:44px;white-space:normal;max-width:48%}
 .gooddiner-app .gd-active-venue .label{font-size:.7rem;letter-spacing:.08em}
+
+/* Native FAQ disclosures: preserve the keyboard behavior and enlarge touch targets. */
+#gd-support-faq details{border-bottom:1px solid var(--line);min-width:0}
+#gd-support-faq summary{min-height:44px;padding:10px 0;box-sizing:border-box;cursor:pointer;color:var(--plum);font-weight:650}
+#gd-support-faq summary:focus-visible,#gd-support-faq a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#gd-support-faq details>p{margin:0 0 12px;overflow-wrap:anywhere}
+#gd-support-faq a{color:var(--plum);text-decoration:underline}
