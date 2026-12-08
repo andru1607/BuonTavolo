@@ -22,6 +22,26 @@ async function run(source){
  let release;gd.setMock({rpc:async(n,p)=>p.p_action==='list'?{data:[b]}:new Promise(r=>{if(!release)release=[];release.push(r)})});
  const pending=gd.openBookings(true);for(let i=0;i<8;i++)await Promise.resolve();
  if(!release)throw Error('pending requests missing');st.user={id:'other'};st.bookings=[];gd.bump();release.forEach(r=>r({data:{}}));await pending;check(st.bookings.length===0,'stale account data rejected');
+ // Reproduce two overlapping agenda loads; the older response must not clear the new spinner.
+ Object.assign(st,{user:{id:'c1',email:'c1@example.invalid',email_confirmed_at:'2026-01-01'},profile:{id:'c1',nickname:'Cliente A',customer_code:'GD-A'},side:'customer',restaurants:[venue],view:'app',bookingCatalog:[],bookings:[]});
+ gd.bump();
+ const pendingLists=[];let optionalCalls=0;
+ gd.setMock({rpc:async(n,p)=>{if(n==='gooddiner_bookings'&&p.p_action==='list'&&p.p_payload.scope==='active')return new Promise(resolve=>pendingLists.push(resolve));optionalCalls++;return {data:p.p_action==='catalog'?[venue]:[]};}});
+ const older=gd.openBookings(false,'v1'),newer=gd.openBookings(false);
+ check(pendingLists.length===2,'two active loads are pending');
+ pendingLists[0]({data:[b]});await older;
+ check(st.busy===true,'superseded load cannot unlock latest load');
+ check(optionalCalls===0,'superseded primary response does not trigger secondary queries');
+ pendingLists[1]({data:[]});await newer;
+ check(st.busy===false&&st.bookingVenue===null,'latest request owns resulting view and releases lock');
+ const previous=gd.openBookings(false),next=gd.openBookings(false);
+ pendingLists[2]({error:{message:'OFFLINE'}});await previous;
+ check(st.busy===true,'superseded error does not unlock or propagate');
+ pendingLists[3]({data:[]});await next;
+ check(st.busy===false,'latest request completes after stale failure');
+ const failing=gd.openBookings(false);pendingLists[4]({error:{message:'OFFLINE'}});
+ let propagated=false;try{await failing}catch{propagated=true;}
+ check(propagated&&st.busy===false,'current failure is visible and unlocks');
  return passed;
 }
 module.exports=run;
