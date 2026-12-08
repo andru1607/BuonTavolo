@@ -24,10 +24,15 @@ const api=new Function('state','e','isAnon','document',src.slice(start,htmlEnd)+
 assert.match(api.supportFAQView(),/più ristoranti/);
 state.side='customer';
 assert.match(api.supportFAQView(),/Non riesco a prenotare/);
+assert.match(api.supportFAQView(),/Apri Esplora → Prenotazioni e seleziona/);
+assert.match(api.supportFAQView(),/Attività → Ricevute e scegli/);
+assert.match(api.supportFAQView(),/non riesci ad accedere.*<a href="mailto:assistenza@gooddiner\.it">/);
 assert.doesNotMatch(api.supportFAQView(),/più ristoranti/);
 state.user=null;assert.doesNotMatch(api.supportFAQView(),/Non riesco a prenotare/);
+assert.match(api.supportFAQView(),/Dopo aver effettuato l’accesso, apri Profilo → Privacy.*Se non riesci ad accedere, scrivi a <a href="mailto:assistenza@gooddiner\.it">assistenza@gooddiner\.it<\/a>/);
+assert.equal((api.supportFAQView().match(/href="mailto:assistenza@gooddiner\.it"/g)||[]).length,2);
 api.mountSupportSearch();assert.equal(count.textContent,'2 risposte disponibili');
-field.value='tavoli';field.filter();assert.equal(rows[0].hidden,true);assert.equal(rows[1].hidden,false);
-field.value='xyz';field.filter();assert.equal(empty.hidden,false);
-field.value='';field.filter();assert.equal(empty.hidden,true);
+field.value='tavoli';field.filter();assert.equal(rows[0].hidden,true);assert.equal(rows[1].hidden,false);assert.equal(count.textContent,'1 risposta disponibile');
+field.value='xyz';field.filter();assert.equal(empty.hidden,false);assert.equal(count.textContent,'0 risposte disponibili');
+field.value='';field.filter();assert.equal(empty.hidden,true);assert.equal(count.textContent,'2 risposte disponibili');
 console.log('PASS support FAQ checks');
