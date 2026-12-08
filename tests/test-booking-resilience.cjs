@@ -42,6 +42,42 @@ async function run(source){
  const failing=gd.openBookings(false);pendingLists[4]({error:{message:'OFFLINE'}});
  let propagated=false;try{await failing}catch{propagated=true;}
  check(propagated&&st.busy===false,'current failure is visible and unlocks');
+ // Exercise the real status mutation controller with deterministic deferred RPCs.
+ const statusCode=source.slice(source.indexOf('  async function runBookingStatusChange('),source.indexOf('  async function bookingRPC('));
+ const setup=new Function('source',`
+ let accountLoadGeneration=1,venue={id:'v1'},resolve,reject,releaseReload;
+ const state={user:{id:'m1'},side:'merchant',bookingPageRequest:0,busy:false};
+ const notices=[],calls=[],reloads=[];
+ const verifiedRestaurant=()=>venue,busy=flag=>{state.busy=flag},toast=x=>notices.push(x);
+ const rpc=(action,payload)=>{calls.push({action,payload});return new Promise((a,b)=>{resolve=a;reject=b});};
+ const bookingRPC=rpc,roomRPC=rpc;
+ const openBookings=async merchant=>{state.bookingPageRequest++;reloads.push(merchant);if(releaseReload)await releaseReload;};
+ const invoke=eval('(function(){'+source+';return runBookingStatusChange;})()');
+ return {state,invoke,notices,calls,reloads,resolve:x=>resolve(x),reject:e=>reject(e),venue:id=>{venue={id}},bump:()=>{accountLoadGeneration++},deferReload:p=>{releaseReload=p}};
+ `);
+ for(const transition of ['account','venue','generation','role','newer-load']){
+  const t=setup(statusCode),pending=t.invoke('cancel','b1');
+  if(transition==='account')t.state.user={id:'m2'};
+  if(transition==='venue')t.venue('v2');
+  if(transition==='generation')t.bump();
+  if(transition==='role')t.state.side='customer';
+  if(transition==='newer-load')t.state.bookingPageRequest++;
+  t.resolve({});await pending;
+  check(!t.notices.length&&!t.reloads.length&&t.state.busy,'stale mutation ignored: '+transition);
+ }
+ const t=setup(statusCode);t.state.side='customer';const cancel=t.invoke('cancel','b1');t.resolve({});await cancel;
+ check(t.calls[0].action==='cancel'&&t.reloads[0]===false&&t.notices[0]==='Prenotazione annullata.'&&!t.state.busy,'customer cancellation confirms and reloads');
+ await t.invoke('confirm','b1');check(t.calls.length===1,'customer cannot invoke merchant status operation');
+ const m=setup(statusCode);const arrive=m.invoke('arrive','b1');m.resolve({});await arrive;
+ check(m.calls[0].payload.booking_id==='b1'&&m.reloads[0]===true&&m.notices[0]==='Arrivo registrato.','merchant arrival confirmation');
+ const n=setup(statusCode);const noShow=n.invoke('no_show','b1',true);n.resolve({});await noShow;
+ check(n.calls[0].payload.without_notice===true&&n.notices[0].includes('Assenza registrata'),'preserve absence consent-dependent action payload');
+ const stale=setup(statusCode),staleFailure=stale.invoke('cancel','b1');stale.venue('v2');stale.reject(Error('old error'));await staleFailure;
+ check(!stale.notices.length&&!stale.reloads.length&&stale.state.busy,'old mutation failure does not disrupt new context');
+ const failure=setup(statusCode),activeFailure=failure.invoke('cancel','b1');failure.reject(Error('current error'));let failed=false;try{await activeFailure}catch(e){failed=e.message==='current error';}
+ check(failed&&!failure.state.busy,'current error still propagates and unlocks');
+ const reload=setup(statusCode);let releaseReload;reload.deferReload(new Promise(r=>releaseReload=r));const during=reload.invoke('cancel','b1');reload.resolve({});await Promise.resolve();await Promise.resolve();reload.venue('v2');releaseReload();await during;
+ check(reload.reloads.length===1&&!reload.notices.length&&reload.state.busy,'venue change during agenda refresh suppresses old notification');
  return passed;
 }
 module.exports=run;
