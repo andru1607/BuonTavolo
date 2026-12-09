@@ -1,0 +1,38 @@
+name: GoodDiner isolated PostgreSQL contracts
+on:
+  pull_request:
+    paths:
+      - 'tests/sql/qa-structured-review-*.sql'
+      - 'tests/sql/qa-free-access-gates-candidate.sql'
+      - '.github/workflows/qa-postgresql-contracts.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local_fixture_not_a_secret
+          POSTGRES_DB: gooddiner_qa
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gooddiner_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run SQL solely inside disposable CI database
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/. "$QA_PG_CONTAINER:/tmp/gd-sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c 'SELECT version(),current_database();'
+          for f in qa-structured-review-fixture.sql qa-structured-review-candidate.sql qa-structured-review-contract.sql; do
+            docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/gd-sql/$f"
+          done
