@@ -134,4 +134,19 @@ SELECT set_config('gd.qa.uid','10000000-0000-4000-8000-000000000003',false);
 SELECT public.qa_expect_error('SELECT * FROM public.get_my_merchant_license(''20000000-0000-4000-8000-000000000001''::uuid)','RISTORANTE_NON_AUTORIZZATO','other account cannot read license');
 RESET ROLE;
 SELECT public.qa_assert((has_function_privilege('authenticated','public.publish_guest_review(uuid,integer,text)','EXECUTE')),'legacy single-score RPC remains executable: explicit compatibility gap, NOT release-ready');
-\echo 'PASS isolated fixture; legacy bypass and omitted production integrations still open'
+-- Isolated cutover experiment: never revoke live access before the new client and rollback are ready.
+REVOKE EXECUTE ON FUNCTION public.publish_guest_review(uuid,integer,text) FROM PUBLIC,anon,authenticated;
+SELECT public.qa_assert(NOT has_function_privilege('authenticated','public.publish_guest_review(uuid,integer,text)','EXECUTE'),'legacy single-score client RPC revoked');
+SELECT public.qa_assert(NOT has_function_privilege('anon','public.publish_guest_review(uuid,integer,text)','EXECUTE'),'anon cannot execute legacy RPC');
+INSERT INTO gd_private.merchant_licenses VALUES ('20000000-0000-4000-8000-000000000001','active',now()+interval '1 day');
+SET ROLE authenticated;
+SELECT set_config('gd.qa.uid','10000000-0000-4000-8000-000000000001',false);
+SELECT public.qa_expect_error('SELECT public.publish_guest_review(''30000000-0000-4000-8000-000000000003''::uuid,8,''Fatto osservabile di prova'')','permission denied','direct legacy single-score submission denied');
+SELECT public.publish_guest_review_criteria('30000000-0000-4000-8000-000000000003'::uuid,10,6,8,'Fatto osservabile di prova');
+SELECT public.qa_assert((SELECT rating=8 AND courtesy_score=10 AND punctuality_score=6 AND behavior_score=8 AND status='pending' FROM public.reviews WHERE visit_id='30000000-0000-4000-8000-000000000003'),'criteria wrapper still works after legacy client revoke');
+SELECT public.qa_expect_error('SELECT public.publish_guest_review_criteria(''30000000-0000-4000-8000-000000000004''::uuid,NULL,8,7,''Fatto osservabile di prova'')','RECENSIONE_NON_VALIDA','missing criterion remains rejected after cutover');
+RESET ROLE;
+SET ROLE anon;
+SELECT public.qa_expect_error('SELECT public.publish_guest_review_criteria(''30000000-0000-4000-8000-000000000004''::uuid,8,8,7,''Fatto osservabile di prova'')','permission denied','anonymous role cannot execute criteria RPC even with synthetic uid');
+RESET ROLE;
+\echo 'PASS isolated fixture and legacy cutover; real client and omitted integrations still open'
