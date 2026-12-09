@@ -1,0 +1,40 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+function run(source){
+ const passed=[],check=(v,m)=>{if(!v)throw Error(m);passed.push(m)};
+ const i=source.indexOf('  function bookingCatalogRows('),j=source.indexOf('  function mountBookingSearch(',i);
+ if(i<0||j<=i)throw Error('Missing discovery renderer');
+ const state={bookingCatalog:[],discoveryDirectory:[],bookingCatalogUnavailable:false,discoveryDirectoryUnavailable:false,bookingOnly:false};
+ const esc=x=>String(x??'').replace(/[<>&"']/g,'_');
+ const foldSearch=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('it-IT').trim();
+ const button=(label,action,cls,attrs)=>'<button data-action="'+action+'" '+attrs+'>'+label+'</button>';
+ const render=new Function('state','e','foldSearch','button','notice','empty',source.slice(i,j)+'return bookingCatalogRows;')(state,esc,foldSearch,button,x=>x,(a,b)=>a+' '+b);
+ const a={id:'a',name:'Trattoría A',city:'Garda',booking_available:true},b={id:'b',name:'Locale B',city:'Verona',booking_available:true};
+ state.discoveryDirectory=[a,b];state.bookingCatalog=[a];
+ let html=render('');
+ check(html.includes('Trattoría A')&&html.includes('Locale B'),'both public directory cards visible');
+ check((html.match(/data-action="booking-select"/g)||[]).length===1,'only confirmed catalog result offers booking');
+ check(html.includes('Prenotazioni online non disponibili'),'unlisted directory result is not bookable');
+ state.bookingOnly=true;html=render('');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'bookable filter uses catalog membership');
+ state.bookingOnly=false;html=render('trattoria');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'accent-insensitive name matching preserved');
+ html=render('Verona');check(html.includes('Locale B')&&!html.includes('data-action="booking-select"'),'city filter preserves availability');
+ state.bookingCatalogUnavailable=true;html=render('');check(!html.includes('data-action="booking-select"')&&html.includes('Disponibilità da verificare'),'failed catalog does not expose stale booking CTA');
+ check(html.includes('data-action="venue-page-open"'),'public venue pages remain accessible during outage');
+ state.bookingOnly=true;check(render('').includes('Impossibile caricare'),'bookable-only outage displays retry guidance');
+ state.bookingOnly=false;state.bookingCatalogUnavailable=false;state.bookingCatalog=[{id:'c',name:'Locale C',city:'Affi'}];html=render('Affi');check(html.includes('data-action="booking-select"')&&!html.includes('data-action="venue-page-open"'),'catalog-only venue can be booked without fabricated public card');
+ state.bookingCatalog=[];state.discoveryDirectory=[];state.discoveryDirectoryUnavailable=true;check(render('').includes('Ricerca non disponibile'),'directory failure distinguished from empty results');
+ state.discoveryDirectoryUnavailable=false;check(render('').includes('Nessun ristorante trovato'),'successful empty search remains distinct');
+ const start=source.indexOf("if(name==='booking-select'){if(state.side!=='customer'"),end=source.indexOf("if(name==='booking-no_show'",start);
+ if(start<0||end<=start)throw Error('Missing guarded selection');
+ const events=[],clickState={side:'customer',user:{id:'u'},bookingCatalog:[a],bookingCatalogUnavailable:true,bookingVenue:null,bookingSlots:['old'],bookingDraft:{party:2}};
+ const select=new Function('state','el','toast','render','window','const name="booking-select";'+source.slice(start,end));
+ const click=id=>select(clickState,{dataset:{id}},m=>events.push(m),()=>events.push('render'),{scrollTo(){}});
+ click('a');check(clickState.bookingVenue===null&&events.length===1&&events[0].includes('Disponibilità non verificata'),'stale catalog click rejected');
+ clickState.bookingCatalogUnavailable=false;click('b');check(clickState.bookingVenue===null&&events.length===2,'directory-only booking click rejected');
+ click('a');check(clickState.bookingVenue===a&&clickState.bookingSlots===null&&clickState.bookingDraft===null&&events.at(-1)==='render','valid click opens fresh booking form');
+ clickState.side='merchant';clickState.bookingVenue=null;const n=events.length;click('a');check(clickState.bookingVenue===null&&events.length===n,'merchant cannot open customer booking action');
+ check(source.includes('state.bookingCatalogUnavailable=false;state.discoveryDirectory=[];state.discoveryDirectoryUnavailable=false;state.bookingOnly=false;'),'account reset clears discovery data and filter');
+ return passed;
+}
+module.exports=run;
+if(require.main===module)try{for(const r of run(fs.readFileSync(path.join(__dirname,'..','official.js'),'utf8')))console.log('PASS '+r);}catch(e){console.error(e);process.exitCode=1;}
