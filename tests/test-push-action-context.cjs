@@ -28,6 +28,11 @@ async function run(source){
  h=setup(source.slice(i,j));p=h.invoke('push-test');h.resolveReg(h.reg);await Promise.resolve();h.state.user={id:'u2'};h.resolveSub(h.sub);await p;check(!h.calls.length,'old subscription lookup cannot send test');
  h=setup(source.slice(i,j));p=h.invoke('push-test');h.resolveReg(h.reg);await Promise.resolve();h.resolveSub(h.sub);await Promise.resolve();h.bump();const replacement={ready:false};h.state.pushStatus=replacement;h.resolveRPC({ready:true,test_pending:true});await p;check(h.state.pushStatus===replacement&&!h.toasts.length&&!h.renders.length,'stale test response cannot overwrite state');
  h=setup(source.slice(i,j));p=h.invoke('push-test');h.resolveReg(h.reg);await Promise.resolve();h.resolveSub(h.sub);await Promise.resolve();h.resolveRPC({ready:true,subscribed:true,test_pending:true});await p;check(h.state.pushStatus.test_pending&&h.toasts.length===1&&h.renders.length===1,'test success displays pending, not delivered');
+ for(const status of [{ready:false,subscribed:true},{ready:true,subscribed:false}]){
+  h=setup(source.slice(i,j));p=h.invoke('push-test');h.resolveReg(h.reg);await Promise.resolve();h.state.pushStatus=status;h.resolveSub(h.sub);
+  let failed=false;try{await p}catch{failed=true}
+  check(failed&&!h.calls.length&&!h.toasts.length,'readiness rechecked immediately before test RPC');
+ }
  h=setup(source.slice(i,j));p=h.invoke('push-on');h.bump();h.resolvePermission('granted');await p;check(!h.calls.length&&!h.opts.length,'permission result from old session ignored');
  h=setup(source.slice(i,j));p=h.invoke('push-off-all');h.state.user={id:'u2'};h.resolveAuth({data:{user:{id:'u1'}}});await p;check(h.calls.length===1&&h.state.user.id==='u2','old preference update cannot unsubscribe new account');
  h=setup(source.slice(i,j));p=h.invoke('push-off');h.resolveReg(h.reg);await Promise.resolve();h.resolveSub(h.sub);await Promise.resolve();h.bump();h.resolveRPC({});await p;check(!h.unsubs.length&&!h.renders.length,'old unsubscribe cannot detach new session browser subscription');
