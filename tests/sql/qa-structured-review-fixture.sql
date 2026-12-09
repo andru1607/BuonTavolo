@@ -144,4 +144,4 @@ INSERT INTO gd_private.business_features VALUES(true,true);
 INSERT INTO gd_private.review_eligibility VALUES ('10000000-0000-4000-8000-000000000002',now()-interval '10 days',now()-interval '10 days','review-consent-v1');
 INSERT INTO public.visits SELECT ('30000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002',CASE WHEN i=6 THEN 'cancelled' ELSE 'confirmed' END,now()-interval '1 day' FROM generate_series(1,12) i;
 INSERT INTO public.reviews(visit_id,customer_id,restaurant_id,rater_id,rating,comment,status,published_at)
-VALUES ('30000000-0000-4000-8000-000000000012','10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001',9,'Recensione storica di prova','published',now()-interval '1 hour');
+VALUES ('30000000-0000-4000-8000-000000000012','10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',9,'Recensione storica di prova','published',now()-interval '1 hour');
