@@ -392,6 +392,7 @@ const GD = (() => {
         const reg=await pushRegistration();if(!current())return;
         const sub=await reg?.pushManager.getSubscription();if(!current())return;
         if(!sub)throw Error('Attiva prima le notifiche.');
+        if(!state.pushStatus?.ready||!state.pushStatus?.subscribed)throw Error('Aggiorna lo stato push e verifica che il dispositivo sia registrato.');
         const status=await pushDeviceRPC('test',{endpoint:sub.endpoint});if(!current())return;
         state.pushStatus=status;toast('Test in coda. Aggiorna lo stato push per verificare l’esito.');
       }else await loadPushStatus();
