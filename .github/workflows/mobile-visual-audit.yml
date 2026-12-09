@@ -1,10 +1,9 @@
 name: GoodDiner mobile visual audit
 on:
   push:
-    branches: [main]
+    branches: [main, fix/push-preferences-delivery]
     paths: ['official.js', 'design-v2.css', 'official.css', 'index.html', '.github/workflows/mobile-visual-audit.yml']
   pull_request:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 async function run(source){
  const anchor="return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0'};";
  if(!source.includes(anchor))throw Error('Controller export changed');
- const h=source.replace(anchor,"return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0',openBookings,invalidateBookingSlots,events,setMock:x=>{sb=x},bump:()=>{accountLoadGeneration++}};").replace(/GD\.init\(\);\s*$/,'');
+ const h=source.replace(anchor,"return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0',openBookings,invalidateBookingSlots,events,changeAgendaSelection,agendaFilteredRows,loadBookingPage,merchantBookingView,setMock:x=>{sb=x},bump:()=>{accountLoadGeneration++}};").replace(/GD\.init\(\);\s*$/,'');
  const app={innerHTML:'',classList:{toggle(){}}},toast={textContent:''},handlers={},doc={getElementById:id=>id==='app'?app:id==='toast'?toast:null,addEventListener:(n,fn)=>handlers[n]=fn};
  const win={location:{search:'',origin:'https://buontavolo.vercel.app'},GOODDINER_PUBLIC_CONFIG:{personalReviewsEnabled:true},GoodDinerAuthUX:{emailConfirmed:()=>true},scrollTo(){}};
  new Function('window','document','setTimeout','clearTimeout',h)(win,doc,()=>0,()=>{});
@@ -22,6 +22,110 @@ async function run(source){
  let release;gd.setMock({rpc:async(n,p)=>p.p_action==='list'?{data:[b]}:new Promise(r=>{if(!release)release=[];release.push(r)})});
  const pending=gd.openBookings(true);for(let i=0;i<8;i++)await Promise.resolve();
  if(!release)throw Error('pending requests missing');st.user={id:'other'};st.bookings=[];gd.bump();release.forEach(r=>r({data:{}}));await pending;check(st.bookings.length===0,'stale account data rejected');
+ // Reproduce two overlapping agenda loads; the older response must not clear the new spinner.
+ Object.assign(st,{user:{id:'c1',email:'c1@example.invalid',email_confirmed_at:'2026-01-01'},profile:{id:'c1',nickname:'Cliente A',customer_code:'GD-A'},side:'customer',restaurants:[venue],view:'app',bookingCatalog:[],bookings:[]});
+ gd.bump();
+ const pendingLists=[];let optionalCalls=0;
+ gd.setMock({rpc:async(n,p)=>{if(n==='gooddiner_bookings'&&p.p_action==='list'&&p.p_payload.scope==='active')return new Promise(resolve=>pendingLists.push(resolve));optionalCalls++;return {data:p.p_action==='catalog'?[venue]:[]};}});
+ const older=gd.openBookings(false,'v1'),newer=gd.openBookings(false);
+ check(pendingLists.length===2,'two active loads are pending');
+ pendingLists[0]({data:[b]});await older;
+ check(st.busy===true,'superseded load cannot unlock latest load');
+ check(optionalCalls===0,'superseded primary response does not trigger secondary queries');
+ pendingLists[1]({data:[]});await newer;
+ check(st.busy===false&&st.bookingVenue===null,'latest request owns resulting view and releases lock');
+ const previous=gd.openBookings(false),next=gd.openBookings(false);
+ pendingLists[2]({error:{message:'OFFLINE'}});await previous;
+ check(st.busy===true,'superseded error does not unlock or propagate');
+ pendingLists[3]({data:[]});await next;
+ check(st.busy===false,'latest request completes after stale failure');
+ const failing=gd.openBookings(false);pendingLists[4]({error:{message:'OFFLINE'}});
+ let propagated=false;try{await failing}catch{propagated=true;}
+ check(propagated&&st.busy===false,'current failure is visible and unlocks');
+ // Exercise the real status mutation controller with deterministic deferred RPCs.
+ const statusCode=source.slice(source.indexOf('  async function runBookingStatusChange('),source.indexOf('  async function bookingRPC('));
+ const setup=new Function('source',`
+ let accountLoadGeneration=1,venue={id:'v1'},resolve,reject,releaseReload;
+ const state={user:{id:'m1'},side:'merchant',bookingPageRequest:0,busy:false};
+ const notices=[],calls=[],reloads=[];
+ const verifiedRestaurant=()=>venue,busy=flag=>{state.busy=flag},toast=x=>notices.push(x);
+ const rpc=(action,payload)=>{calls.push({action,payload});return new Promise((a,b)=>{resolve=a;reject=b});};
+ const bookingRPC=rpc,roomRPC=rpc;
+ const openBookings=async merchant=>{state.bookingPageRequest++;reloads.push(merchant);if(releaseReload)await releaseReload;};
+ const invoke=eval('(function(){'+source+';return runBookingStatusChange;})()');
+ return {state,invoke,notices,calls,reloads,resolve:x=>resolve(x),reject:e=>reject(e),venue:id=>{venue={id}},bump:()=>{accountLoadGeneration++},deferReload:p=>{releaseReload=p}};
+ `);
+ for(const transition of ['account','venue','generation','role','newer-load']){
+  const t=setup(statusCode),pending=t.invoke('cancel','b1');
+  if(transition==='account')t.state.user={id:'m2'};
+  if(transition==='venue')t.venue('v2');
+  if(transition==='generation')t.bump();
+  if(transition==='role')t.state.side='customer';
+  if(transition==='newer-load')t.state.bookingPageRequest++;
+  t.resolve({});await pending;
+  check(!t.notices.length&&!t.reloads.length&&t.state.busy,'stale mutation ignored: '+transition);
+ }
+ const t=setup(statusCode);t.state.side='customer';const cancel=t.invoke('cancel','b1');t.resolve({});await cancel;
+ check(t.calls[0].action==='cancel'&&t.reloads[0]===false&&t.notices[0]==='Prenotazione annullata.'&&!t.state.busy,'customer cancellation confirms and reloads');
+ await t.invoke('confirm','b1');check(t.calls.length===1,'customer cannot invoke merchant status operation');
+ const m=setup(statusCode);const arrive=m.invoke('arrive','b1');m.resolve({});await arrive;
+ check(m.calls[0].payload.booking_id==='b1'&&m.reloads[0]===true&&m.notices[0]==='Arrivo registrato.','merchant arrival confirmation');
+ const n=setup(statusCode);const noShow=n.invoke('no_show','b1',true);n.resolve({});await noShow;
+ check(n.calls[0].payload.without_notice===true&&n.notices[0].includes('Assenza registrata'),'preserve absence consent-dependent action payload');
+ const stale=setup(statusCode),staleFailure=stale.invoke('cancel','b1');stale.venue('v2');stale.reject(Error('old error'));await staleFailure;
+ check(!stale.notices.length&&!stale.reloads.length&&stale.state.busy,'old mutation failure does not disrupt new context');
+ const failure=setup(statusCode),activeFailure=failure.invoke('cancel','b1');failure.reject(Error('current error'));let failed=false;try{await activeFailure}catch(e){failed=e.message==='current error';}
+ check(failed&&!failure.state.busy,'current error still propagates and unlocks');
+ const reload=setup(statusCode);let releaseReload;reload.deferReload(new Promise(r=>releaseReload=r));const during=reload.invoke('cancel','b1');reload.resolve({});await Promise.resolve();await Promise.resolve();reload.venue('v2');releaseReload();await during;
+ check(reload.reloads.length===1&&!reload.notices.length&&reload.state.busy,'venue change during agenda refresh suppresses old notification');
+ // Validate actual slot filtering against the Rome calendar and invalidation on edits.
+ const slotStart=source.indexOf('  function bookingFutureSlots('),slotEnd=source.indexOf('  function bookingDraftFrom(',slotStart);
+ const rome=source.match(/const romeDay=.*?;\n/)?.[0];
+ check(slotStart>=0&&slotEnd>slotStart&&!!rome,'slot validation helpers available');
+ const slotState={customerBookingEdit:{id:'b1',day:'2027-01-02',party:2,slots:[{starts_at:'2027-01-02T18:00:00Z'}]}};
+ let renders=0;
+ const helpers=new Function('state','render',rome+source.slice(slotStart,slotEnd)+'return {bookingFutureSlots,validBookingSelection,invalidateBookingEditSlots,romeDay};')(slotState,()=>renders++);
+ const {bookingFutureSlots,validBookingSelection,invalidateBookingEditSlots,romeDay}=helpers;
+ const now=Date.parse('2027-01-02T10:00:00Z'),day='2027-01-02';
+ const slots=bookingFutureSlots([null,{}, {starts_at:'invalid'}, {starts_at:'2027-01-02T09:00:00Z'}, {starts_at:'2027-01-02T10:00:00Z'}, {starts_at:'2027-01-02T23:30:00Z'}, {starts_at:'2027-01-02T20:00:00Z'}, {starts_at:'2027-01-02T18:00:00Z'}, {starts_at:'2027-01-02T19:00:00+01:00'}],day,now);
+ check(slots.length===2,'reject malformed, expired, wrong Rome day and duplicate slots');
+ check(slots[0].starts_at==='2027-01-02T18:00:00Z'&&slots[1].starts_at==='2027-01-02T20:00:00Z','sort available slots chronologically');
+ check(bookingFutureSlots(null,day,now).length===0,'missing slot list treated as empty');
+ check(bookingFutureSlots([{starts_at:'2027-07-02T22:15:00Z'}],'2027-07-03',Date.parse('2027-07-02T10:00:00Z')).length===1,'Rome summer midnight date handled');
+ const today=romeDay(),tomorrow=romeDay(new Date(Date.now()+86400000));
+ let accepted=true;try{validBookingSelection(today,1,8);validBookingSelection(tomorrow,8,8);validBookingSelection(tomorrow,9,30);}catch{accepted=false;}check(accepted,'valid parties including large group request accepted');
+ for(const [date,party,max] of [['2027-02-30',2,30],[romeDay(new Date(Date.now()-86400000)),2,30],[romeDay(new Date(Date.now()+92*86400000)),2,30],[today,0,30],[today,2.5,30],[today,31,30],[today,9,8]]){
+  let rejected=false;try{validBookingSelection(date,party,max);}catch{rejected=true;}check(rejected,'reject invalid selection '+date+'/'+party+'/'+max);
+ }
+ const original=slotState.customerBookingEdit;
+ invalidateBookingEditSlots({dataset:{id:'other'},elements:{day:{value:day},party:{value:'4'}}});
+ check(slotState.customerBookingEdit===original&&renders===0,'unrelated edit does not alter current draft');
+ invalidateBookingEditSlots({dataset:{id:'b1'},elements:{day:{value:day},party:{value:'4'}}});
+ check(slotState.customerBookingEdit!==original&&slotState.customerBookingEdit.party===4&&slotState.customerBookingEdit.slots===null&&renders===1,'party edit removes stale options and invalidates previous request identity');
+ invalidateBookingEditSlots({dataset:{id:'b1'},elements:{day:{value:'2027-01-03'},party:{value:'4'}}});
+ check(slotState.customerBookingEdit.day==='2027-01-03'&&slotState.customerBookingEdit.slots===null&&renders===2,'date edit removes stale options');
+ // Filters and counters must correspond to the same loaded agenda, even after network errors.
+ Object.assign(st,{user:{id:'m1',email:'m1@example.invalid',email_confirmed_at:'2026-01-01'},profile:{id:'m1',nickname:'Gestore',customer_code:'GD-M'},side:'merchant',restaurants:[venue],merchantLicense:{is_usable:true},view:'booking-merchant',bookingAgendaPanel:'service',bookingAgendaDay:'',bookingAgendaStatus:'all',bookingAgendaSearch:'',bookings:[b,{...b,id:'b2',booking_name:'Altro ospite',status:'pending',party:5}],bookingPage:null});
+ gd.bump();const oldRows=st.bookings,oldRequest=st.bookingPageRequest;
+ await gd.loadBookingPage(true);check(st.bookingPageRequest===oldRequest,'invalid load-more does not supersede in-flight request');
+ st.bookingAgendaSearch='cliente';check(gd.agendaFilteredRows().length===1,'search narrows agenda rows');
+ check(gd.merchantBookingView().includes('Filtri attivi')&&gd.merchantBookingView().includes('Azzera filtri'),'active filters and reset visible');
+ check(/Da confermare<\/small><strong>0<\/strong>/.test(gd.merchantBookingView()),'summary excludes filtered-out pending row');
+ st.bookingAgendaSearch='';
+ gd.setMock({rpc:async()=>({error:{message:'OFFLINE'}})});
+ let err;try{await gd.changeAgendaSelection({bookingAgendaStatus:'pending',bookingAgendaSearch:'Altro'});}catch(e){err=e;}
+ check(!!err&&st.bookingAgendaStatus==='all'&&st.bookingAgendaSearch===''&&st.bookings===oldRows&&!st.busy,'failed filter restores selection and keeps loaded records');
+ st.registerEdit='b1';st.registerForm=true;
+ try{await gd.changeAgendaSelection({bookingAgendaPanel:'archive',bookingAgendaDay:'',registerEdit:null,registerForm:false});}catch{}
+ check(st.bookingAgendaPanel==='service'&&st.registerEdit==='b1'&&st.registerForm===true,'failed archive switch restores previous form state');
+ gd.setMock({rpc:async()=>({data:[oldRows[1]]})});
+ await gd.changeAgendaSelection({bookingAgendaStatus:'pending',bookingAgendaSearch:'Altro'});
+ check(st.bookingAgendaStatus==='pending'&&st.bookings.length===1&&gd.agendaFilteredRows()[0].id==='b2','successful filter updates visible list');
+ check(/Da confermare<\/small><strong>1<\/strong>/.test(gd.merchantBookingView()),'summary reflects successful selection');
+ let releaseFilter;gd.setMock({rpc:()=>new Promise(r=>releaseFilter=r)});
+ const staleFilter=gd.changeAgendaSelection({bookingAgendaStatus:'confirmed'});
+ st.user={id:'m2'};gd.bump();st.bookingAgendaStatus='all';releaseFilter({error:{message:'OFFLINE'}});await staleFilter;
+ check(st.bookingAgendaStatus==='all','stale filter failure cannot restore old account selection');
  return passed;
 }
 module.exports=run;

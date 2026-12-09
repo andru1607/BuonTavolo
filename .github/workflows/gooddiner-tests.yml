@@ -1,9 +1,8 @@
 name: GoodDiner quality checks
 on:
   push:
-    branches: [main]
+    branches: [main, fix/push-preferences-delivery]
   pull_request:
-    branches: [main]
   workflow_dispatch:
     inputs:
       base_url:

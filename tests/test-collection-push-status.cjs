@@ -1,0 +1,40 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+async function run(source){
+ const passed=[],check=(v,m)=>{if(!v)throw Error(m);passed.push(m)};
+ const section=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<=i)throw Error('Missing '+a);return source.slice(i,j);};
+ const code=section('  function normalizeDinerpassCollection(','  function dinerpassCollectionView(');
+ const {normalizeDinerpassCollection:normalize,nextDinerpassMilestone:next}=new Function(code+'return {normalizeDinerpassCollection,nextDinerpassMilestone};')();
+ const original={code:'original',name:'Original',threshold:0,unlocked:true},explorer={code:'explorer',name:'Explorer',threshold:10,unlocked:false},icon={code:'icon',name:'Icon',threshold:50,unlocked:false},welcome={code:'andruwear-welcome',name:'Andruwear',threshold:0,unlocked:false};
+ const d=normalize({cards:[icon,welcome,explorer,original,explorer,null,{...icon,code:'bad/code'},{...icon,code:'invalid',unlocked:'true'}],selected:'icon',progress:5});
+ check(d.cards.length===3&&d.selected==='original','malformed, duplicate, hidden welcome and locked selection handled');
+ check(next(d).code==='explorer','next milestone is earliest locked positive threshold');
+ check(d.cards.find(c=>c.code==='explorer').unlocked===false,'progress cannot grant entitlement');
+ check(normalize({cards:[explorer],selected:'explorer',progress:100}).selected===null,'no locked card selected');
+ check(normalize({cards:[{...welcome,unlocked:true}],selected:welcome.code,progress:0}).selected===welcome.code,'earned welcome edition preserved');
+ check(next(normalize({cards:[original],selected:'original',progress:100}))===null,'all available milestones exhausted');
+ check(normalize({cards:null})===null,'unavailable catalog rejected');
+ check(normalize({cards:[original],progress:-4}).progress===0,'invalid progress normalized');
+ const push=section('  async function loadPushStatus(','  function pushSetupPrompt(');
+ const setup=new Function('code',`
+ let accountLoadGeneration=1,resolveReg,resolveSub,resolveStatus;
+ const state={user:{id:'u1'},pushStatus:{ready:true}},sb={},calls=[];
+ const window={Notification:{permission:'granted'},GoodDinerAuthUX:{emailConfirmed:()=>true}};
+ const pushRegistration=()=>new Promise(r=>resolveReg=r);
+ const reg={pushManager:{getSubscription:()=>new Promise(r=>resolveSub=r)}};
+ const pushDeviceRPC=(a,p)=>{calls.push({a,p});return new Promise(r=>resolveStatus=r);};
+ const wantsPush=()=>false,iosPushNeedsInstall=()=>false;
+ const invoke=eval('(function(){'+code+';return loadPushStatus;})()');
+ return {state,invoke,calls,reg,bump:()=>accountLoadGeneration++,resolveReg:x=>resolveReg(x),resolveSub:x=>resolveSub(x),resolveStatus:x=>resolveStatus(x)};
+ `);
+ let p=setup(push),pending=p.invoke();p.bump();p.resolveReg(p.reg);await pending;check(p.calls.length===0,'stale service worker lookup cannot call new account push RPC');
+ p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.bump();p.resolveSub({endpoint:'fake'});await pending;check(!p.calls.length,'stale subscription lookup cannot call new account push RPC');
+ p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.resolveSub(null);await Promise.resolve();p.resolveStatus({ready:false,subscribed:false});await pending;check(p.state.pushStatus.ready===false,'current worker unready state displayed');
+ check(source.includes("name==='collection-select'&&!state.dinerpassCollection?.cards?.some(c=>c.code===el.dataset.id&&c.unlocked)"),'collection selection checks server entitlement');
+ check(source.includes("normalized.selected!==el.dataset.id"),'selection verifies returned selection');
+ check(source.includes("Il servizio push non è al momento operativo"),'unready push notice exists');
+ check(!source.includes("Accesso iniziale gratuito di almeno sei mesi"),'obsolete commercial wording removed');
+ return passed;
+}
+module.exports=run;
+if(require.main===module)run(fs.readFileSync(path.join(__dirname,'..','official.js'),'utf8')).then(rows=>{for(const r of rows)console.log('PASS '+r);}).catch(e=>{console.error(e);process.exitCode=1;});

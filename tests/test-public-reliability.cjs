@@ -1,0 +1,71 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+async function run(source){
+ const passed=[],check=(v,m)=>{if(!v)throw Error(m);passed.push(m)};
+ const extract=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<=i)throw Error('Missing '+a);return source.slice(i,j);};
+ const notice=extract('  let noticeRequest=0;','  function activityNoticeAction(');
+ const noticeHarness=new Function('code',`
+ let accountLoadGeneration=1;
+ const state={user:{id:'a'},side:'customer',activityNotices:{items:[{key:'old'}]},bookingNotices:{items:[]},noticeRefreshAt:42};
+ const requests=[],sb={},badges=[];
+ const activityNoticeRPC=(action,keys)=>new Promise(resolve=>requests.push({type:'activity',action,keys,resolve}));
+ const scheduleRPC=action=>new Promise(resolve=>requests.push({type:'booking',action,resolve}));
+ const updateNoticeBadge=()=>badges.push(1);
+ const invoke=eval('(function(){'+code+';return refreshNoticeCenter;})()');
+ return {state,requests,badges,invoke,bump:()=>accountLoadGeneration++};
+ `);
+ const n=noticeHarness(notice),older=n.invoke(),newer=n.invoke();
+ n.requests[2].resolve({items:[{key:'new'}],unread:1});n.requests[3].resolve({items:[],unread:0});check(await newer===true,'latest notifications loaded');
+ n.requests[0].resolve({items:[{key:'stale'}],unread:9});n.requests[1].resolve({items:[],unread:9});await older;
+ check(n.state.activityNotices.items[0].key==='new'&&n.badges.length===1,'old refresh cannot overwrite badge');
+ const last=n.state.noticeRefreshAt,partial=n.invoke();n.requests[4].resolve(null);n.requests[5].resolve({items:[{key:'fresh'}]});
+ check(await partial===false&&n.state.noticePartial&&n.state.noticeRefreshAt===last&&n.state.activityNotices.items[0].key==='new','partial outage retains existing activity and last complete timestamp');
+ check(n.state.bookingNotices.items[0].key==='fresh','healthy stream updates independently');
+ const mark=n.invoke(true);check(n.requests[6].action==='read'&&n.requests[7].action==='notices_read','mark read uses existing RPCs');
+ n.bump();n.requests[6].resolve({items:[]});n.requests[7].resolve({});await mark;
+ check(n.requests.length===8&&n.state.activityNotices.items[0].key==='new','session change prevents follow-up notification RPC and update');
+ const qr=extract('  let qrIssueRequest=0;','  function checkinError(');
+ const qrHarness=new Function('code',`
+ let accountLoadGeneration=1,reputationSharingEnabled=false;
+ const state={user:{id:'a'},side:'customer',qr:{qr_token:'old'}},requests=[],messages=[];
+ const sb={rpc:name=>new Promise(resolve=>requests.push({name,resolve}))},render=()=>{},toast=m=>messages.push(m);
+ const invoke=eval('(function(){'+code+';return issueQR;})()');
+ return {state,requests,messages,invoke,bump:()=>accountLoadGeneration++};
+ `);
+ const q=qrHarness(qr),token='GD1:00000000-1111-4222-8333-444444444444',good={qr_token:token,expires_at:new Date(Date.now()+90000).toISOString()};
+ const a=q.invoke();check(q.state.qr===null,'new request hides old code immediately');
+ const b=q.invoke();q.requests[1].resolve({data:[good]});await b;
+ q.requests[0].resolve({data:{...good,qr_token:'GD1:00000000-1111-4222-8333-555555555555'}});await a;
+ check(q.state.qr.qr_token===token&&q.messages.length===1,'latest DinerPass response wins');
+ for(const [label,data] of [['expired',{...good,expires_at:new Date(Date.now()-1000).toISOString()}],['bad date',{...good,expires_at:'invalid'}],['bad token',{...good,qr_token:'not-a-token'}]]){
+  const p=q.invoke();q.requests.at(-1).resolve({data});let failed=false;try{await p}catch{failed=true}
+  check(failed&&q.state.qr===null,label+' DinerPass rejected');
+ }
+ const old=q.invoke();q.bump();q.requests.at(-1).resolve({data:good});await old;
+ check(q.state.qr===null,'same-account generation change suppresses DinerPass');
+ let denied=false;try{await q.invoke(true)}catch{denied=true}check(denied&&q.requests.every(r=>r.name==='issue_guest_qr'),'shared pass remains disabled');
+ const reviews=extract('  async function publishReview(','  async function createDispute(');
+ const reviewHarness=new Function('code',`
+ let accountLoadGeneration=1,personalReviewsEnabled=true,venue={id:'v1'};
+ const state={user:{id:'m1'},side:'merchant',merchantLicense:{is_usable:true},reviewVisit:'b1',visits:[{id:'b1',restaurant_id:'v1',status:'confirmed'}],reviews:[],view:'review-compose'},requests=[],messages=[];
+ const verifiedRestaurant=()=>venue,refresh=async()=>{accountLoadGeneration++},toast=m=>messages.push(m);
+ const sb={rpc:(action,payload)=>new Promise(resolve=>requests.push({action,payload,resolve}))};
+ const invoke=eval('(function(){'+code+';return publishReview;})()');
+ return {state,requests,messages,invoke,venue:id=>{venue={id}},bump:()=>accountLoadGeneration++};
+ `);
+ const form={elements:{rating:{value:'9'},comment:{value:'Comportamento cortese e puntuale.'}}};
+ const v=reviewHarness(reviews);const valid=v.invoke(form);check(v.requests[0].payload.p_visit_id==='b1'&&v.requests[0].payload.p_rating===9,'valid review preserves existing RPC contract');v.requests[0].resolve({});await valid;
+ check(v.state.reviewVisit===null&&v.messages[0].includes('24 ore'),'valid review refresh and confirmation');
+ for(const mode of ['venue','account','generation','duplicate','other visit']){
+  const t=reviewHarness(reviews);
+  if(mode==='duplicate'||mode==='other visit'){if(mode==='duplicate')t.state.reviews=[{visit_id:'b1'}];else t.state.visits[0].restaurant_id='v2';let failed=false;try{await t.invoke(form)}catch{failed=true}check(failed&&!t.requests.length,'reject '+mode+' before review RPC');continue;}
+  const p=t.invoke(form);
+  if(mode==='venue')t.venue('v2');else if(mode==='account')t.state.user={id:'m2'};else t.bump();
+  t.requests[0].resolve({});await p;
+  check(t.state.reviewVisit==='b1'&&t.messages.length===0,'stale review response ignored after '+mode+' change');
+ }
+ const e=reviewHarness(reviews),failed=e.invoke(form);e.requests[0].resolve({error:{message:'private SQL error'}});let msg='';try{await failed}catch(x){msg=x.message}check(msg.includes('Recensione non salvata')&&!msg.includes('SQL'),'review errors do not expose internal SQL');
+ return passed;
+}
+module.exports=run;
+if(require.main===module)run(fs.readFileSync(path.join(__dirname,'..','official.js'),'utf8')).then(rows=>{for(const r of rows)console.log('PASS '+r);}).catch(e=>{console.error(e);process.exitCode=1;});
