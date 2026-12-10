@@ -1115,3 +1115,22 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 @media(max-width:850px) and (orientation:landscape){
  .gooddiner-app .site>.site-view>.container{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 }
+
+
+/* App surface: shared typography, spacing and visual hierarchy. */
+.gooddiner-app{--gd-radius-panel:20px;--gd-radius-record:14px;--gd-radius-control:12px;--gd-heading-section:1.15rem;--gd-copy-secondary:#69465f}
+.gooddiner-app .card{border-radius:var(--gd-radius-panel)}
+.gooddiner-app .card .card,.gooddiner-app .gd-booking-screen .gd-discovery-card,.gooddiner-app .gd-booking-screen .gd-booking-record,.gooddiner-app .gd-review-item{border-radius:var(--gd-radius-record);border-color:var(--gd-depth-border)}
+.gooddiner-app .gd-booking-screen .gd-booking-card{border-radius:var(--gd-radius-panel)}
+.gooddiner-app :is(.gd-menu-group,.gd-venue-actions,.gd-venue-content,.gd-home-priority,.gd-booking-screen .gd-booking-card) h2{font-size:var(--gd-heading-section);line-height:1.35;letter-spacing:-.012em;font-weight:700;overflow-wrap:anywhere}
+.gooddiner-app .gd-menu-copy small,.gooddiner-app .gd-service-metric small{color:var(--gd-copy-secondary);line-height:1.45}
+.gooddiner-app .gd-booking-screen :is(.gd-discovery-card,.gd-booking-record) h3{font-size:1rem;line-height:1.35;font-weight:700}
+.gooddiner-app .gd-booking-screen .gd-booking-card .btn,.gooddiner-app .gd-booking-screen .gd-booking-list .btn{border-radius:var(--gd-radius-control)}
+.gooddiner-app .gd-booking-screen .gd-discovery-card,.gooddiner-app .gd-booking-screen .gd-booking-record,.gooddiner-app .gd-review-item{box-shadow:0 2px 6px rgba(66,28,57,.045)}
+/* Prevent accidental page zoom on touch UI while retaining normal panning.
+   Map interactions and OS/browser accessibility overrides remain available. */
+@media(pointer:coarse){
+ .gooddiner-app .site:not(:has(#reward-map-canvas)){touch-action:pan-x pan-y}
+ .gooddiner-app .topbar,.gooddiner-app .mobile-nav{touch-action:pan-x pan-y}
+ .gooddiner-app input:not([type=checkbox]):not([type=radio]),.gooddiner-app textarea,.gooddiner-app select{font-size:16px!important}
+}
