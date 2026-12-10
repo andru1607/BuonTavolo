@@ -78,6 +78,7 @@ async function run(source){
  check(failed&&!failure.state.busy,'current error still propagates and unlocks');
  const reload=setup(statusCode);let releaseReload;reload.deferReload(new Promise(r=>releaseReload=r));const during=reload.invoke('cancel','b1');reload.resolve({});await Promise.resolve();await Promise.resolve();reload.venue('v2');releaseReload();await during;
  check(reload.reloads.length===1&&!reload.notices.length&&reload.state.busy,'venue change during agenda refresh suppresses old notification');
+ const afterWrite=setup(statusCode);afterWrite.deferReload(Promise.reject(Error('offline')));const saved=afterWrite.invoke('confirm','b1');afterWrite.resolve({});await saved;check(afterWrite.state.bookingPartial&&afterWrite.notices[0].includes('Operazione registrata')&&!afterWrite.state.busy,'saved booking followed by refresh failure is not reported as failed write');
  // Validate actual slot filtering against the Rome calendar and invalidation on edits.
  const slotStart=source.indexOf('  function bookingFutureSlots('),slotEnd=source.indexOf('  function bookingDraftFrom(',slotStart);
  const rome=source.match(/const romeDay=.*?;\n/)?.[0];
