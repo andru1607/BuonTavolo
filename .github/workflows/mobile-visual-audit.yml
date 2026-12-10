@@ -52,11 +52,15 @@ jobs:
                     await page.waitForTimeout(150);
                     const report=await page.evaluate(()=>{
                       const root=document.documentElement,w=root.clientWidth;
+                      const viewportMeta=document.querySelector('meta[name="viewport"]')?.content||'';
+                      const site=document.querySelector('.site');
+                      const touchPolicy=site?getComputedStyle(site).touchAction:'';
+                      const mapPresent=!!document.querySelector('#reward-map-canvas');
                       const nav=document.querySelector('.mobile-nav'),nr=nav?.getBoundingClientRect();
                       const navButtons=nav?.querySelectorAll('button').length,activeButtons=nav?.querySelectorAll('button[aria-current="page"]').length;
                       const bell=document.querySelector('#gd-notification-bell'),bellActive=bell?.getAttribute('aria-current')==='page';
                       const visible=[...document.querySelectorAll('main button,main input,main select,.mobile-nav button,#gd-notification-bell')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=='hidden'});
-                      return {navButtons,activeButtons,bellActive,viewport:w,documentWidth:root.scrollWidth,overflow:root.scrollWidth>w+2,navOutside:!!nr&&(nr.left< -2||nr.right>w+2),tinyTargets:visible.filter(el=>{const r=el.getBoundingClientRect();return r.height<43.5&&el.type!=='checkbox'&&el.type!=='radio'}).map(el=>(el.textContent||el.name||el.id).trim().slice(0,60)).slice(0,15),heading:document.querySelector('main h1,main h2')?.textContent||''};
+                      return {navButtons,activeButtons,bellActive,viewportMeta,touchPolicy,mapPresent,viewport:w,documentWidth:root.scrollWidth,overflow:root.scrollWidth>w+2,navOutside:!!nr&&(nr.left< -2||nr.right>w+2),tinyTargets:visible.filter(el=>{const r=el.getBoundingClientRect();return r.height<43.5&&el.type!=='checkbox'&&el.type!=='radio'}).map(el=>(el.textContent||el.name||el.id).trim().slice(0,60)).slice(0,15),heading:document.querySelector('main h1,main h2')?.textContent||''};
                     });
                     await page.screenshot({path:'mobile-audit/'+name+'-'+role+'-'+screen+'.png',fullPage:true,animations:'disabled'});
                     results.push({name,role,screen,...report,errors:[...errors]});
@@ -68,7 +72,7 @@ jobs:
             }
             fs.writeFileSync('mobile-audit/report.json',JSON.stringify(results,null,2));
             console.log('MOBILE_REPORT '+JSON.stringify(results));
-            const failures=results.filter(r=>r.error||r.overflow||r.navOutside||r.navButtons!==4||(r.screen==='notices'?(r.activeButtons!==0||r.bellActive!==true):(r.activeButtons!==1||r.bellActive===true))||r.errors?.length||!r.heading);
+            const failures=results.filter(r=>r.error||!r.viewportMeta?.includes('maximum-scale=1,user-scalable=no')||(!r.mapPresent&&!['pan-x pan-y','pan-y pan-x'].includes(r.touchPolicy))||r.overflow||r.navOutside||r.navButtons!==4||(r.screen==='notices'?(r.activeButtons!==0||r.bellActive!==true):(r.activeButtons!==1||r.bellActive===true))||r.errors?.length||!r.heading);
             console.log('MOBILE_SUMMARY '+JSON.stringify({screens:results.length,failures:failures.length,touchWarnings:results.filter(r=>r.tinyTargets?.length).length}));
             if(failures.length||results.some(r=>r.tinyTargets?.length))process.exitCode=1;
           })().catch(e=>{console.error(e);process.exitCode=1});
