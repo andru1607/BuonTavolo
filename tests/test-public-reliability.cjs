@@ -24,6 +24,39 @@ async function run(source){
  const mark=n.invoke(true);check(n.requests[6].action==='read'&&n.requests[7].action==='notices_read','mark read uses existing RPCs');
  n.bump();n.requests[6].resolve({items:[]});n.requests[7].resolve({});await mark;
  check(n.requests.length===8&&n.state.activityNotices.items[0].key==='new','session change prevents follow-up notification RPC and update');
+ {
+ const routes=extract('  function activityNoticeAction(','  function activityNoticePanel(');
+ const routeState={side:'customer'},route=new Function('state',routes+'return activityNoticeAction;')(routeState);
+ check(route('venue_reply')[0]==='customer-written-reviews','reply opens written reviews');
+ check(route('venue_review_published')[0]==='customer-written-reviews','published review opens written reviews');
+ check(route('reward_earned')[0]==='customer-wallet','reward opens wallet');
+ check(route('pass_unlocked')[0]==='collection-open','pass opens collection');
+ check(route('presence_request')===null&&route('constructor')===null,'foreign and unknown destinations suppressed');
+ routeState.side='merchant';
+ check(route('presence_request')[0]==='merchant-checkins','presence opens check-in queue');
+ check(route('venue_review_received')[0]==='venue-merchant-reviews','merchant opens restaurant reviews');
+ check(route('reward_earned')===null&&route('guest_review')===null,'merchant cannot open customer destinations');
+ const open=extract('  async function openNoticeBooking(','  function bookingNoticeView(');
+ const openHarness=new Function('code',`
+ let accountLoadGeneration=1,venue={id:'v1'};
+ const state={user:{id:'u1'},side:'merchant',view:'booking-notices',bookings:[],bookingAgendaStatus:'confirmed',bookingAgendaSearch:'old',bookingAgendaPanel:'service'};
+ const calls=[],messages=[],focus=[],busyCalls=[];
+ const verifiedRestaurant=()=>venue,bookingRPC=(action,payload)=>new Promise(resolve=>calls.push({action,payload,resolve})),toast=m=>messages.push(m),busy=b=>busyCalls.push(b);
+ const bookingArchived=b=>Date.parse(b.starts_at)<Date.now()-86400000,romeDay=d=>d.toISOString().slice(0,10),render=()=>{};
+ let fail=false;
+ const openBookings=async merchant=>{if(fail)throw Error('offline');state.view=merchant?'booking-merchant':'booking-customer';};
+ const document={getElementById:id=>({focus:()=>focus.push(id),scrollIntoView:()=>{}})};
+ const invoke=eval('(function(){'+code+';return openNoticeBooking;})()');
+ return {state,calls,messages,focus,busyCalls,invoke,venue:id=>{venue={id}},fail:()=>{fail=true},bump:()=>accountLoadGeneration++};
+ `);
+ const b={id:'b1',restaurant_id:'v1',starts_at:new Date(Date.now()-172800000).toISOString()};
+ const h=openHarness(open),p=h.invoke('b1');check(h.calls[0].payload.restaurant_id==='v1','booking lookup scoped to selected venue');h.calls[0].resolve([b]);await p;
+ check(h.state.bookingAgendaPanel==='archive'&&h.state.bookings[0].id==='b1'&&h.focus[0]==='booking-card-b1','archived booking opens and receives focus');
+ const f=openHarness(open),wrong=f.invoke('b1');f.calls[0].resolve([{...b,restaurant_id:'v2'}]);await wrong;check(f.state.view==='booking-notices'&&!f.state.bookings.length&&f.messages.length===1,'wrong venue booking rejected');
+ const z=openHarness(open),stale=z.invoke('b1');z.venue('v2');z.calls[0].resolve([b]);await stale;check(!z.state.bookings.length&&!z.focus.length,'venue change suppresses pending navigation');
+ const g=openHarness(open),switched=g.invoke('b1');g.bump();g.calls[0].resolve([b]);await switched;check(!g.state.bookings.length&&!g.focus.length,'session change suppresses pending navigation');
+ const o=openHarness(open);o.fail();const offline=o.invoke('b1');o.calls[0].resolve([b]);try{await offline}catch{}check(o.state.bookingAgendaPanel==='service'&&o.state.bookingAgendaStatus==='confirmed'&&o.state.bookingAgendaSearch==='old','failed agenda load preserves filters');
+ }
  const qr=extract('  let qrIssueRequest=0;','  function checkinError(');
  const qrHarness=new Function('code',`
  let accountLoadGeneration=1,reputationSharingEnabled=false;
