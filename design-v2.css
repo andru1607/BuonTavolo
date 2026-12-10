@@ -1064,3 +1064,17 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-venue-public .gd-venue-gallery img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
 .gooddiner-app .gd-venue-public .gd-venue-menu{max-width:100%;height:auto;object-fit:contain}
 @media(max-width:360px){.gooddiner-app .gd-venue-public .gd-venue-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Navigation detail polish: selected controls are flat and readable, actions remain raised. */
+.gooddiner-app .gd-booking-tabs .btn,.gooddiner-app .gd-activity-tabs .btn{box-shadow:none;background-image:none}
+.gooddiner-app .gd-booking-tabs .btn[aria-pressed=true],.gooddiner-app .gd-activity-tabs .btn[aria-pressed=true]{color:#421c39;border-bottom-color:#421c39;font-weight:750}
+.gooddiner-app .gd-notification-bell{width:44px;height:44px;min-width:44px;min-height:44px;flex-shrink:0}
+.gooddiner-app .gd-notification-bell[aria-current=page]{background:#E5D6EF;color:#421C39;border-color:#D6BCEB;box-shadow:inset 0 0 0 1px #D6BCEB}
+.gooddiner-app .gd-notification-bell:focus-visible,.gooddiner-app .mobile-nav button:focus-visible,.gooddiner-app .gd-back:focus-visible{outline:2px solid #79517e;outline-offset:2px}
+.gooddiner-app .gd-notice-item{min-width:0;gap:8px;flex-wrap:wrap}
+.gooddiner-app .gd-notice-item .item-main{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.gooddiner-app .gd-notice-item .btn{min-height:44px;white-space:normal;max-width:100%}
+.gooddiner-app .gd-notice-item .pill{flex-shrink:0}
+@media(max-width:360px){.gooddiner-app .gd-notice-item .btn{width:100%}.gooddiner-app .gd-notice-item .item-main{flex-basis:130px}}
+@media(prefers-reduced-motion:reduce){.gooddiner-app .gd-notification-bell{transition:none!important}}
