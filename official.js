@@ -45,16 +45,17 @@ const GD = (() => {
     dom.toast.className='toast';
     dom.toast.textContent='';
   }
-  function toast(message){
+  function toast(message,kind='info'){
     clearToast();
-    dom.toast.textContent=message;
-    dom.toast.className='toast show';
-    toastTimer=setTimeout(clearToast,3800);
+    const error=kind==='error';
+    dom.toast.textContent=String(message||'');
+    dom.toast.className='toast show'+(error?' gd-toast-error':'');
+    toastTimer=setTimeout(clearToast,error?6500:Math.max(3800,Math.min(8000,String(message||'').length*55)));
   }
-  function notice(text,kind=''){return `<div class="notice ${kind?'notice-'+kind:''}">${svg(kind==='alert'?'info':'shield',17)} ${e(text)}</div>`;}
+  function notice(text,kind=''){return `<div class="notice ${kind?'notice-'+kind:''}">${svg(kind==='alert'?'info':'shield',17)} <span class="gd-notice-copy">${e(text)}</span></div>`;}
   function button(label,action,cls='btn-dark',extra=''){return `<button type="button" class="btn ${cls}" data-action="${e(action)}" ${extra}>${label}</button>`;}
   let busyIndicatorTimer=null;
-  function busy(flag){const wasBusy=state.busy;state.busy=flag;dom.app.classList.toggle('loading',flag);dom.app.setAttribute?.('aria-busy',String(flag));if(!flag){clearTimeout(busyIndicatorTimer);busyIndicatorTimer=null;dom.app.classList.toggle('gd-loading-slow',false);}else if(!wasBusy){clearTimeout(busyIndicatorTimer);busyIndicatorTimer=setTimeout(()=>{if(state.busy)dom.app.classList.toggle('gd-loading-slow',true);},350);}}
+  function busy(flag){const wasBusy=state.busy;state.busy=flag;dom.app.classList.toggle('loading',flag);dom.app.setAttribute?.('aria-busy',String(flag));if(!flag){clearTimeout(busyIndicatorTimer);busyIndicatorTimer=null;dom.app.classList.toggle('gd-loading-slow',false);const status=document.getElementById('gd-loading-status');if(status)status.textContent='';}else if(!wasBusy){clearTimeout(busyIndicatorTimer);busyIndicatorTimer=setTimeout(()=>{if(state.busy){dom.app.classList.toggle('gd-loading-slow',true);const status=document.getElementById('gd-loading-status');if(status)status.textContent='Operazione in corso…';}},350);}}
   function resetScanner(){cameraGeneration++;scannerOpen=false;lockedScan=false;detector=null;rejectedScanToken='';rejectedScanUntil=0;resetCameraStream();document.getElementById('scanner')?.remove();}
   function clearAccountState(){state.selectedVenueId=null;state.ownedVenueLocation=null;state.bookingPage=null;state.bookingPageRequest=0;state.focusedBookingId=null;state.emailNewsPreference=null;state.customerBookingEdit=null;state.noShowCases=null;state.privacyOperatorQueue=null;state.reputationPilot=null;state.aiModerationGuide=null;state.pushStatus=null;state.activityNotices=null;state.noticeRefreshAt=0;state.noticePartial=false;state.noticeReturnSection=null;state.operatorVenues=null;state.operatorVenueQuery='';state.merchantRules=null;state.venueReviewsMine=null;state.venueReviewsData=null;state.reviewModeration=null;state.ageCheck=null;state.rewardProgress=null;state.venuePage=null;state.discoveryDirectory=[];state.discoveryDirectoryUnavailable=false;state.bookingOnly=false;state.launchStatus=null;state.previewVenueReviews=[];state.previewVenueReviewVisit=null;state.previewVenueCard=null;state.reviewEligibility=null;visitRegisterFilters={customer:{query:'',status:'all',day:''},merchant:{query:'',status:'all',day:''}};state.marketingTab='materials';state.marketingData=null;state.marketingCustomer=null;state.marketingPartner=null;state.partnerLedger=null;state.marketingAdmin=null;state.partnerDirectory=[];state.partnerQuery='';
     resetScanner();clearTimeout(qrTimer);qrTimer=null;
@@ -122,7 +123,7 @@ const GD = (() => {
       render();
     }finally{if(current())busy(false);}
   }
-  function empty(title,details){return `<div class="empty"><strong>${e(title)}</strong>${e(details)}</div>`;}
+  function empty(title,details){return `<div class="empty gd-empty-state"><span class="gd-empty-icon" aria-hidden="true">${svg('info',22)}</span><strong>${e(title)}</strong><p>${e(details)}</p></div>`;}
   function activePass(){return state.dinerpassCollection?.cards?.find(c=>c.code===state.dinerpassCollection.selected&&c.unlocked)||{code:'original',name:'Original',theme:'original'};}
   function passTheme(c){return ['original','explorer','connoisseur','icon','legend'].includes(c?.theme)?c.theme:'original';}
   const editionArtCache=new Map();
@@ -1054,7 +1055,7 @@ const GD = (() => {
         case 'void-form':await voidVisit(form);break;
         case 'support-form':{state.supportRequests=await supportRPC('create',{category:form.elements.category.value,message:form.elements.message.value.trim()});setView('help');toast('Richiesta ricevuta. Troverai la risposta qui.');break;}
         case 'privacy-request-form':{if(!state.user)throw Error('Accesso richiesto.');const kind=form.elements.kind.value,details=form.elements.details.value.trim();if(!['access','rectification','erasure','restriction','objection'].includes(kind)||details.length>500)throw Error('Richiesta non valida.');if(state.privacyRequests.some(r=>r.requester_id===state.user.id&&r.request_kind===kind&&['received','in_review'].includes(r.status)))throw Error('Hai già una richiesta di questo tipo in valutazione.');const {error}=await sb.from('privacy_requests').insert({requester_id:state.user.id,request_kind:kind,details:details||null});if(error)throw Error(error.message);await refresh();toast('Richiesta ricevuta e registrata.');break;}
-      }}catch(error){toast(error.message||'Operazione non riuscita.');}finally{window.GoodDinerCaptcha?.resetFor(form);busy(false);}});
+      }}catch(error){toast(error.message||'Operazione non riuscita.','error');}finally{window.GoodDinerCaptcha?.resetFor(form);busy(false);}});
   }
   // Isolated UI preview. All example data and selections are in memory only.
   function startUIPreview(side){

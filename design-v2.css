@@ -1078,3 +1078,16 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-notice-item .pill{flex-shrink:0}
 @media(max-width:360px){.gooddiner-app .gd-notice-item .btn{width:100%}.gooddiner-app .gd-notice-item .item-main{flex-basis:130px}}
 @media(prefers-reduced-motion:reduce){.gooddiner-app .gd-notification-bell{transition:none!important}}
+
+
+/* Feedback polish: calm empty states, legible notices and no layout shift on loading. */
+.gooddiner-app .gd-empty-state{display:grid;justify-items:center;gap:8px;min-width:0;padding:24px 16px;text-align:center;background:#faf7fc;border:1px solid #e6dce9;box-shadow:none}
+.gooddiner-app .gd-empty-state .gd-empty-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#E5D6EF;color:#421C39}
+.gooddiner-app .gd-empty-state strong{color:#421C39;font-size:1rem;line-height:1.35;overflow-wrap:anywhere}
+.gooddiner-app .gd-empty-state p{margin:0;max-width:42ch;color:#69465f;font-size:.875rem;line-height:1.5;overflow-wrap:anywhere}
+.gooddiner-app .gd-notice-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+.gooddiner-app .notice-alert{background:#fff3e8;border-color:#e4c4a9;color:#6b3924}
+.gooddiner-app .toast{box-sizing:border-box;max-width:min(460px,calc(100vw - 32px));white-space:normal;overflow-wrap:anywhere;line-height:1.45;text-align:center}
+.gooddiner-app .toast.gd-toast-error{background:#78373d;color:#fff;border:1px solid #9b5960}
+.gd-live-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.gooddiner-app .toast{transition:none!important;animation:none!important}}
