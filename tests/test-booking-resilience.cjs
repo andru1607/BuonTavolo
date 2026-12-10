@@ -93,6 +93,18 @@ async function run(source){
  const row={id:'b1',restaurant_id:'v1',starts_at:'2027-01-03T19:00:00Z',status:'pending',party:9};
  const live=pollSetup(pollCode);const liveRequest=live.invoke();await live.invoke();check(live.calls.length===1,'live agenda suppresses concurrent refresh');live.resolve([row]);await liveRequest;check(live.state.bookings[0].id==='b1'&&live.renders.length===1&&live.status.textContent.includes('20:00'),'live agenda accepts scoped new booking');
  const detectedFn=new Function(pollCode.slice(pollCode.indexOf('  function newlyVisibleOnlineBookings('),pollCode.indexOf('  function agendaPollEligible('))+'return newlyVisibleOnlineBookings;')();check(detectedFn([row],[row,{...row,id:'b2',source:'online'},{...row,id:'b3',source:'phone'},{...row,id:'b4',source:'online',status:'cancelled'}]).map(b=>b.id).join(',')==='b2','sound candidate only newly visible active online booking');check(live.status.textContent.includes('Aggiornata alle'),'audio off does not interrupt refresh');
+ const soundCode=pollCode.slice(pollCode.indexOf('  let agendaSound=null;'),pollCode.indexOf('  function newlyVisibleOnlineBookings('));
+ const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};let starts=0,closes=0;const audioState={user:{id:'m1'},side:'merchant',view:'app',section:'profile',profilePanel:'account'};
+ class FakeAudio{constructor(){this.state='suspended';}async resume(){starts++;this.state='running';}close(){closes++;this.state='closed';}}
+ const prefs=new Function('state','window','verifiedRestaurant','render',soundCode+'return {agendaSoundWanted,setAgendaSoundWanted,agendaSoundEnabled,unlockAgendaSound,stopAgendaSound,toggleAgendaSound};')(audioState,{localStorage:storage,AudioContext:FakeAudio},()=>({id:'v1'}),()=>{});
+ check(prefs.agendaSoundWanted()&&!prefs.agendaSoundEnabled(),'default sound preference on before browser gesture');
+ await prefs.unlockAgendaSound();check(prefs.agendaSoundEnabled()&&starts===1,'gesture unlock enables audio');
+ prefs.toggleAgendaSound();check(!prefs.agendaSoundWanted()&&!prefs.agendaSoundEnabled()&&closes===1&&store.get('gd_agenda_sound:m1')==='off','profile opt-out persists and closes audio');
+ await prefs.unlockAgendaSound();check(starts===1,'opt-out prevents automatic restart');
+ audioState.user.id='m2';check(prefs.agendaSoundWanted(),'preference isolated between accounts');audioState.user.id='m1';check(!prefs.agendaSoundWanted(),'previous account preference retained');
+ const reloaded=new Function('state','window','verifiedRestaurant','render',soundCode+'return agendaSoundWanted;')(audioState,{localStorage:storage},()=>({id:'v1'}),()=>{});check(!reloaded(),'opt-out survives reload');
+ audioState.section='merchant';prefs.toggleAgendaSound();check(!prefs.agendaSoundWanted(),'settings action rejected outside profile');
+ audioState.section='profile';prefs.toggleAgendaSound();await Promise.resolve();check(prefs.agendaSoundWanted()&&store.get('gd_agenda_sound:m1')==='on','profile re-enable persists');
  const unchanged=live.invoke();live.resolve([row]);await unchanged;check(live.renders.length===1,'unchanged agenda does not rerender');
  for(const change of [h=>h.venue('v2'),h=>h.bump(),h=>h.state.bookingPageRequest++,h=>h.state.busy=true,h=>h.editing(true),h=>h.document.hidden=true,h=>h.state.view='app',h=>h.expanded(true)]){const h=pollSetup(pollCode),p=h.invoke();change(h);h.resolve([row]);await p;check(!h.state.bookings.length&&!h.renders.length,'stale or interrupted agenda refresh ignored');}
  const bad=pollSetup(pollCode),badRequest=bad.invoke();bad.resolve([{...row,restaurant_id:'v2'}]);await badRequest;check(!bad.state.bookings.length&&bad.status.textContent.includes('non riuscito'),'foreign venue response rejected');
