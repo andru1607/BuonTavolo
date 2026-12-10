@@ -10,7 +10,10 @@ permissions:
 jobs:
   mobile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,7 +22,7 @@ jobs:
       - name: Install pinned browser test harness
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
-          npx playwright install --with-deps chromium webkit
+          node -e "const {chromium,webkit}=require('playwright'); (async()=>{for(const engine of [chromium,webkit]){const browser=await engine.launch({headless:true});await browser.close()}})().catch(e=>{console.error(e);process.exit(1)})"
       - name: Render isolated previews
         shell: bash
         run: |
