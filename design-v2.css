@@ -1039,3 +1039,14 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 #gd-support-faq summary:focus-visible,#gd-support-faq a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #gd-support-faq details>p{margin:0 0 12px;overflow-wrap:anywhere}
 #gd-support-faq a{color:var(--plum);text-decoration:underline}
+
+
+/* Home action hierarchy: operational controls before secondary information. */
+.gooddiner-app .gd-home-priority{gap:8px;padding:12px 14px;min-width:0}
+.gooddiner-app .gd-home-priority h2{margin:0;font-size:1.05rem}
+.gooddiner-app .gd-home-priority .gd-home-shortcuts .btn,.gooddiner-app .gd-home-collection-actions .btn{min-height:48px;min-width:0;white-space:normal;line-height:1.25}
+.gooddiner-app .gd-home-collection-actions{flex:1 1 270px;min-width:0}
+.gooddiner-app .gd-service-priority{margin-bottom:16px}
+.gooddiner-app .gd-service-priority .gd-menu-item:first-of-type{background:#f4eaf7;border-radius:12px;padding-inline:10px}
+.gooddiner-app .gd-home-shortcuts .btn:focus-visible,.gooddiner-app .gd-booking-tabs .btn:focus-visible,.gooddiner-app .gd-activity-tabs .btn:focus-visible{outline:2px solid #79517e;outline-offset:2px}
+@media(max-width:360px){.gooddiner-app .gd-home-priority .gd-home-shortcuts,.gooddiner-app .gd-home-collection-actions{grid-template-columns:minmax(0,1fr)}}
