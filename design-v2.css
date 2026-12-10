@@ -1192,3 +1192,8 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-agenda-sound{display:grid;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-record)}
 .gooddiner-app .gd-agenda-sound .btn{min-height:44px;white-space:normal}
 .gooddiner-app .gd-agenda-sound small{color:var(--gd-copy-secondary);line-height:1.45;overflow-wrap:anywhere}
+
+/* Notification sound preference lives in account settings. */
+.gooddiner-app .gd-agenda-sound.card{padding:16px;gap:12px}
+.gooddiner-app .gd-agenda-sound .row{flex-wrap:wrap;gap:10px}
+.gooddiner-app .gd-agenda-sound [role=switch][aria-checked=true]{border-color:#79517e;color:var(--plum);background:#f1e7f4}
