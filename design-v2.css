@@ -1197,3 +1197,14 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-agenda-sound.card{padding:16px;gap:12px}
 .gooddiner-app .gd-agenda-sound .row{flex-wrap:wrap;gap:10px}
 .gooddiner-app .gd-agenda-sound [role=switch][aria-checked=true]{border-color:#79517e;color:var(--plum);background:#f1e7f4}
+
+/* Three-criterion guest review, gated until backend contract is deployed. */
+.gooddiner-app .gd-review-criteria{display:grid;gap:12px;min-width:0}
+.gooddiner-app .gd-review-criterion{min-width:0;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-record);padding:12px;display:grid;gap:8px}
+.gooddiner-app .gd-review-criterion legend{font-weight:700;color:var(--plum);padding:0 6px}
+.gooddiner-app .gd-review-criterion p{margin:0}
+.gooddiner-app .gd-review-criterion .review-rating{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.gooddiner-app .gd-review-criterion .rating-choice span{min-height:44px;min-width:0}
+.gooddiner-app .gd-review-criteria-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-block:8px}
+.gooddiner-app .gd-review-criteria-details>div{display:grid;gap:4px;min-width:0;padding:8px;border-radius:var(--gd-radius-control);background:#f1e7f4;overflow-wrap:anywhere}
+.gooddiner-app .gd-review-criteria-details small{color:var(--gd-copy-secondary)}

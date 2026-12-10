@@ -78,26 +78,29 @@ async function run(source){
  check(q.state.qr===null,'same-account generation change suppresses DinerPass');
  let denied=false;try{await q.invoke(true)}catch{denied=true}check(denied&&q.requests.every(r=>r.name==='issue_guest_qr'),'shared pass remains disabled');
  const reviews=extract('  async function publishReview(','  async function createDispute(');
- const reviewHarness=new Function('code',`
- let accountLoadGeneration=1,personalReviewsEnabled=true,venue={id:'v1'};
+ const reviewHarness=new Function('code','helpers',`
+ let accountLoadGeneration=1,personalReviewsEnabled=true,structuredReviewsEnabled=false,venue={id:'v1'};
  const state={user:{id:'m1'},side:'merchant',merchantLicense:{is_usable:true},reviewVisit:'b1',visits:[{id:'b1',restaurant_id:'v1',status:'confirmed'}],reviews:[],view:'review-compose'},requests=[],messages=[];
  const verifiedRestaurant=()=>venue,refresh=async()=>{accountLoadGeneration++},toast=m=>messages.push(m);
  const sb={rpc:(action,payload)=>new Promise(resolve=>requests.push({action,payload,resolve}))};
- const invoke=eval('(function(){'+code+';return publishReview;})()');
- return {state,requests,messages,invoke,venue:id=>{venue={id}},bump:()=>accountLoadGeneration++};
+ const invoke=eval('(function(){'+helpers+code+';return publishReview;})()');
+ return {state,requests,messages,invoke,venue:id=>{venue={id}},bump:()=>accountLoadGeneration++,structured:()=>structuredReviewsEnabled=true};
  `);
+ const helperCode=extract('  const guestReviewCriteria=','  function reviewFeedback(');
+ const originalHarness=reviewHarness, makeReview=()=>originalHarness(reviews,helperCode);
  const form={elements:{rating:{value:'9'},comment:{value:'Comportamento cortese e puntuale.'}}};
- const v=reviewHarness(reviews);const valid=v.invoke(form);check(v.requests[0].payload.p_visit_id==='b1'&&v.requests[0].payload.p_rating===9,'valid review preserves existing RPC contract');v.requests[0].resolve({});await valid;
+ const v=makeReview();const valid=v.invoke(form);check(v.requests[0].payload.p_visit_id==='b1'&&v.requests[0].payload.p_rating===9,'valid review preserves existing RPC contract');v.requests[0].resolve({});await valid;
  check(v.state.reviewVisit===null&&v.messages[0].includes('24 ore'),'valid review refresh and confirmation');
  for(const mode of ['venue','account','generation','duplicate','other visit']){
-  const t=reviewHarness(reviews);
+  const t=makeReview();
   if(mode==='duplicate'||mode==='other visit'){if(mode==='duplicate')t.state.reviews=[{visit_id:'b1'}];else t.state.visits[0].restaurant_id='v2';let failed=false;try{await t.invoke(form)}catch{failed=true}check(failed&&!t.requests.length,'reject '+mode+' before review RPC');continue;}
   const p=t.invoke(form);
   if(mode==='venue')t.venue('v2');else if(mode==='account')t.state.user={id:'m2'};else t.bump();
   t.requests[0].resolve({});await p;
   check(t.state.reviewVisit==='b1'&&t.messages.length===0,'stale review response ignored after '+mode+' change');
  }
- const e=reviewHarness(reviews),failed=e.invoke(form);e.requests[0].resolve({error:{message:'private SQL error'}});let msg='';try{await failed}catch(x){msg=x.message}check(msg.includes('Recensione non salvata')&&!msg.includes('SQL'),'review errors do not expose internal SQL');
+ const e=makeReview(),failed=e.invoke(form);e.requests[0].resolve({error:{message:'private SQL error'}});let msg='';try{await failed}catch(x){msg=x.message}check(msg.includes('Recensione non salvata')&&!msg.includes('SQL'),'review errors do not expose internal SQL');
+ const structured=makeReview();structured.structured();const criteriaForm={elements:{courtesy:{value:'8'},punctuality:{value:'9'},behavior:{value:'7'},comment:{value:'Comportamento cortese e puntuale.'}}};const pending=structured.invoke(criteriaForm);check(structured.requests[0].action==='publish_guest_review_criteria'&&structured.requests[0].payload.p_courtesy===8&&structured.requests[0].payload.p_punctuality===9&&structured.requests[0].payload.p_behavior===7&&!('p_rating' in structured.requests[0].payload),'structured RPC sends raw criteria, server computes rating');structured.requests[0].resolve({});await pending;const invalid=makeReview();invalid.structured();criteriaForm.elements.behavior.value='';let rejected=false;try{await invalid.invoke(criteriaForm)}catch{rejected=true}check(rejected&&!invalid.requests.length,'missing criterion cannot fall back to single rating');
  return passed;
 }
 module.exports=run;
