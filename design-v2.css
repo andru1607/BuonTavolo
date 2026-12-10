@@ -1129,11 +1129,9 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-booking-screen .gd-discovery-card,.gooddiner-app .gd-booking-screen .gd-booking-record,.gooddiner-app .gd-review-item{box-shadow:0 2px 6px rgba(66,28,57,.045)}
 /* Prevent accidental page zoom on touch UI while retaining normal panning.
    Map interactions and OS/browser accessibility overrides remain available. */
-@media(pointer:coarse){
- .gooddiner-app .site:not(:has(#reward-map-canvas)){touch-action:pan-x pan-y}
- .gooddiner-app .topbar,.gooddiner-app .mobile-nav{touch-action:pan-x pan-y}
- .gooddiner-app input:not([type=checkbox]):not([type=radio]),.gooddiner-app textarea,.gooddiner-app select{font-size:16px!important}
-}
+.gooddiner-app .site:not(:has(#reward-map-canvas)){touch-action:pan-x pan-y}
+.gooddiner-app .topbar,.gooddiner-app .mobile-nav{touch-action:pan-x pan-y}
+.gooddiner-app input:not([type=checkbox]):not([type=radio]),.gooddiner-app textarea,.gooddiner-app select{font-size:16px!important}
 
 
 /* Consistent forms, native calendars and checkout summary. */
