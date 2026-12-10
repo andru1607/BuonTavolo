@@ -1134,3 +1134,19 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
  .gooddiner-app .topbar,.gooddiner-app .mobile-nav{touch-action:pan-x pan-y}
  .gooddiner-app input:not([type=checkbox]):not([type=radio]),.gooddiner-app textarea,.gooddiner-app select{font-size:16px!important}
 }
+
+
+/* Consistent forms, native calendars and checkout summary. */
+.gooddiner-app :is(#booking-create-form,#customer-booking-modify-form,#booking-schedule-form) label{min-width:0;line-height:1.4}
+.gooddiner-app :is(#booking-create-form,#customer-booking-modify-form,#booking-schedule-form) :is(input:not([type=hidden]):not([type=radio]):not([type=checkbox]),select,textarea){min-height:48px;min-width:0;max-width:100%;border-radius:var(--gd-radius-control);font-size:16px!important}
+.gooddiner-app :is(#booking-create-form,#customer-booking-modify-form,#booking-schedule-form) :is(input[type=date],input[type=time]){-webkit-min-logical-width:0;min-inline-size:0}
+.gooddiner-app .gd-booking-mode-hint{margin:0;padding:10px 12px;border-radius:var(--gd-radius-control);background:#f1e7f4;color:#421C39;font-size:.875rem;line-height:1.45}
+.gooddiner-app .gd-booking-confirmation{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:12px;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-control);background:#faf7fc}
+.gooddiner-app .gd-checkout-details{grid-column:1/-1;display:grid;gap:4px;min-width:0}
+.gooddiner-app .gd-checkout-details small{color:var(--gd-copy-secondary);font-size:.75rem}
+.gooddiner-app .gd-checkout-details strong{color:var(--plum);font-size:1rem;line-height:1.4;overflow-wrap:anywhere}
+.gooddiner-app .gd-booking-confirmation #gd-checkout-time{padding:0;background:transparent;font-size:inherit;color:inherit;border-radius:0}
+.gooddiner-app .gd-booking-policy summary{min-height:44px}
+.gooddiner-app #booking-schedule-form .booking-day{min-width:0;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-record);padding:12px}
+.gooddiner-app #booking-schedule-form .booking-day legend{color:var(--plum);font-weight:700;padding-inline:5px}
+@media(max-width:380px){.gooddiner-app #booking-schedule-form .reward-map-filters{grid-template-columns:minmax(0,1fr)}.gooddiner-app .gd-booking-confirmation{grid-template-columns:minmax(0,1fr)}.gooddiner-app .gd-booking-confirmation>span{justify-self:start;white-space:normal}}
