@@ -79,6 +79,24 @@ async function run(source){
  const reload=setup(statusCode);let releaseReload;reload.deferReload(new Promise(r=>releaseReload=r));const during=reload.invoke('cancel','b1');reload.resolve({});await Promise.resolve();await Promise.resolve();reload.venue('v2');releaseReload();await during;
  check(reload.reloads.length===1&&!reload.notices.length&&reload.state.busy,'venue change during agenda refresh suppresses old notification');
  const afterWrite=setup(statusCode);afterWrite.deferReload(Promise.reject(Error('offline')));const saved=afterWrite.invoke('confirm','b1');afterWrite.resolve({});await saved;check(afterWrite.state.bookingPartial&&afterWrite.notices[0].includes('Operazione registrata')&&!afterWrite.state.busy,'saved booking followed by refresh failure is not reported as failed write');
+ const pollCode=source.slice(source.indexOf('  let agendaPoll=null;'),source.indexOf('  async function loadBookingPage('));
+ const pollSetup=new Function('source',`
+ const BOOKING_PAGE_SIZE=50,params={mode:'merchant',restaurant_id:'v1',scope:'service',day:'',status:'all',query:'',page_size:51};let accountLoadGeneration=1,venue={id:'v1'},resolve,reject,expanded=false,editing=false;
+ const state={user:{id:'m1'},side:'merchant',view:'booking-merchant',bookingAgendaPanel:'service',bookingPageRequest:1,bookingPage:{params,more:false},bookings:[],busy:false};
+ const status={textContent:''},document={hidden:false,activeElement:{closest:()=>editing},querySelector:()=>expanded,getElementById:()=>status},sb={};
+ const calls=[],renders=[];const verifiedRestaurant=()=>venue,bookingPageParams=()=>({...params,restaurant_id:venue.id}),bookingClock=()=> '20:00',render=()=>renders.push(1);
+ const bookingRPC=(action,payload)=>{calls.push(payload);return new Promise((a,b)=>{resolve=a;reject=b;});};
+ const acceptBookingPage=(data,p)=>{state.bookings=data.slice(0,50);state.bookingPage={params:p,more:data.length>50};};
+ const invoke=eval('(function(){'+source+';return refreshLiveAgenda;})()');
+ return {state,invoke,status,document,calls,renders,resolve:x=>resolve(x),reject:e=>reject(e),venue:id=>venue={id},bump:()=>accountLoadGeneration++,editing:x=>editing=x,expanded:x=>expanded=x};
+ `);
+ const row={id:'b1',restaurant_id:'v1',starts_at:'2027-01-03T19:00:00Z',status:'pending',party:9};
+ const live=pollSetup(pollCode);const liveRequest=live.invoke();await live.invoke();check(live.calls.length===1,'live agenda suppresses concurrent refresh');live.resolve([row]);await liveRequest;check(live.state.bookings[0].id==='b1'&&live.renders.length===1&&live.status.textContent.includes('20:00'),'live agenda accepts scoped new booking');
+ const unchanged=live.invoke();live.resolve([row]);await unchanged;check(live.renders.length===1,'unchanged agenda does not rerender');
+ for(const change of [h=>h.venue('v2'),h=>h.bump(),h=>h.state.bookingPageRequest++,h=>h.state.busy=true,h=>h.editing(true),h=>h.document.hidden=true,h=>h.state.view='app',h=>h.expanded(true)]){const h=pollSetup(pollCode),p=h.invoke();change(h);h.resolve([row]);await p;check(!h.state.bookings.length&&!h.renders.length,'stale or interrupted agenda refresh ignored');}
+ const bad=pollSetup(pollCode),badRequest=bad.invoke();bad.resolve([{...row,restaurant_id:'v2'}]);await badRequest;check(!bad.state.bookings.length&&bad.status.textContent.includes('non riuscito'),'foreign venue response rejected');
+ const off=pollSetup(pollCode),offRequest=off.invoke();off.reject(Error('offline'));await offRequest;check(off.status.textContent.includes('non riuscito'),'offline keeps previous rows');
+ const editing=pollSetup(pollCode);editing.state.registerForm=true;await editing.invoke();check(!editing.calls.length,'manual register form blocks polling');editing.state.registerForm=false;editing.state.bookings=Array.from({length:51},(_,i)=>({...row,id:String(i)}));await editing.invoke();check(!editing.calls.length,'expanded history protected from polling');
  // Validate actual slot filtering against the Rome calendar and invalidation on edits.
  const slotStart=source.indexOf('  function bookingFutureSlots('),slotEnd=source.indexOf('  function bookingDraftFrom(',slotStart);
  const rome=source.match(/const romeDay=.*?;\n/)?.[0];

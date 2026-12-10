@@ -1183,3 +1183,7 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-review-feedback{margin:4px 0;color:var(--plum);font-size:.875rem;font-weight:650}
 .gooddiner-app :is(#review-form,#venue-review-form,#preview-venue-review-form) #gd-review-count{display:block;text-align:right;color:var(--gd-copy-secondary);font-variant-numeric:tabular-nums}
 .gooddiner-app :is(#review-form,#venue-review-form,#preview-venue-review-form) .rating-choice span{min-height:44px}
+
+/* Service agenda refresh: unobtrusive status and readable guest counts */
+.gooddiner-app .gd-agenda-live-status{margin:0;padding:9px 12px;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-control);color:var(--gd-copy-secondary);background:#faf7fc;font-size:.8rem;line-height:1.45;overflow-wrap:anywhere}
+.gooddiner-app .gd-service-summary .gd-service-metric strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
