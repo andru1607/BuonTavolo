@@ -1164,3 +1164,17 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-review-status[data-review-status=published]{background:#e5eee7;color:#28503b}
 .gooddiner-app .gd-review-status[data-review-status=removed]{background:#eee9ed;color:#635560}
 @media(max-width:380px){.gooddiner-app .gd-visit-actions .btn{flex:1 1 100%}}
+
+
+/* Merchant metrics: compact hierarchy, scoped provenance and readable figures. */
+.gooddiner-app .gd-merchant-metrics{min-width:0;gap:12px}
+.gooddiner-app .gd-merchant-metrics h2{margin:4px 0 0;font-size:1.15rem;line-height:1.35;color:var(--plum)}
+.gooddiner-app .gd-merchant-metrics .gd-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.gooddiner-app .gd-merchant-metrics .stat{min-width:0;display:grid;align-content:start;gap:6px;padding:12px 10px;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-record)}
+.gooddiner-app .gd-merchant-metrics .stat small{font-size:.8rem;line-height:1.35;overflow-wrap:anywhere;color:var(--gd-copy-secondary)}
+.gooddiner-app .gd-merchant-metrics .stat strong{font-size:clamp(1.25rem,4vw,1.9rem);line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:var(--plum)}
+.gooddiner-app .gd-metric-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#E5D6EF;color:#421C39}
+.gooddiner-app .gd-metric-definition{border-top:1px solid var(--gd-depth-border);padding-top:4px}
+.gooddiner-app .gd-metric-definition summary{min-height:44px;padding:12px 0;cursor:pointer;color:var(--plum);font-size:.875rem;font-weight:650}
+.gooddiner-app .gd-metric-definition p{margin:0 0 6px}
+@media(max-width:380px){.gooddiner-app .gd-merchant-metrics .gd-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gooddiner-app .gd-merchant-metrics .gd-metric-grid>.stat:first-child{grid-column:1/-1}}
