@@ -1150,3 +1150,17 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app #booking-schedule-form .booking-day{min-width:0;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-record);padding:12px}
 .gooddiner-app #booking-schedule-form .booking-day legend{color:var(--plum);font-weight:700;padding-inline:5px}
 @media(max-width:380px){.gooddiner-app #booking-schedule-form .reward-map-filters{grid-template-columns:minmax(0,1fr)}.gooddiner-app .gd-booking-confirmation{grid-template-columns:minmax(0,1fr)}.gooddiner-app .gd-booking-confirmation>span{justify-self:start;white-space:normal}}
+
+
+/* Register: separate visit state from review state; keep actions distinct. */
+.gooddiner-app .gd-visit-record{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:14px;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-record);box-shadow:0 2px 6px rgba(66,28,57,.045)}
+.gooddiner-app .gd-visit-record .item-main{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.gooddiner-app .gd-visit-record[data-visit-status=confirmed]{border-inline-start:3px solid #5b8d71}
+.gooddiner-app .gd-visit-record[data-visit-status=voided]{border-inline-start:3px solid #c8b8c5}
+.gooddiner-app .gd-visit-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.gooddiner-app .gd-visit-actions .btn{min-height:44px;max-width:100%;white-space:normal}
+.gooddiner-app .gd-review-status{white-space:normal;overflow-wrap:anywhere}
+.gooddiner-app .gd-review-status[data-review-status=pending]{background:#fff1df;color:#714621}
+.gooddiner-app .gd-review-status[data-review-status=published]{background:#e5eee7;color:#28503b}
+.gooddiner-app .gd-review-status[data-review-status=removed]{background:#eee9ed;color:#635560}
+@media(max-width:380px){.gooddiner-app .gd-visit-actions .btn{flex:1 1 100%}}
