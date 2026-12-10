@@ -1091,3 +1091,27 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .toast.gd-toast-error{background:#78373d;color:#fff;border:1px solid #9b5960}
 .gd-live-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.gooddiner-app .toast{transition:none!important;animation:none!important}}
+
+
+/* Mobile ergonomics: keep text, focus and touch controls clear of fixed navigation. */
+@media(max-width:850px){
+ html:has(.gooddiner-app .mobile-nav){scroll-padding-top:calc(80px + env(safe-area-inset-top));scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+ .gooddiner-app .mobile-nav button{min-height:56px;font-size:12px;line-height:1.2;letter-spacing:0;word-break:normal;overflow-wrap:normal}
+ .gooddiner-app .mobile-nav .icon{width:22px;height:22px;flex-shrink:0}
+ .gooddiner-app .mobile-nav button>span{max-width:100%;text-align:center;white-space:normal}
+ .gooddiner-app .site:has(.mobile-nav) .page :is(input,textarea,select,button,summary){scroll-margin-block:8px}
+ .gooddiner-app .mobile-spacer{height:calc(108px + env(safe-area-inset-bottom))}
+ .gooddiner-app .toast{bottom:calc(108px + env(safe-area-inset-bottom))}
+ .gooddiner-app .top-in{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));gap:10px}
+ .gooddiner-app .gd-booking-screen .gd-booking-fields input[type=date]{-webkit-min-logical-width:0;min-inline-size:0}
+ .gooddiner-app .gd-booking-screen .gd-booking-fields input[type=date]::-webkit-date-and-time-value{text-align:left;min-width:0}
+ .gooddiner-app .gd-booking-screen .gd-slot span{min-height:48px}
+}
+@media(max-width:380px){
+ .gooddiner-app .mobile-nav button{font-size:11px}
+ .gooddiner-app .gd-booking-screen .gd-booking-fields{grid-template-columns:minmax(0,1fr)}
+ .gooddiner-app .gd-activity-four .btn,.gooddiner-app .gd-manager-tabs .btn{min-height:44px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:850px) and (orientation:landscape){
+ .gooddiner-app .site>.site-view>.container{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+}
