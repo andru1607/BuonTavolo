@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 function run(source){
  const passed=[],check=(v,m)=>{if(!v)throw Error(m);passed.push(m)};
- const i=source.indexOf('  function bookingCatalogRows('),j=source.indexOf('  function mountBookingSearch(',i);
+ const i=source.indexOf('  const discoverySearchText='),j=source.indexOf('  function mountBookingSearch(',i);
  if(i<0||j<=i)throw Error('Missing discovery renderer');
  const state={bookingCatalog:[],discoveryDirectory:[],bookingCatalogUnavailable:false,discoveryDirectoryUnavailable:false,bookingOnly:false};
  const esc=x=>String(x??'').replace(/[<>&"']/g,'_');
