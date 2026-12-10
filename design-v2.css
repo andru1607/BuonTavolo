@@ -1208,3 +1208,11 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-review-criteria-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-block:8px}
 .gooddiner-app .gd-review-criteria-details>div{display:grid;gap:4px;min-width:0;padding:8px;border-radius:var(--gd-radius-control);background:#f1e7f4;overflow-wrap:anywhere}
 .gooddiner-app .gd-review-criteria-details small{color:var(--gd-copy-secondary)}
+
+/* Favorites, availability hints and report rates. */
+.gooddiner-app .gd-first-slot{margin:0;color:var(--plum);font-size:.875rem;line-height:1.45}
+.gooddiner-app .gd-discovery-card [data-action=booking-favorite][aria-pressed=true]{background:#f1e7f4;color:var(--plum);border-color:#79517e}
+.gooddiner-app .gd-report-rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.gooddiner-app .gd-report-rates>div{display:grid;gap:6px;min-width:0;background:#f1e7f4;border-radius:var(--gd-radius-record);padding:12px;overflow-wrap:anywhere}
+.gooddiner-app .gd-report-rates strong{color:var(--plum);font-size:1.35rem;font-variant-numeric:tabular-nums}
+@media(max-width:380px){.gooddiner-app .gd-report-rates{grid-template-columns:1fr}}
