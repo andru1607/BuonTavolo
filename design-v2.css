@@ -1176,3 +1176,10 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-metric-definition summary{min-height:44px;padding:12px 0;cursor:pointer;color:var(--plum);font-size:.875rem;font-weight:650}
 .gooddiner-app .gd-metric-definition p{margin:0 0 6px}
 @media(max-width:380px){.gooddiner-app .gd-merchant-metrics .gd-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gooddiner-app .gd-merchant-metrics .gd-metric-grid>.stat:first-child{grid-column:1/-1}}
+
+/* Booking reception and review feedback */
+.gooddiner-app .gd-booking-request-hint{margin:0;padding:10px 12px;border-radius:var(--gd-radius-control);background:#fff1df;color:#714621;font-size:.875rem;line-height:1.45}
+.gooddiner-app .gd-booking-list .gd-booking-record[data-booking-state=pending]{border-inline-start:3px solid #b88449}
+.gooddiner-app .gd-review-feedback{margin:4px 0;color:var(--plum);font-size:.875rem;font-weight:650}
+.gooddiner-app :is(#review-form,#venue-review-form,#preview-venue-review-form) #gd-review-count{display:block;text-align:right;color:var(--gd-copy-secondary);font-variant-numeric:tabular-nums}
+.gooddiner-app :is(#review-form,#venue-review-form,#preview-venue-review-form) .rating-choice span{min-height:44px}
