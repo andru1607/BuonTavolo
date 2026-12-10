@@ -1039,3 +1039,140 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 #gd-support-faq summary:focus-visible,#gd-support-faq a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #gd-support-faq details>p{margin:0 0 12px;overflow-wrap:anywhere}
 #gd-support-faq a{color:var(--plum);text-decoration:underline}
+
+
+/* Home action hierarchy: operational controls before secondary information. */
+.gooddiner-app .gd-home-priority{gap:8px;padding:12px 14px;min-width:0}
+.gooddiner-app .gd-home-priority h2{margin:0;font-size:1.05rem}
+.gooddiner-app .gd-home-priority .gd-home-shortcuts .btn,.gooddiner-app .gd-home-collection-actions .btn{min-height:48px;min-width:0;white-space:normal;line-height:1.25}
+.gooddiner-app .gd-home-collection-actions{flex:1 1 270px;min-width:0}
+.gooddiner-app .gd-service-priority{margin-bottom:16px}
+.gooddiner-app .gd-service-priority .gd-menu-item:first-of-type{background:#f4eaf7;border-radius:12px;padding-inline:10px}
+.gooddiner-app .gd-home-shortcuts .btn:focus-visible,.gooddiner-app .gd-booking-tabs .btn:focus-visible,.gooddiner-app .gd-activity-tabs .btn:focus-visible{outline:2px solid #79517e;outline-offset:2px}
+@media(max-width:360px){.gooddiner-app .gd-home-priority .gd-home-shortcuts,.gooddiner-app .gd-home-collection-actions{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Public venue: booking first, distinct content, accessible section navigation. */
+.gooddiner-app .gd-venue-public{display:grid;gap:14px;min-width:0}
+.gooddiner-app .gd-venue-actions h2,.gooddiner-app .gd-venue-content h2{margin:0;font-size:1.15rem}
+.gooddiner-app .gd-venue-links{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.gooddiner-app .gd-venue-links .btn{flex:1 1 92px;min-width:0;min-height:44px;white-space:normal}
+.gooddiner-app .gd-venue-links .btn:focus-visible,.gooddiner-app .gd-venue-content:focus-visible{outline:2px solid #79517e;outline-offset:3px}
+.gooddiner-app .gd-venue-content{min-width:0;scroll-margin-top:100px;overflow-wrap:anywhere}
+.gooddiner-app .gd-venue-public .gd-venue-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.gooddiner-app .gd-venue-public .gd-venue-gallery:has(img:only-child){grid-template-columns:minmax(0,1fr)}
+.gooddiner-app .gd-venue-public .gd-venue-gallery img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.gooddiner-app .gd-venue-public .gd-venue-menu{max-width:100%;height:auto;object-fit:contain}
+@media(max-width:360px){.gooddiner-app .gd-venue-public .gd-venue-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Navigation detail polish: selected controls are flat and readable, actions remain raised. */
+.gooddiner-app .gd-booking-tabs .btn,.gooddiner-app .gd-activity-tabs .btn{box-shadow:none;background-image:none}
+.gooddiner-app .gd-booking-tabs .btn[aria-pressed=true],.gooddiner-app .gd-activity-tabs .btn[aria-pressed=true]{color:#421c39;border-bottom-color:#421c39;font-weight:750}
+.gooddiner-app .gd-notification-bell{width:44px;height:44px;min-width:44px;min-height:44px;flex-shrink:0}
+.gooddiner-app .gd-notification-bell[aria-current=page]{background:#E5D6EF;color:#421C39;border-color:#D6BCEB;box-shadow:inset 0 0 0 1px #D6BCEB}
+.gooddiner-app .gd-notification-bell:focus-visible,.gooddiner-app .mobile-nav button:focus-visible,.gooddiner-app .gd-back:focus-visible{outline:2px solid #79517e;outline-offset:2px}
+.gooddiner-app .gd-notice-item{min-width:0;gap:8px;flex-wrap:wrap}
+.gooddiner-app .gd-notice-item .item-main{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.gooddiner-app .gd-notice-item .btn{min-height:44px;white-space:normal;max-width:100%}
+.gooddiner-app .gd-notice-item .pill{flex-shrink:0}
+@media(max-width:360px){.gooddiner-app .gd-notice-item .btn{width:100%}.gooddiner-app .gd-notice-item .item-main{flex-basis:130px}}
+@media(prefers-reduced-motion:reduce){.gooddiner-app .gd-notification-bell{transition:none!important}}
+
+
+/* Feedback polish: calm empty states, legible notices and no layout shift on loading. */
+.gooddiner-app .gd-empty-state{display:grid;justify-items:center;gap:8px;min-width:0;padding:24px 16px;text-align:center;background:#faf7fc;border:1px solid #e6dce9;box-shadow:none}
+.gooddiner-app .gd-empty-state .gd-empty-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#E5D6EF;color:#421C39}
+.gooddiner-app .gd-empty-state strong{color:#421C39;font-size:1rem;line-height:1.35;overflow-wrap:anywhere}
+.gooddiner-app .gd-empty-state p{margin:0;max-width:42ch;color:#69465f;font-size:.875rem;line-height:1.5;overflow-wrap:anywhere}
+.gooddiner-app .gd-notice-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+.gooddiner-app .notice-alert{background:#fff3e8;border-color:#e4c4a9;color:#6b3924}
+.gooddiner-app .toast{box-sizing:border-box;max-width:min(460px,calc(100vw - 32px));white-space:normal;overflow-wrap:anywhere;line-height:1.45;text-align:center}
+.gooddiner-app .toast.gd-toast-error{background:#78373d;color:#fff;border:1px solid #9b5960}
+.gd-live-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.gooddiner-app .toast{transition:none!important;animation:none!important}}
+
+
+/* Mobile ergonomics: keep text, focus and touch controls clear of fixed navigation. */
+@media(max-width:850px){
+ html:has(.gooddiner-app .mobile-nav){scroll-padding-top:calc(80px + env(safe-area-inset-top));scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+ .gooddiner-app .mobile-nav button{min-height:56px;font-size:12px;line-height:1.2;letter-spacing:0;word-break:normal;overflow-wrap:normal}
+ .gooddiner-app .mobile-nav .icon{width:22px;height:22px;flex-shrink:0}
+ .gooddiner-app .mobile-nav button>span{max-width:100%;text-align:center;white-space:normal}
+ .gooddiner-app .site:has(.mobile-nav) .page :is(input,textarea,select,button,summary){scroll-margin-block:8px}
+ .gooddiner-app .mobile-spacer{height:calc(108px + env(safe-area-inset-bottom))}
+ .gooddiner-app .toast{bottom:calc(108px + env(safe-area-inset-bottom))}
+ .gooddiner-app .top-in{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));gap:10px}
+ .gooddiner-app .gd-booking-screen .gd-booking-fields input[type=date]{-webkit-min-logical-width:0;min-inline-size:0}
+ .gooddiner-app .gd-booking-screen .gd-booking-fields input[type=date]::-webkit-date-and-time-value{text-align:left;min-width:0}
+ .gooddiner-app .gd-booking-screen .gd-slot span{min-height:48px}
+}
+@media(max-width:380px){
+ .gooddiner-app .mobile-nav button{font-size:11px}
+ .gooddiner-app .gd-booking-screen .gd-booking-fields{grid-template-columns:minmax(0,1fr)}
+ .gooddiner-app .gd-activity-four .btn,.gooddiner-app .gd-manager-tabs .btn{min-height:44px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:850px) and (orientation:landscape){
+ .gooddiner-app .site>.site-view>.container{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+}
+
+
+/* App surface: shared typography, spacing and visual hierarchy. */
+.gooddiner-app{--gd-radius-panel:20px;--gd-radius-record:14px;--gd-radius-control:12px;--gd-heading-section:1.15rem;--gd-copy-secondary:#69465f}
+.gooddiner-app .card{border-radius:var(--gd-radius-panel)}
+.gooddiner-app .card .card,.gooddiner-app .gd-booking-screen .gd-discovery-card,.gooddiner-app .gd-booking-screen .gd-booking-record,.gooddiner-app .gd-review-item{border-radius:var(--gd-radius-record);border-color:var(--gd-depth-border)}
+.gooddiner-app .gd-booking-screen .gd-booking-card{border-radius:var(--gd-radius-panel)}
+.gooddiner-app :is(.gd-menu-group,.gd-venue-actions,.gd-venue-content,.gd-home-priority,.gd-booking-screen .gd-booking-card) h2{font-size:var(--gd-heading-section);line-height:1.35;letter-spacing:-.012em;font-weight:700;overflow-wrap:anywhere}
+.gooddiner-app .gd-menu-copy small,.gooddiner-app .gd-service-metric small{color:var(--gd-copy-secondary);line-height:1.45}
+.gooddiner-app .gd-booking-screen :is(.gd-discovery-card,.gd-booking-record) h3{font-size:1rem;line-height:1.35;font-weight:700}
+.gooddiner-app .gd-booking-screen .gd-booking-card .btn,.gooddiner-app .gd-booking-screen .gd-booking-list .btn{border-radius:var(--gd-radius-control)}
+.gooddiner-app .gd-booking-screen .gd-discovery-card,.gooddiner-app .gd-booking-screen .gd-booking-record,.gooddiner-app .gd-review-item{box-shadow:0 2px 6px rgba(66,28,57,.045)}
+/* Prevent accidental page zoom on touch UI while retaining normal panning.
+   Map interactions and OS/browser accessibility overrides remain available. */
+.gooddiner-app .site:not(:has(#reward-map-canvas)){touch-action:pan-x pan-y}
+.gooddiner-app .topbar,.gooddiner-app .mobile-nav{touch-action:pan-x pan-y}
+.gooddiner-app input:not([type=checkbox]):not([type=radio]),.gooddiner-app textarea,.gooddiner-app select{font-size:16px!important}
+
+
+/* Consistent forms, native calendars and checkout summary. */
+.gooddiner-app :is(#booking-create-form,#customer-booking-modify-form,#booking-schedule-form) label{min-width:0;line-height:1.4}
+.gooddiner-app :is(#booking-create-form,#customer-booking-modify-form,#booking-schedule-form) :is(input:not([type=hidden]):not([type=radio]):not([type=checkbox]),select,textarea){min-height:48px;min-width:0;max-width:100%;border-radius:var(--gd-radius-control);font-size:16px!important}
+.gooddiner-app :is(#booking-create-form,#customer-booking-modify-form,#booking-schedule-form) :is(input[type=date],input[type=time]){-webkit-min-logical-width:0;min-inline-size:0}
+.gooddiner-app .gd-booking-mode-hint{margin:0;padding:10px 12px;border-radius:var(--gd-radius-control);background:#f1e7f4;color:#421C39;font-size:.875rem;line-height:1.45}
+.gooddiner-app .gd-booking-confirmation{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:12px;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-control);background:#faf7fc}
+.gooddiner-app .gd-checkout-details{grid-column:1/-1;display:grid;gap:4px;min-width:0}
+.gooddiner-app .gd-checkout-details small{color:var(--gd-copy-secondary);font-size:.75rem}
+.gooddiner-app .gd-checkout-details strong{color:var(--plum);font-size:1rem;line-height:1.4;overflow-wrap:anywhere}
+.gooddiner-app .gd-booking-confirmation #gd-checkout-time{padding:0;background:transparent;font-size:inherit;color:inherit;border-radius:0}
+.gooddiner-app .gd-booking-policy summary{min-height:44px}
+.gooddiner-app #booking-schedule-form .booking-day{min-width:0;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-record);padding:12px}
+.gooddiner-app #booking-schedule-form .booking-day legend{color:var(--plum);font-weight:700;padding-inline:5px}
+@media(max-width:380px){.gooddiner-app #booking-schedule-form .reward-map-filters{grid-template-columns:minmax(0,1fr)}.gooddiner-app .gd-booking-confirmation{grid-template-columns:minmax(0,1fr)}.gooddiner-app .gd-booking-confirmation>span{justify-self:start;white-space:normal}}
+
+
+/* Register: separate visit state from review state; keep actions distinct. */
+.gooddiner-app .gd-visit-record{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:14px;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-record);box-shadow:0 2px 6px rgba(66,28,57,.045)}
+.gooddiner-app .gd-visit-record .item-main{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.gooddiner-app .gd-visit-record[data-visit-status=confirmed]{border-inline-start:3px solid #5b8d71}
+.gooddiner-app .gd-visit-record[data-visit-status=voided]{border-inline-start:3px solid #c8b8c5}
+.gooddiner-app .gd-visit-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.gooddiner-app .gd-visit-actions .btn{min-height:44px;max-width:100%;white-space:normal}
+.gooddiner-app .gd-review-status{white-space:normal;overflow-wrap:anywhere}
+.gooddiner-app .gd-review-status[data-review-status=pending]{background:#fff1df;color:#714621}
+.gooddiner-app .gd-review-status[data-review-status=published]{background:#e5eee7;color:#28503b}
+.gooddiner-app .gd-review-status[data-review-status=removed]{background:#eee9ed;color:#635560}
+@media(max-width:380px){.gooddiner-app .gd-visit-actions .btn{flex:1 1 100%}}
+
+
+/* Merchant metrics: compact hierarchy, scoped provenance and readable figures. */
+.gooddiner-app .gd-merchant-metrics{min-width:0;gap:12px}
+.gooddiner-app .gd-merchant-metrics h2{margin:4px 0 0;font-size:1.15rem;line-height:1.35;color:var(--plum)}
+.gooddiner-app .gd-merchant-metrics .gd-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.gooddiner-app .gd-merchant-metrics .stat{min-width:0;display:grid;align-content:start;gap:6px;padding:12px 10px;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-record)}
+.gooddiner-app .gd-merchant-metrics .stat small{font-size:.8rem;line-height:1.35;overflow-wrap:anywhere;color:var(--gd-copy-secondary)}
+.gooddiner-app .gd-merchant-metrics .stat strong{font-size:clamp(1.25rem,4vw,1.9rem);line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:var(--plum)}
+.gooddiner-app .gd-metric-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#E5D6EF;color:#421C39}
+.gooddiner-app .gd-metric-definition{border-top:1px solid var(--gd-depth-border);padding-top:4px}
+.gooddiner-app .gd-metric-definition summary{min-height:44px;padding:12px 0;cursor:pointer;color:var(--plum);font-size:.875rem;font-weight:650}
+.gooddiner-app .gd-metric-definition p{margin:0 0 6px}
+@media(max-width:380px){.gooddiner-app .gd-merchant-metrics .gd-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gooddiner-app .gd-merchant-metrics .gd-metric-grid>.stat:first-child{grid-column:1/-1}}
