@@ -1216,3 +1216,14 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-report-rates>div{display:grid;gap:6px;min-width:0;background:#f1e7f4;border-radius:var(--gd-radius-record);padding:12px;overflow-wrap:anywhere}
 .gooddiner-app .gd-report-rates strong{color:var(--plum);font-size:1.35rem;font-variant-numeric:tabular-nums}
 @media(max-width:380px){.gooddiner-app .gd-report-rates{grid-template-columns:1fr}}
+
+/* Service and review refinement: scoped, touch-first, reduced-motion aware. */
+.gooddiner-app .gd-booking-screen .booking-actions>.btn{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+.gooddiner-app .gd-booking-screen .gd-booking-record>.row,.gooddiner-app .gd-review-item>.row{flex-wrap:wrap;gap:8px;align-items:flex-start}
+.gooddiner-app .gd-booking-record .gd-booking-status{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.gooddiner-app .gd-booking-filters summary:focus-visible,.gooddiner-app .gd-review-item summary:focus-visible,.gooddiner-app .rating-choice input:focus-visible+span{outline:2px solid #79517e;outline-offset:3px}
+.gooddiner-app .gd-review-criterion,.gooddiner-app .review-rating{min-width:0;max-width:100%}
+.gooddiner-app .review-rating .rating-choice span{min-height:44px;display:grid;place-items:center;box-sizing:border-box}
+@media(max-width:480px){.gooddiner-app .review-rating{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.gooddiner-app .gd-booking-record .booking-actions>.btn{flex:1 1 140px}.gooddiner-app .gd-explore-filters .btn{flex:1 1 auto}}
+@media(prefers-reduced-motion:no-preference){.gooddiner-app .rating-choice span{transition:background-color .15s ease,border-color .15s ease}.gooddiner-app .gd-discovery-card [aria-pressed=true]{transition:background-color .15s ease,border-color .15s ease}}
+@media(prefers-reduced-motion:reduce){.gooddiner-app .rating-choice span,.gooddiner-app .gd-discovery-card [aria-pressed=true]{transition:none!important;animation:none!important}}
