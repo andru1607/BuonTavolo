@@ -1187,3 +1187,8 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 /* Service agenda refresh: unobtrusive status and readable guest counts */
 .gooddiner-app .gd-agenda-live-status{margin:0;padding:9px 12px;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-control);color:var(--gd-copy-secondary);background:#faf7fc;font-size:.8rem;line-height:1.45;overflow-wrap:anywhere}
 .gooddiner-app .gd-service-summary .gd-service-metric strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+/* Optional service sound */
+.gooddiner-app .gd-agenda-sound{display:grid;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--gd-depth-border);border-radius:var(--gd-radius-record)}
+.gooddiner-app .gd-agenda-sound .btn{min-height:44px;white-space:normal}
+.gooddiner-app .gd-agenda-sound small{color:var(--gd-copy-secondary);line-height:1.45;overflow-wrap:anywhere}
