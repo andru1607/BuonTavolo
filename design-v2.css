@@ -1244,3 +1244,5 @@ html.gd-app-root>body.gooddiner-app{overscroll-behavior-y:none}
 .gooddiner-app #gd-scanner-torch[hidden]{display:none!important}
 
 .gooddiner-app .gd-edition-progress{margin:0;color:var(--gd-copy-secondary);font-variant-numeric:tabular-nums}
+
+.gooddiner-app .gd-review-criterion{overflow-wrap:anywhere}.gooddiner-app .gd-review-criteria>.small{margin:0}.gooddiner-app .gd-collection-grid [data-action="collection-share"]{min-height:44px}
