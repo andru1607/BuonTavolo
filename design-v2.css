@@ -1227,3 +1227,8 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 @media(max-width:480px){.gooddiner-app .review-rating{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.gooddiner-app .gd-booking-record .booking-actions>.btn{flex:1 1 140px}.gooddiner-app .gd-explore-filters .btn{flex:1 1 auto}}
 @media(prefers-reduced-motion:no-preference){.gooddiner-app .rating-choice span{transition:background-color .15s ease,border-color .15s ease}.gooddiner-app .gd-discovery-card [aria-pressed=true]{transition:background-color .15s ease,border-color .15s ease}}
 @media(prefers-reduced-motion:reduce){.gooddiner-app .rating-choice span,.gooddiner-app .gd-discovery-card [aria-pressed=true]{transition:none!important;animation:none!important}}
+
+/* iOS PWA: keep the header colour behind the viewport during rubber-band gestures.
+   Stop root overscroll without disabling normal page scrolling, map gestures or focus. */
+html.gd-app-root{background-color:#421C39;overscroll-behavior-y:none}
+html.gd-app-root>body.gooddiner-app{overscroll-behavior-y:none}
