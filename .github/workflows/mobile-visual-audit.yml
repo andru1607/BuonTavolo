@@ -37,7 +37,7 @@ jobs:
             ['android-small',chromium,{...devices['Pixel 7'],viewport:{width:360,height:800},screen:{width:360,height:800}}],
             ['android-pixel',chromium,devices['Pixel 7']]
           ];
-          const results=[];
+          const results=[];const storySource=fs.readFileSync('official.js','utf8');const storyCode=storySource.slice(storySource.indexOf('  function dinerpassStoryCanvas('),storySource.indexOf('  async function exportDinerpassStory('));
           (async()=>{
             for(const [name,engine,profile] of profiles){
               const browser=await engine.launch({headless:true});
@@ -53,6 +53,7 @@ jobs:
                   try{
                     if(action==='booking-notices'){await page.locator('.mobile-nav [data-section="'+(role==='merchant'?'merchant':'pass')+'"]').click({timeout:8000});}if(action){let selector;if(action==='submit:slots')selector='#booking-create-form button[value="slots"]';else if(action.startsWith('section:'))selector='.mobile-nav [data-section="'+action.split(':')[1]+'"]';else{const [a,id]=action.split(':');selector='[data-action="'+a+'"]'+(id?'[data-id="'+id+'"]':'');}await page.locator(selector+':visible').first().click({timeout:8000});}
                     await page.waitForTimeout(150);
+                    if(screen==='collection'&&role==='customer'){const png=await page.evaluate(code=>{const draw=new Function('passTheme',code+'return dinerpassStoryCanvas;')(c=>c.theme);const image=draw({name:'Explorer',code:'explorer',theme:'explorer',unlocked:true});if(image.width!==1080||image.height!==1920)throw Error('Story dimensions');return image.toDataURL('image/png');},storyCode);if(!png.startsWith('data:image/png;base64,')||png.length<10000)throw Error('Story PNG invalid');fs.writeFileSync('mobile-audit/'+name+'-story.png',Buffer.from(png.split(',')[1],'base64'));}
                     const report=await page.evaluate(()=>{
                       const root=document.documentElement,w=root.clientWidth;
                       const rootStyle=getComputedStyle(root);
