@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 async function run(source){
  const passed=[],check=(v,m)=>{if(!v)throw Error(m);passed.push(m)};
  const section=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<=i)throw Error('Missing '+a);return source.slice(i,j);};
- const code=section('  function normalizeDinerpassCollection(','  function dinerpassCollectionView(');
+ const code=section('  function normalizeDinerpassCollection(','  function dinerpassSharePayload(');
  const {normalizeDinerpassCollection:normalize,nextDinerpassMilestone:next}=new Function(code+'return {normalizeDinerpassCollection,nextDinerpassMilestone};')();
  const original={code:'original',name:'Original',threshold:0,unlocked:true},explorer={code:'explorer',name:'Explorer',threshold:10,unlocked:false},icon={code:'icon',name:'Icon',threshold:50,unlocked:false},welcome={code:'andruwear-welcome',name:'Andruwear',threshold:0,unlocked:false};
  const d=normalize({cards:[icon,welcome,explorer,original,explorer,null,{...icon,code:'bad/code'},{...icon,code:'invalid',unlocked:'true'}],selected:'icon',progress:5});
@@ -44,6 +44,13 @@ async function run(source){
  check(eligible(booking,now)&&!eligible({...booking,status:'pending'},now)&&!eligible({...booking,arrived_at:'2026-12-11T17:59:00Z'},now),'check-in shortcut only for confirmed not arrived');
  check(!eligible({...booking,starts_at:'2026-12-12T19:00:00Z'},now)&&!eligible({...booking,starts_at:'2026-12-11T12:00:00Z'},now),'check-in shortcut restricted to service window');
  check(source.includes('scannerExpectedVenue&&id!==scannerExpectedVenue')&&source.includes('openScanner(true,b.restaurant_id)'),'scanner validates booked restaurant');
+ const shareCode=section('  function dinerpassSharePayload(','  function dinerpassCollectionView(');
+ const shares=[],messages=[],clip=[],shareState={side:'customer',user:{id:'qa'},dinerpassCollection:{cards:[{code:'explorer',name:'Explorer',unlocked:true},{code:'icon',name:'Icon',unlocked:false}]}};
+ const share=new Function('state','navigator','toast','accountLoadGeneration',shareCode+'return shareDinerpass;')(shareState,{share:async p=>shares.push(p),clipboard:{writeText:async t=>clip.push(t)}},m=>messages.push(m),1);
+ await share('icon');check(!shares.length,'locked edition cannot be shared');await share('explorer');check(shares.length===1&&shares[0].url==='https://www.gooddiner.it/'&&shares[0].text.includes('Explorer')&&!shares[0].text.includes('qa'),'share contains only edition and public site');
+ shareState.side='merchant';await share('explorer');check(shares.length===1,'merchant cannot share customer pass');shareState.side='customer';
+ const fallback=new Function('state','navigator','toast','accountLoadGeneration',shareCode+'return shareDinerpass;')(shareState,{clipboard:{writeText:async t=>clip.push(t)}},m=>messages.push(m),1);await fallback('explorer');check(clip.length===1&&clip[0].includes('https://www.gooddiner.it/'),'clipboard fallback');
+ const cancel=new Function('state','navigator','toast','accountLoadGeneration',shareCode+'return shareDinerpass;')(shareState,{share:async()=>{throw {name:'AbortError'}},clipboard:{writeText:async t=>clip.push(t)}},m=>messages.push(m),1);await cancel('explorer');check(clip.length===1,'cancelled share does not copy');
  return passed;
 }
 module.exports=run;
