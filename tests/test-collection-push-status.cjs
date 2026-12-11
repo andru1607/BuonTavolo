@@ -31,7 +31,7 @@ async function run(source){
  p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.bump();p.resolveSub({endpoint:'fake'});await pending;check(!p.calls.length,'stale subscription lookup cannot call new account push RPC');
  p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.resolveSub(null);await Promise.resolve();p.resolveStatus({ready:false,subscribed:false});await pending;check(p.state.pushStatus.ready===false,'current worker unready state displayed');
  check(source.includes("name==='collection-select'&&!state.dinerpassCollection?.cards?.some(c=>c.code===el.dataset.id&&c.unlocked)"),'collection selection checks server entitlement');
- check(source.includes("normalized.selected!==el.dataset.id"),'selection verifies returned selection');
+ check(source.includes("normalized.selected!==el.dataset.id"),'selection verifies returned selection');check(source.includes('Traguardo raggiunto: attendi la conferma dello sblocco.')&&source.includes('Sblocco da verificare'),'progress does not promise unconfirmed entitlement');
  check(source.includes("Il servizio push non è al momento operativo"),'unready push notice exists');
  check(!source.includes("Accesso iniziale gratuito di almeno sei mesi"),'obsolete commercial wording removed');
  return passed;
