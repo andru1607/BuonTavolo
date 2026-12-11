@@ -73,6 +73,26 @@ jobs:
                     results.push({name,role,screen,...report,errors:[...errors]});
                   }catch(e){results.push({name,role,screen,error:String(e).slice(0,350)});}
                 }
+                if(role==='merchant'){
+                  try{
+                    await page.route('**/config.js',route=>route.fulfill({contentType:'application/javascript',body:'window.GOODDINER_PUBLIC_CONFIG={personalReviewsEnabled:true,structuredReviewsEnabled:true};'}));
+                    await page.goto('http://127.0.0.1:8765/?gd_preview=merchant',{waitUntil:'load'});
+                    await page.locator('.mobile-nav [data-section="visits"]').click({timeout:8000});
+                    await page.locator('[data-action="review"]:visible').first().click({timeout:8000});
+                    const form=page.locator('#review-form');
+                    for(const [key,value] of [['courtesy','8'],['punctuality','9'],['behavior','7']]){
+                      if(await form.locator('input[name="'+key+'"]').count()!==10)throw Error('Missing structured criteria '+key);
+                      await form.locator('input[name="'+key+'"][value="'+value+'"] + span').click({timeout:8000});
+                    }
+                    if(await page.locator('#gd-review-selected').textContent()!=='Voto complessivo: 8/10')throw Error('Structured rating average');
+                    await form.locator('textarea[name="comment"]').fill('Comportamento cortese e puntuale.');
+                    if(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth+2))throw Error('Structured review overflows');
+                    await page.screenshot({path:'mobile-audit/'+name+'-merchant-structured-review.png',fullPage:true,animations:'disabled'});
+                    await form.locator('button[type="submit"]').click({timeout:8000});
+                    if(!await page.evaluate(()=>window.GD.client()===null&&window.GD.state.reviews.some(r=>r.status==='pending'&&r.courtesy_score===8&&r.punctuality_score===9&&r.behavior_score===7)))throw Error('Structured review preview not saved in memory');
+                    console.log('STRUCTURED_REVIEW_PREVIEW '+name+' PASS');
+                  }catch(e){results.push({name,role,screen:'structured-review-preview',error:String(e).slice(0,350)});}
+                }
                 await context.close();
               }
               await browser.close();
