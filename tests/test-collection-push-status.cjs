@@ -51,6 +51,15 @@ async function run(source){
  shareState.side='merchant';await share('explorer');check(shares.length===1,'merchant cannot share customer pass');shareState.side='customer';
  const fallback=new Function('state','navigator','toast','accountLoadGeneration',shareCode+'return shareDinerpass;')(shareState,{clipboard:{writeText:async t=>clip.push(t)}},m=>messages.push(m),1);await fallback('explorer');check(clip.length===1&&clip[0].includes('https://www.gooddiner.it/'),'clipboard fallback');
  const cancel=new Function('state','navigator','toast','accountLoadGeneration',shareCode+'return shareDinerpass;')(shareState,{share:async()=>{throw {name:'AbortError'}},clipboard:{writeText:async t=>clip.push(t)}},m=>messages.push(m),1);await cancel('explorer');check(clip.length===1,'cancelled share does not copy');
+ const storyCode=section('  function dinerpassStoryCanvas(','  function dinerpassCollectionView('),draws=[],links=[],canvas={getContext:()=>({fillRect(){},beginPath(){},arc(){},stroke(){},roundRect(){},rect(){},fill(){},save(){},translate(){},scale(){},restore(){},fillText(v){draws.push(v)}}),toDataURL:()=> 'data:image/png;base64,AAAA'};
+ const storyDoc={querySelector:()=>null,createElement:tag=>tag==='canvas'?canvas:{click(){links.push({href:this.href,download:this.download})},remove(){}},body:{appendChild(){}}};
+ const storyState={side:'customer',user:{id:'private-user'},qr:{qr_token:'PRIVATE_TOKEN'},dinerpassCollection:{cards:[{code:'explorer',name:'Explorer',theme:'explorer',unlocked:true},{code:'icon',name:'Icon',unlocked:false}]}};
+ const story=new Function('document','state','navigator','toast','accountLoadGeneration','passTheme',storyCode+'return {dinerpassStoryCanvas,exportDinerpassStory};')(storyDoc,storyState,{},()=>{},1,c=>c.theme);
+ story.dinerpassStoryCanvas(storyState.dinerpassCollection.cards[0]);check(canvas.width===1080&&canvas.height===1920,'story canvas 1080x1920');
+ check(draws.includes('Explorer')&&draws.includes('Il rispetto è reciproco.')&&draws.includes('gooddiner.it')&&!draws.join(' ').includes('PRIVATE_TOKEN')&&!draws.join(' ').includes('private-user'),'story shows edition and brand, no personal QR or identifier');
+ await story.exportDinerpassStory('icon');check(links.length===0,'locked edition not exported');
+ await story.exportDinerpassStory('explorer');check(links.length===1&&links[0].download==='gooddiner-dinerpass-explorer.png','PNG fallback export');
+ storyState.side='merchant';await story.exportDinerpassStory('explorer');check(links.length===1,'merchant cannot export customer story');storyState.side='customer';storyState.user.id='preview-only-user';await story.exportDinerpassStory('explorer');check(links.length===1,'preview cannot export real story');
  return passed;
 }
 module.exports=run;
