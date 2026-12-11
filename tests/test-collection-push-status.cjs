@@ -34,6 +34,16 @@ async function run(source){
  check(source.includes("normalized.selected!==el.dataset.id"),'selection verifies returned selection');check(source.includes('Traguardo raggiunto: attendi la conferma dello sblocco.')&&source.includes('Sblocco da verificare'),'progress does not promise unconfirmed entitlement');
  check(source.includes("Il servizio push non è al momento operativo"),'unready push notice exists');
  check(!source.includes("Accesso iniziale gratuito di almeno sei mesi"),'obsolete commercial wording removed');
+ const dayAt=dt=>dt.toISOString().slice(0,10),search=new Function('romeDay',section('  function bookingFutureSlots(','  function validBookingSelection(')+'return findBookingAlternative;')(dayAt);
+ const day=new Date(Date.now()+86400000).toISOString().slice(0,10),max=new Date(Date.now()+4*86400000).toISOString().slice(0,10),calls=[];const first=await search({day,party:4},max,async d=>{calls.push(d);return calls.length===2?[{starts_at:d+'T19:00:00Z'},{starts_at:d+'T19:00:00Z'},{starts_at:day+'T19:00:00Z'}]:[];},()=>true);
+ check(first?.day===calls[1]&&first.slots.length===1&&calls.length===2,'first verified alternative only, duplicate and wrong-day slots removed');
+ let alive=true;const stale=await search({day,party:4},max,async d=>{alive=false;return [{starts_at:d+'T19:00:00Z'}]},()=>alive);check(stale===null,'late alternative response discarded');
+ const empty=await search({day,party:4},max,async()=>[],()=>true);check(empty===null,'no alternatives does not invent availability');
+ let failed=false;try{await search({day,party:4},max,async()=>{throw Error('offline')},()=>true)}catch(e){failed=e.message==='offline'}check(failed,'network error is not treated as no availability');
+ const eligible=new Function('romeDay',section('  function customerBookingCheckinEligible(','  function repeatBookingVenue(')+'return customerBookingCheckinEligible;')(dayAt);const now=Date.parse('2026-12-11T18:00:00Z'),booking={restaurant_id:'r1',starts_at:'2026-12-11T19:00:00Z',status:'confirmed'};
+ check(eligible(booking,now)&&!eligible({...booking,status:'pending'},now)&&!eligible({...booking,arrived_at:'2026-12-11T17:59:00Z'},now),'check-in shortcut only for confirmed not arrived');
+ check(!eligible({...booking,starts_at:'2026-12-12T19:00:00Z'},now)&&!eligible({...booking,starts_at:'2026-12-11T12:00:00Z'},now),'check-in shortcut restricted to service window');
+ check(source.includes('scannerExpectedVenue&&id!==scannerExpectedVenue')&&source.includes('openScanner(true,b.restaurant_id)'),'scanner validates booked restaurant');
  return passed;
 }
 module.exports=run;
