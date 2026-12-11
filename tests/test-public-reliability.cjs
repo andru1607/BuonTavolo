@@ -101,6 +101,18 @@ async function run(source){
  }
  const e=makeReview(),failed=e.invoke(form);e.requests[0].resolve({error:{message:'private SQL error'}});let msg='';try{await failed}catch(x){msg=x.message}check(msg.includes('Recensione non salvata')&&!msg.includes('SQL'),'review errors do not expose internal SQL');
  const structured=makeReview();structured.structured();const criteriaForm={elements:{courtesy:{value:'8'},punctuality:{value:'9'},behavior:{value:'7'},comment:{value:'Comportamento cortese e puntuale.'}}};const pending=structured.invoke(criteriaForm);check(structured.requests[0].action==='publish_guest_review_criteria'&&structured.requests[0].payload.p_courtesy===8&&structured.requests[0].payload.p_punctuality===9&&structured.requests[0].payload.p_behavior===7&&!('p_rating' in structured.requests[0].payload),'structured RPC sends raw criteria, server computes rating');structured.requests[0].resolve({});await pending;const invalid=makeReview();invalid.structured();criteriaForm.elements.behavior.value='';let rejected=false;try{await invalid.invoke(criteriaForm)}catch{rejected=true}check(rejected&&!invalid.requests.length,'missing criterion cannot fall back to single rating');
+ const history=extract('  async function loadMoreHistory(','  function empty(');
+ const makeHistory=new Function('code',`
+ let accountLoadGeneration=1,venue={id:'v1'},resolve;
+ const state={side:'merchant',user:{id:'m1'},hasMore:{merchantReviews:true},historyPages:{merchantReviews:250},reviews:[],visits:[]},calls=[];
+ const verifiedRestaurant=()=>venue,ownedVenueCount=()=>2,structuredReviewsEnabled=false,busy=()=>{},render=()=>{};
+ const sb={from:()=>({select(){return this},eq(k,v){calls.push([k,v]);return this},order(){return this},range(){return new Promise(r=>resolve=r)}})};
+ const invoke=eval('(function(){'+code+';return loadMoreHistory;})()');
+ return {state,calls,invoke,resolve:x=>resolve(x),venue:id=>{venue={id}}};
+ `);
+ const h=makeHistory(history),pendingHistory=h.invoke('merchantReviews');check(h.calls.some(([k,v])=>k==='restaurant_id'&&v==='v1'),'pagination scoped including suspended secondary venues');h.resolve({data:[{id:'one',restaurant_id:'v1'},{id:'foreign',restaurant_id:'v2'}]});await pendingHistory;check(h.state.reviews.length===1&&h.state.reviews[0].id==='one','unexpected foreign venue row excluded');
+ const late=makeHistory(history),pendingLate=late.invoke('merchantReviews');late.venue('v2');late.resolve({data:[{id:'old',restaurant_id:'v1'}]});await pendingLate;check(!late.state.reviews.length,'late history cannot overwrite switched venue');
+ check(source.includes('if(selectedRestaurant&&ownedVenueCount()>1)'),'initial history also scoped when other owned venues suspended');
  return passed;
 }
 module.exports=run;
