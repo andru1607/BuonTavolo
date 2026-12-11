@@ -1234,3 +1234,11 @@ html.gd-app-root{background-color:#421C39;overscroll-behavior-y:none}
 html.gd-app-root>body.gooddiner-app{overscroll-behavior-y:none}
 
 .gooddiner-app .gd-customer-scan-hint{margin:0;line-height:1.45}
+
+/* Scanner controls: retain native scrolling and safe areas, hide unsupported torch. */
+.gooddiner-app .scanner-modal{background:#281e29e8;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:auto}
+.gooddiner-app .scanner-inner{max-height:100%;overflow:auto;overscroll-behavior:contain}
+.gooddiner-app .scanner-video{background:#281e29}
+.gooddiner-app .gd-scanner-controls{display:grid;gap:8px}
+.gooddiner-app .gd-scanner-controls button{min-height:44px}
+.gooddiner-app #gd-scanner-torch[hidden]{display:none!important}
