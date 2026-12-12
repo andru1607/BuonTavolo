@@ -15,7 +15,7 @@ def check(browser, width, party, offset):
     page.route("**/*", preview["serve"])
     today = date(2026, 12, 31)
     day = today + timedelta(days=offset)
-    page.clock.set_fixed_time("2026-12-31T12:00:00Z")
+    page.clock.set_fixed_time("2026-12-31T20:00:00Z")
     page.goto("https://gooddiner.test/?gd_preview=customer")
     nav = page.locator("nav.mobile-nav" if width < 600 else "nav.top-nav")
     nav.locator('[data-section="bookings"]').press("Enter")

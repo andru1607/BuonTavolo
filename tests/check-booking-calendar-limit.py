@@ -31,7 +31,18 @@ def check(browser, now, zone):
     assert actual == limit.isoformat(), (now, zone, actual, limit.isoformat())
     assert field.get_attribute("min") == today.isoformat()
     form.locator('[value="alternatives"]').click()
-    assert field.input_value() == limit.isoformat()
+    cutoff = datetime.fromisoformat(now) + timedelta(days=90)
+    def allowed(labels):
+        return [label for label in labels if datetime.fromisoformat(
+            f"{limit}T{label}").replace(tzinfo=ZoneInfo("Europe/Rome")) <= cutoff]
+    alternatives = allowed(["19:00", "19:30"])
+    expected_day = limit if alternatives else limit - timedelta(days=1)
+    assert field.input_value() == expected_day.isoformat()
+    assert form.locator(".gd-slot span").all_text_contents() == alternatives
+    field.fill(limit.isoformat())
+    form.get_by_role("button", name="Vedi disponibilità").click()
+    assert form.locator(".gd-slot span").all_text_contents() == allowed(
+        ["19:00", "19:30", "20:00", "20:30"])
     assert field.evaluate("e => e.validity.valid")
     field.fill((limit + timedelta(days=1)).isoformat())
     assert field.evaluate("e => e.validity.rangeOverflow")
@@ -41,7 +52,8 @@ def check(browser, now, zone):
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
-        for now in ("2027-03-01T22:30:00Z", "2027-09-30T22:30:00Z", "2026-12-31T12:00:00Z"):
+        for now in ("2027-03-01T22:30:00Z", "2027-09-30T22:30:00Z", "2026-12-31T12:00:00Z",
+                    "2027-07-01T17:00:00Z", "2027-07-01T16:59:59Z"):
             for zone in ("Europe/Rome", "America/New_York"):
                 check(browser, now, zone)
                 print("PASS", now, zone)
