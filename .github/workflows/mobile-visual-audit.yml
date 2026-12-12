@@ -82,7 +82,9 @@ jobs:
                     const form=page.locator('#review-form');
                     for(const [key,value] of [['courtesy','8'],['punctuality','9'],['behavior','7']]){
                       if(await form.locator('input[name="'+key+'"]').count()!==10)throw Error('Missing structured criteria '+key);
-                      await form.locator('input[name="'+key+'"][value="'+value+'"] + span').click({timeout:8000});
+                      const score = form.locator('input[type="radio"][name="'+key+'"][value="'+value+'"]');
+                      await score.check({timeout:8000});
+                      if(!await score.isChecked())throw Error('Score not selected: '+key+'='+value);
                     }
                     if(await page.locator('#gd-review-selected').textContent()!=='Voto complessivo: 8/10')throw Error('Structured rating average');
                     await form.locator('textarea[name="comment"]').fill('Comportamento cortese e puntuale.');
