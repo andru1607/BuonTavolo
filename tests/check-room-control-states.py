@@ -21,6 +21,7 @@ def check(browser, width):
     page.goto("https://gooddiner.test/?gd_preview=merchant")
     nav = page.locator(".mobile-nav:visible, .top-nav:visible").first
     nav.locator('[data-section="bookings"]').press("Enter")
+    page.evaluate("GD.state.roomData.tables[2].zone = 'Terrazza demo'")
     page.locator('[data-action="room-open"]').first.press("Enter")
     assert page.evaluate("GD.client() === null")
     selected(page, "room-view-mode", "map")
@@ -32,11 +33,13 @@ def check(browser, width):
         page.locator(f'[data-action="room-filter"][data-id="{value}"]').press("Enter")
         selected(page, "room-filter", value)
         expect(page.locator('[data-action="room-filter"][aria-pressed="true"]')).to_be_focused()
-    zones = page.locator('[data-action="room-zone"]').evaluate_all("els => els.map(el => el.dataset.id)")
-    assert zones
-    for zone in zones:
-        page.get_by_role("button", name=zone, exact=True).press("Enter")
+    for zone, visible, hidden in (("Terrazza demo", "t3", "t1"), ("Sala interna", "t1", "t3")):
+        button = page.get_by_role("button", name=zone, exact=True)
+        button.press("Enter")
         selected(page, "room-zone", zone)
+        expect(button).to_be_focused()
+        expect(page.locator(f'[data-action="room-table"][data-id="{visible}"]').first).to_be_visible()
+        expect(page.locator(f'[data-action="room-table"][data-id="{hidden}"]')).to_have_count(0)
     page.locator('[data-action="room-view-mode"][data-id="map"]').press("Enter")
     selected(page, "room-view-mode", "map")
     page.close()
