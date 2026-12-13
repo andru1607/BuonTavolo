@@ -2,6 +2,11 @@
 (() => {
   'use strict';
   const w=window,d=document,n=navigator;
+  d.getElementById('gd-app-module')?.addEventListener('error', () => {
+    const boot = d.querySelector('#app > .boot');
+    const template = d.getElementById('gd-boot-error');
+    if (boot && template) boot.replaceWith(template.content.cloneNode(true));
+  }, {once:true});
   let deferred=null,installed=false,opening=false;
   const displayMode=w.matchMedia?.('(display-mode: standalone)');
   const standalone=()=>installed||n.standalone===true||displayMode?.matches===true;
