@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="/design-v2.css">
   <title>GoodDiner Business | Prenotazioni, presenze e gestione del locale</title>
 <link rel="stylesheet" href="/public-navigation.css">
+  <style>.business-nojs-help { display: none; }</style>
+  <noscript><style>#lead-disabled > .btn { display: none; } .business-nojs-help { display: block; }</style></noscript>
 </head>
 <body class="business-body">
 <a class="gd-skip-link" href="#contenuto">Vai al contenuto principale</a>
@@ -96,7 +98,11 @@
         <div class="business-lead-panel">
           <div id="lead-disabled" role="status" class="business-lead-disabled">
             <h3>Richiedi una presentazione</h3>
-            <p>Accedi con un’email verificata per inviare una richiesta commerciale e ricevere risposta nel centro notifiche. Per informazioni sulla privacy puoi scrivere a <a href="mailto:alexandrut04@gmail.com">alexandrut04@gmail.com</a>. Puoi già esplorare la demo.</p>
+            <p>Accedi con un’email verificata per inviare una richiesta commerciale e ricevere risposta nel centro notifiche. Per informazioni sulla privacy puoi scrivere a <a href="mailto:alexandrut04@gmail.com">alexandrut04@gmail.com</a>.</p>
+            <div class="business-nojs-help">
+              <p>Per inviare la richiesta o aprire la demo, attiva JavaScript nel browser. Puoi già leggere i requisiti per partecipare.</p>
+              <a href="#domande-frequenti">Consulta le domande frequenti</a>
+            </div>
             <a href="/?gd_business_contact=1" class="btn btn-dark btn-block">Invia una richiesta</a><a href="/?gd_preview=merchant" class="btn btn-outline btn-block">Apri la demo</a>
           </div>
           <form id="business-lead-form" class="stack" hidden>
@@ -114,7 +120,7 @@
     </section>
     <section class="business-section business-faq">
       <div class="container">
-        <h2>Domande frequenti</h2>
+        <h2 id="domande-frequenti" tabindex="-1">Domande frequenti</h2>
         <details><summary>Serve un software da installare?</summary><p>No. GoodDiner è una web app pensata per funzionare da Safari e altri browser moderni. La scansione con fotocamera richiede HTTPS e i relativi permessi.</p></details>
         <details><summary>È già disponibile per tutti i ristoranti?</summary><p>Per registrarti come ristoratore serve un codice invito monouso. Conferma la tua email, poi richiedi la verifica del locale. Potrai gestirlo dopo l’approvazione del team. Il lancio commerciale non è ancora aperto.</p></details>
         <details><summary>I clienti devono avere un account?</summary><p>Sì. Il check-in avviene tramite un DinerPass personale. Per registrarsi, il cliente sceglie un nickname, inserisce email e password e conferma il proprio indirizzo email. La registrazione è libera, senza invito.</p></details>
