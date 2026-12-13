@@ -32,6 +32,16 @@ def check(browser, device, hint):
         page.keyboard.press(key)
         expect(dialog).to_have_count(0)
         expect(trigger).to_be_focused()
+    trigger.press("Enter")
+    # Reopen while the browser still has the previous close event queued.
+    page.evaluate("""() => new Promise(resolve => {
+        const previous = document.querySelector('#gd-install-dialog');
+        previous.addEventListener('close', resolve, {once:true});
+        previous.close();
+        document.querySelector('[data-gd-install]').click();
+    })""")
+    expect(dialog).to_be_visible(timeout=1200)
+    expect(dialog.get_by_role("button", name="Ho capito")).to_be_focused()
     page.close()
 
 

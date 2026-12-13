@@ -11,8 +11,11 @@
   <link rel="stylesheet" href="/business.css">
   <link rel="stylesheet" href="/design-v2.css">
   <title>GoodDiner Business | Prenotazioni, presenze e gestione del locale</title>
+<link rel="stylesheet" href="/public-navigation.css">
 </head>
 <body class="business-body">
+<a class="gd-skip-link" href="#contenuto">Vai al contenuto principale</a>
+
   <header class="business-head">
     <div class="container business-head-inner">
       <a href="/" class="brand" aria-label="GoodDiner, torna alla home"><img src="/icons/mark.svg" alt=""><strong>GoodDiner<i>.</i></strong></a>
@@ -20,7 +23,7 @@
       <a href="/?gd_preview=merchant" class="business-nav-link">Esplora la demo</a>
     </div>
   </header>
-  <main>
+  <main id="contenuto" tabindex="-1">
     <section class="business-hero">
       <div class="container business-hero-grid">
         <div>
@@ -78,15 +81,15 @@
           <p>✓ Marketing Kit e programma partner</p>
           <p>✓ Recensioni autorizzate quando disponibili</p>
           <p class="business-honesty">Locale verificato e accesso su invito. Le funzioni non ancora validate rimangono in preparazione.</p>
-          <a class="btn btn-dark btn-block" href="#richiesta">Richiedi l'attivazione gratuita</a>
+          <a class="btn btn-dark btn-block" href="#richiesta">Richiedi una presentazione</a>
         </article>
       </div>
     </section>
-    <section class="business-section" id="richiesta">
+    <section class="business-section" aria-labelledby="richiesta">
       <div class="container business-lead-grid">
         <div>
           <span class="eyebrow">PRENOTA UNA PRESENTAZIONE</span>
-          <h2>Mostraci il tuo ristorante.</h2>
+          <h2 id="richiesta" tabindex="-1">Mostraci il tuo ristorante.</h2>
           <p>Richiedi una presentazione e l’invito per il tuo ristorante con un account gratuito e un indirizzo email verificato. Puoi anche esplorare l’interfaccia senza registrarti.</p>
           <p>Non inviare dati dei clienti, elenchi di ospiti, numeri di documenti o altre informazioni sensibili.</p>
         </div>
@@ -113,8 +116,8 @@
       <div class="container">
         <h2>Domande frequenti</h2>
         <details><summary>Serve un software da installare?</summary><p>No. GoodDiner è una web app pensata per funzionare da Safari e altri browser moderni. La scansione con fotocamera richiede HTTPS e i relativi permessi.</p></details>
-        <details><summary>È già disponibile per tutti i ristoranti?</summary><p>L’accesso ristoratore richiede un codice invito, un indirizzo email verificato e l’approvazione del locale. Il lancio commerciale non è ancora aperto.</p></details>
-        <details><summary>I clienti devono avere un account?</summary><p>Sì. Il check-in avviene tramite un DinerPass personale. Il cliente si registra con email e password, senza codice invito, e conferma il proprio indirizzo.</p></details>
+        <details><summary>È già disponibile per tutti i ristoranti?</summary><p>Per registrarti come ristoratore serve un codice invito monouso. Conferma la tua email, poi richiedi la verifica del locale. Potrai gestirlo dopo l’approvazione del team. Il lancio commerciale non è ancora aperto.</p></details>
+        <details><summary>I clienti devono avere un account?</summary><p>Sì. Il check-in avviene tramite un DinerPass personale. Per registrarsi, il cliente sceglie un nickname, inserisce email e password e conferma il proprio indirizzo email. La registrazione è libera, senza invito.</p></details>
         <details><summary>Posso valutare gli ospiti?</summary><p>La funzione è prevista per una visita confermata e con accesso gratuito attivo, quando abilitata e verificata. Il cliente può contestare la valutazione. Il progetto prevede che anche il ristorante presso cui prenota possa consultare le valutazioni autorizzate, non che lo storico sia pubblico su Internet. Questa consultazione tramite prenotazione non è ancora attiva.</p></details>
         <details><summary>Quanto costa utilizzare GoodDiner?</summary><p>L’accesso è gratuito in questa fase. Non è richiesta una carta di pagamento. Questa pagina non incassa denaro.</p></details>
       </div>
