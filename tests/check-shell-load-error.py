@@ -15,7 +15,9 @@ def check(browser, width, mode):
     def serve(route):
         url = urlsplit(route.request.url)
         path = url.path.removeprefix("/") or "index.html"
-        if url.hostname == "gooddiner.test" and path in ASSETS:
+        if mode == "scripts-unavailable" and path.endswith(".js"):
+            route.abort()
+        elif url.hostname == "gooddiner.test" and path in ASSETS:
             route.fulfill(path=ROOT / path)
         elif url.hostname == "gooddiner.test" and path == "official.js" and mode == "module-ok":
             route.fulfill(content_type="text/javascript", body="document.querySelector('#app').textContent='Fixture pronta';")
@@ -30,7 +32,7 @@ def check(browser, width, mode):
         if mode == "module-error":
             expect(page.get_by_role("heading", name="Impossibile caricare l’app")).to_be_visible(timeout=1500)
         page.keyboard.press("Tab")
-        link = page.get_by_role("link", name="Apri il sito pubblico" if mode == "module-error" else "sito ufficiale di GoodDiner")
+        link = page.get_by_role("link", name="Apri il sito pubblico" if mode != "noscript" else "sito ufficiale di GoodDiner")
         expect(link).to_be_focused()
         page.keyboard.press("Enter")
         expect(page).to_have_url("https://gooddiner.test/scopri.html")
@@ -41,7 +43,7 @@ if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         for width in (320, 390, 1280):
-            for mode in ("module-error", "noscript", "module-ok"):
+            for mode in ("scripts-unavailable", "module-error", "noscript", "module-ok"):
                 check(browser, width, mode)
                 print("PASS", width, mode)
         browser.close()
