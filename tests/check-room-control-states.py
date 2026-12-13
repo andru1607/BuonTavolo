@@ -26,10 +26,12 @@ def check(browser, width):
     selected(page, "room-view-mode", "map")
     page.locator('[data-action="room-view-mode"][data-id="list"]').press("Enter")
     selected(page, "room-view-mode", "list")
+    expect(page.locator('[data-action="room-view-mode"][aria-pressed="true"]')).to_be_focused()
     selected(page, "room-filter", "all")
     for value in ("free", "reserved", "occupied", "all"):
         page.locator(f'[data-action="room-filter"][data-id="{value}"]').press("Enter")
         selected(page, "room-filter", value)
+        expect(page.locator('[data-action="room-filter"][aria-pressed="true"]')).to_be_focused()
     zones = page.locator('[data-action="room-zone"]').evaluate_all("els => els.map(el => el.dataset.id)")
     assert zones
     for zone in zones:
