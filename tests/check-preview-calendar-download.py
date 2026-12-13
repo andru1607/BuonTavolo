@@ -16,11 +16,20 @@ def check(browser, width):
     assert page.evaluate("GD.client() === null")
     page.locator('[data-action="booking-notices"]:visible').first.press("Enter")
     button = page.get_by_role("button", name="Calendario", exact=True)
+    venue = "Caffè demo 🍽 " * 12
+    page.evaluate("name => GD.state.bookings[0].restaurant_name = name", venue)
     with page.expect_download(timeout=3000) as pending:
         button.press("Enter")
     download = pending.value
     assert download.suggested_filename == "gooddiner-prenotazione.ics"
-    lines = download.path().read_text().splitlines()
+    contents = download.path().read_bytes()
+    physical_lines = contents.split(b"\r\n")
+    longest = max(map(len, physical_lines))
+    assert longest <= 75, f"Calendar line has {longest} bytes"
+    for line in physical_lines:
+        line.decode("utf-8")
+    lines = contents.replace(b"\r\n ", b"").decode("utf-8").splitlines()
+    assert "SUMMARY:GoodDiner · " + venue in lines
     assert "DTSTART:20270111T123000Z" in lines
     assert "UID:" + button.get_attribute("data-id") + "@gooddiner" in lines
     assert "BEGIN:VALARM" in lines and "TRIGGER:-PT2H" in lines

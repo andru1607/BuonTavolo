@@ -517,7 +517,22 @@ const GD = (() => {
     if(booking?.status==='confirmed'&&Date.parse(booking.starts_at)>Date.now())calendarDownload(booking);
     else toast('Promemoria disponibile solo per prenotazioni confermate e future.');
   }
-  function calendarDownload(b){const clean=x=>String(x||'').replace(/[\\;,\r\n]/g,c=>c==='\r'?'':c==='\n'?'\\n':'\\'+c);const iso=x=>new Date(x).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//GoodDiner//Booking//IT','BEGIN:VEVENT','UID:'+b.id+'@gooddiner','DTSTAMP:'+iso(Date.now()),'DTSTART:'+iso(b.starts_at),'SUMMARY:'+clean('GoodDiner · '+b.restaurant_name),'DESCRIPTION:'+clean(b.party+' persone. Verifica lo stato della prenotazione in GoodDiner.'),'BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:Promemoria prenotazione GoodDiner','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');const url=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='gooddiner-prenotazione.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  function foldCalendarLine(line){
+    const encoder=new TextEncoder();
+    if(encoder.encode(line).length<=75)return line;
+    let folded='',bytes=0;
+    for(const character of line){
+      const size=encoder.encode(character).length;
+      if(bytes+size>75){
+        folded+='\r\n ';
+        bytes=1;
+      }
+      folded+=character;
+      bytes+=size;
+    }
+    return folded;
+  }
+  function calendarDownload(b){const clean=x=>String(x||'').replace(/[\\;,\r\n]/g,c=>c==='\r'?'':c==='\n'?'\\n':'\\'+c);const iso=x=>new Date(x).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//GoodDiner//Booking//IT','BEGIN:VEVENT','UID:'+b.id+'@gooddiner','DTSTAMP:'+iso(Date.now()),'DTSTART:'+iso(b.starts_at),'SUMMARY:'+clean('GoodDiner · '+b.restaurant_name),'DESCRIPTION:'+clean(b.party+' persone. Verifica lo stato della prenotazione in GoodDiner.'),'BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:Promemoria prenotazione GoodDiner','END:VALARM','END:VEVENT','END:VCALENDAR'].map(foldCalendarLine).join('\r\n')+'\r\n';const url=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='gooddiner-prenotazione.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   const bookingArchived=(b,now=Date.now())=>Number.isFinite(Date.parse(b.starts_at))&&Date.parse(b.starts_at)<=now-86400000;
   function agendaRows(){const archive=state.bookingAgendaPanel==='archive';return state.bookings.filter(b=>bookingArchived(b)===archive&&(!state.bookingAgendaDay||romeDay(new Date(b.starts_at))===state.bookingAgendaDay));}
   function agendaFilteredRows(){const terms=discoverySearchText(state.bookingAgendaSearch).split(/\s+/).filter(Boolean);return agendaRows().filter(b=>(state.bookingAgendaStatus==='all'||b.status===state.bookingAgendaStatus)&&terms.every(term=>discoverySearchText(b.booking_name).includes(term)));}
