@@ -69,3 +69,8 @@
 #lead-disabled[hidden] {
   display: none;
 }
+
+.business-hero h1,
+.business-section h2 {
+  overflow-wrap: anywhere;
+}
