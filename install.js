@@ -24,7 +24,8 @@
     const dialog=d.createElement('dialog');dialog.id='gd-install-dialog';dialog.className='gd-install-dialog';
     dialog.setAttribute('aria-labelledby','gd-install-title');
     const title=d.createElement('h2');title.id='gd-install-title';title.textContent='Installa GoodDiner';
-    const p=d.createElement('p');p.textContent=message;
+    const p=d.createElement('p');p.id='gd-install-instructions';p.textContent=message;
+    dialog.setAttribute('aria-describedby',p.id);
     const close=d.createElement('button');close.type='button';close.className='btn btn-dark';close.textContent='Ho capito';close.addEventListener('click',()=>dialog.close());
     dialog.append(title,p,close);d.body.append(dialog);dialog.addEventListener('close',()=>{dialog.remove();if(trigger?.isConnected)trigger.focus?.();},{once:true});
     try{dialog.showModal();close.focus?.();}catch{dialog.remove();w.alert(message);}
