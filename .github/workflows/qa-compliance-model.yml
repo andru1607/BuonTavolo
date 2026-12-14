@@ -6,6 +6,7 @@ on:
       - 'tests/sql/qa-compliance-model.sql'
       - 'tests/sql/qa-compliance-transition-*.sql'
       - 'tests/sql/qa-no-show-mfa-*.sql'
+      - 'tests/sql/qa-operator-mfa-*.sql'
       - '.github/workflows/qa-compliance-model.yml'
   workflow_dispatch:
 permissions:
@@ -59,5 +60,17 @@ jobs:
           docker cp database/candidates/gooddiner_no_show_factual_2026_12_15.sql "$QA_PG_CONTAINER:/tmp/no-show-candidate.sql"
           docker cp tests/sql/qa-no-show-mfa-contract.sql "$QA_PG_CONTAINER:/tmp/no-show-contract.sql"
           for file in no-show-fixture no-show-candidate no-show-contract; do
+            docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
+          done
+      - name: Rehearse exact twelve-function MFA candidate
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-operator-mfa-fixture.sql "$QA_PG_CONTAINER:/tmp/operator-fixture.sql"
+          docker cp database/candidates/gooddiner_operator_mfa_2026_12_14.sql "$QA_PG_CONTAINER:/tmp/operator-candidate.sql"
+          docker cp tests/sql/qa-operator-mfa-contract.sql "$QA_PG_CONTAINER:/tmp/operator-contract.sql"
+          for file in operator-fixture operator-candidate operator-contract; do
             docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
           done
