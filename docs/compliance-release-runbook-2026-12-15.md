@@ -16,3 +16,6 @@ Stato 15/12/2026. PR #119. **Non è un'autorizzazione al rilascio.** Eseguire es
 - Arresto di emergenza: mantenere condivisioni false, sospendere processi di pubblicazione se esiste rischio di divulgazione e coinvolgere titolare/legale per valutare eventuale violazione. Verificare successivamente isolamento e stato di ogni record.
 ## Evidenze richieste
 Commit, CI integrale, test su schema completo, prova di ripristino (RPO/RTO concordati), test TOTP/recupero reale, revisione legale approvata, autorizzazione rilascio e check post-deploy. Le attuali fixture sintetiche provano solo i percorsi inclusi, non l'intero ambiente. Nessuna procedura di ripristino reale eseguita in questo ciclo.
+
+## Evidenza di ripristino sintetico — 15/12/2026
+[CI 49420089554](https://github.com/andru1607/BuonTavolo/actions/runs/49420089554): pg_dump/pg_restore prima e dopo migrazioni PASS (130 e 386 voci di manifest identiche); prova rifiuto migrazione con buono sintetico PASS e stato preservato. Non è un restore di produzione né una misura RPO/RTO. Per schema integrale usare dump autorizzato senza dati utenti, ambiente locale e fixture; non salvare segreti o dati utenti in repo. I gate di rilascio rimangono invariati.
