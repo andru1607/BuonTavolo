@@ -20,3 +20,22 @@ assert.match(app,/if\(!rewardsEnabled&&action!=='offer_get'\)throw Error/);
 assert.match(exp,/onAuthStateChange/);
 assert.match(exp,/finally \{ subscription.unsubscribe\(\); \}/);
 console.log('PASS: structural compliance candidate checks; not PostgreSQL or browser execution');
+
+// Execute the actual pure helper extracted from the controller, not a duplicate implementation.
+const match=app.match(/function venueReviewWithinWindow\(v,now=Date\.now\(\)\)\{[^\n]+\}/);
+assert.ok(match,'review window helper present');
+const eligible=Function(match[0]+';return venueReviewWithinWindow;')();
+const now=Date.parse('2026-12-14T12:00:00Z'),day=86400000;
+const visit=(delta,status='confirmed')=>({status,checked_in_at:new Date(now+delta).toISOString()});
+assert.equal(eligible(visit(0),now),true);
+assert.equal(eligible(visit(-30*day),now),true);
+assert.equal(eligible(visit(-30*day-1),now),false);
+assert.equal(eligible(visit(1),now),false);
+assert.equal(eligible(visit(-day,'void'),now),false);
+assert.equal(eligible({status:'confirmed',checked_in_at:'invalid'},now),false);
+assert.equal(eligible(null,now),false);
+assert.match(app,/if\(!demo&&!venueReviewWithinWindow\(v\)\)/);
+assert.match(app,/v\.id===el\.dataset\.id&&venueReviewWithinWindow\(v\)/);
+assert.match(app,/v\.id===state\.previewVenueReviewVisit&&venueReviewWithinWindow\(v\)/);
+assert.match(app,/Termine recensione scaduto/);
+console.log('PASS: 7 temporal boundaries and 4 UI wiring checks');
