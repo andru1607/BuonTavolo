@@ -3,7 +3,7 @@
 -- Preserves existing unlocked cards, reviews, visits and all user rows.
 begin;
 set local lock_timeout='3s';
-lock table public.vouchers,gd_private.bookings,public.reviews,public.visits,gd_private.business_features in share row exclusive mode;
+lock table public.vouchers,gd_private.bookings,public.reviews,public.visits,gd_private.business_features,gd_private.venue_reviews in share row exclusive mode;
 do $guard$
 begin
  if exists(select 1 from public.vouchers) or exists(select 1 from gd_private.bookings where voucher_id is not null and status in ('pending','confirmed')) then
@@ -51,7 +51,7 @@ AS $function$
  and r.verified_at is not null and r.suspended_at is null and r.owner_id<>p_customer
  and v.scanned_by<>p_customer
 $function$;
--- Consumer reviews only: 30-day submission window. Guest review rules unchanged in this candidate.
+-- Consumer reviews: 30-day submission window and shared publication deadline.
 CREATE OR REPLACE FUNCTION public.gooddiner_venue_reviews(p_action text, p_payload jsonb DEFAULT '{}'::jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -151,7 +151,7 @@ begin
   perform 1 from public.profiles where id=r.customer_id for update;
   if r.status='published' then
    perform gd_private.sync_dinerpass_unlocks(r.customer_id);
-   if r.rating>=8 then insert into gd_private.review_reward_carry(customer_id,expired_positive) values(r.customer_id,1) on conflict(customer_id) do update set expired_positive=gd_private.review_reward_carry.expired_positive+1; end if;
+   -- Do not create new review-linked reward carry; historical carry remains intact.
   end if;
   delete from public.disputes where review_id=r.id and status<>'pending';
   delete from public.reviews where id=r.id;
