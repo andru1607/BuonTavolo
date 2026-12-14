@@ -8,6 +8,7 @@ on:
       - 'tests/sql/qa-no-show-mfa-*.sql'
       - 'tests/sql/qa-operator-mfa-*.sql'
       - 'tests/sql/qa-compliance-recovery-manifest.sql'
+      - 'tests/sql/qa-review-publication-channels.sql'
       - '.github/workflows/qa-compliance-model.yml'
   workflow_dispatch:
 permissions:
@@ -109,3 +110,11 @@ jobs:
           docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d "$db" -f /tmp/recovery-manifest.sql > /tmp/gd-rejected-after.manifest
           diff -u /tmp/gd-rejected-before.manifest /tmp/gd-rejected-after.manifest
           echo "PASS: voucher guard rejected cutover and preserved pre-attempt state"
+      - name: Verify review publication across counts and notifications
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-review-publication-channels.sql "$QA_PG_CONTAINER:/tmp/review-channels.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/review-channels.sql
