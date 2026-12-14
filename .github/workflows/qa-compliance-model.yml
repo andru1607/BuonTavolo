@@ -4,6 +4,7 @@ on:
     paths:
       - 'database/candidates/**'
       - 'tests/sql/qa-compliance-model.sql'
+      - 'tests/sql/qa-compliance-transition-*.sql'
       - '.github/workflows/qa-compliance-model.yml'
   workflow_dispatch:
 permissions:
@@ -34,3 +35,16 @@ jobs:
           test -n "$QA_PG_CONTAINER"
           docker cp tests/sql/qa-compliance-model.sql "$QA_PG_CONTAINER:/tmp/qa-compliance-model.sql"
           docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/qa-compliance-model.sql
+      - name: Rehearse exact review and reward migration on isolated fixture
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-compliance-transition-fixture.sql "$QA_PG_CONTAINER:/tmp/fixture.sql"
+          docker cp database/candidates/gooddiner_review_reward_transition_2026_12_14.sql "$QA_PG_CONTAINER:/tmp/candidate.sql"
+          docker cp tests/sql/qa-compliance-transition-contract.sql "$QA_PG_CONTAINER:/tmp/contract.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c "SELECT current_database();"
+          for file in fixture candidate contract; do
+            docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
+          done
