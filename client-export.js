@@ -39,7 +39,7 @@
       const rows=[];
       for(let offset=0; ;offset+=pageSize) {
         assertUnchanged();
-        const response=await sb.from(table).select(fields)
+        const response=await sb.from(table).select(fields+(table==='reviews'&&window.GOODDINER_PUBLIC_CONFIG?.structuredReviewsEnabled===true?',courtesy_score,punctuality_score,behavior_score':''))
           .eq(ownerField,user.id).order(sortField,{ascending:true})
           .range(offset,offset+pageSize-1);
         assertUnchanged();
