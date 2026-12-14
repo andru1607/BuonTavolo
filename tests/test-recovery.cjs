@@ -184,8 +184,12 @@ async function testRecovery() {
   gd.state.section='reviews';gd.render();
   assert.match(app.innerHTML,/Commento della mia visita/);
   assert.doesNotMatch(app.innerHTML,/RECENSIONE DI UN ALTRO OSPITE/);
-  assert.match(app.innerHTML,/Traguardo: 10 recensioni positive/);
-  assert.doesNotMatch(app.innerHTML,/Traguardo: 20 recensioni positive/);
+  // Paused rewards: preserve the owner's historical voucher without exposing
+  // another customer's voucher or encouraging a new review-linked reward.
+  assert.match(app.innerHTML,/Programma premi in aggiornamento/);
+  assert.match(app.innerHTML,/Buono storico · traguardo 10<\/strong>/);
+  assert.doesNotMatch(app.innerHTML,/Buono storico · traguardo 20<\/strong>/);
+  assert.doesNotMatch(app.innerHTML,/Traguardo: \d+ recensioni positive|reward-claim-|reward-code|reward-cancel/);
   // Merchant register remains available to this verified operator.
   gd.state.side='merchant';gd.state.section='visits';gd.render();
   assert.match(app.innerHTML,/Ospite Esterno/);
