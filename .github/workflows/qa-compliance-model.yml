@@ -5,6 +5,7 @@ on:
       - 'database/candidates/**'
       - 'tests/sql/qa-compliance-model.sql'
       - 'tests/sql/qa-compliance-transition-*.sql'
+      - 'tests/sql/qa-no-show-mfa-*.sql'
       - '.github/workflows/qa-compliance-model.yml'
   workflow_dispatch:
 permissions:
@@ -46,5 +47,17 @@ jobs:
           docker cp tests/sql/qa-compliance-transition-contract.sql "$QA_PG_CONTAINER:/tmp/contract.sql"
           docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c "SELECT current_database();"
           for file in fixture candidate contract; do
+            docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
+          done
+      - name: Rehearse exact no-show candidate and two MFA RPCs
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-no-show-mfa-fixture.sql "$QA_PG_CONTAINER:/tmp/no-show-fixture.sql"
+          docker cp database/candidates/gooddiner_no_show_factual_2026_12_15.sql "$QA_PG_CONTAINER:/tmp/no-show-candidate.sql"
+          docker cp tests/sql/qa-no-show-mfa-contract.sql "$QA_PG_CONTAINER:/tmp/no-show-contract.sql"
+          for file in no-show-fixture no-show-candidate no-show-contract; do
             docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
           done
