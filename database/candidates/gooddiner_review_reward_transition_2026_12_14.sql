@@ -14,6 +14,8 @@ begin
  if coalesce(md5(pg_get_functiondef(to_regprocedure('gd_private.dinerpass_progress(uuid)'))),'') <> 'f61fb414c5c7408f3c315057c61917b6' then raise exception 'SCHEMA_DRIFT_dinerpass_progress';end if;
  if coalesce(md5(pg_get_functiondef(to_regprocedure('gd_private.reward_reconcile()'))),'') <> '06fc52f78db7671e76c6730df1eebe88' then raise exception 'SCHEMA_DRIFT_reward_reconcile';end if;
  if coalesce(md5(pg_get_functiondef(to_regprocedure('public.gooddiner_venue_reviews(text,jsonb)'))),'') <> '35e757a45211037c9e0e238c016ed91f' then raise exception 'SCHEMA_DRIFT_gooddiner_venue_reviews';end if;
+ if coalesce(md5(pg_get_functiondef(to_regprocedure('gd_private.process_review_lifecycle(integer)'))),'') <> 'b19959828d482558b717924c3abd89c9' then raise exception 'SCHEMA_DRIFT_process_review_lifecycle';end if;
+ if coalesce(md5(pg_get_functiondef(to_regprocedure('public.publish_guest_review(uuid,integer,text)'))),'') <> '887ab551f78e6de5fdc349a768eeeb3f' then raise exception 'SCHEMA_DRIFT_publish_guest_review';end if;
 end $guard$;
 -- Stop new review-linked vouchers and claims, without turning off reciprocal reviews.
 update gd_private.business_features set rewards_enabled=false where singleton;
@@ -66,9 +68,9 @@ begin
   if not found or exists(select 1 from public.restaurants where owner_id=uid) or not exists(select 1 from public.restaurants where id=v.restaurant_id and verified_at is not null and suspended_at is null and owner_id<>uid) then raise exception 'VISITA_NON_VALIDA';end if;
   rate:=(p_payload->>'rating')::integer;msg:=btrim(coalesce(p_payload->>'comment',''));
   if rate is null or rate not between 1 and 10 or char_length(msg)>1200 then raise exception 'RECENSIONE_NON_VALIDA';end if;
-  insert into gd_private.venue_reviews(visit_id,customer_id,restaurant_id,rating,comment,created_at,publish_at) values(v.id,uid,v.restaurant_id,rate,msg,stamp,stamp+interval '24 hours') on conflict(visit_id) do nothing returning id into rid;
+  insert into gd_private.venue_reviews(visit_id,customer_id,restaurant_id,rating,comment,created_at,publish_at) values(v.id,uid,v.restaurant_id,rate,msg,stamp,greatest(stamp+interval '24 hours',v.checked_in_at+interval '31 days')) on conflict(visit_id) do nothing returning id into rid;
   if rid is null then raise exception 'VISITA_GIA_RECENSITA';end if;
-  return jsonb_build_object('id',rid,'publish_at',stamp+interval '24 hours','status','pending');
+  return jsonb_build_object('id',rid,'publish_at',greatest(stamp+interval '24 hours',v.checked_in_at+interval '31 days'),'status','pending');
  elsif p_action in ('public','merchant') then
   venue:=(p_payload->>'restaurant_id')::uuid;
   if not exists(select 1 from public.restaurants x where x.id=venue and x.verified_at is not null and x.suspended_at is null and ((p_action='merchant' and x.owner_id=uid) or (p_action='public' and exists(select 1 from gd_private.marketing_public_cards c where c.restaurant_id=x.id and c.published)))) then raise exception 'LOCALE_NON_DISPONIBILE';end if;
@@ -90,4 +92,74 @@ begin
   return jsonb_build_object('ok',true);
  else raise exception 'AZIONE_NON_VALIDA';end if;
 end $function$;
+
+-- Structured feedback cutover, new rows only. Legacy reviews unchanged.
+-- Both parties have 30 days from check-in. Neither review is released before
+-- day 31 (common deadline plus 24h); no early-release shortcut in this candidate.
+ALTER TABLE public.reviews ADD COLUMN courtesy_score integer, ADD COLUMN punctuality_score integer, ADD COLUMN behavior_score integer, ADD COLUMN blind_until timestamptz;
+ALTER TABLE public.reviews ADD CONSTRAINT gd_review_criteria_consistent CHECK (
+ (courtesy_score IS NULL AND punctuality_score IS NULL AND behavior_score IS NULL AND blind_until IS NULL)
+ OR (courtesy_score IS NOT NULL AND punctuality_score IS NOT NULL AND behavior_score IS NOT NULL AND blind_until IS NOT NULL
+ AND courtesy_score BETWEEN 1 AND 10 AND punctuality_score BETWEEN 1 AND 10 AND behavior_score BETWEEN 1 AND 10
+ AND rating=(courtesy_score+punctuality_score+behavior_score+1)/3));
+CREATE FUNCTION public.publish_guest_review_criteria(p_visit_id uuid,p_courtesy integer,p_punctuality integer,p_behavior integer,p_comment text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $function$
+DECLARE new_review uuid; stamp timestamptz;
+BEGIN
+ IF auth.uid() IS NULL OR p_courtesy IS NULL OR p_punctuality IS NULL OR p_behavior IS NULL
+ OR p_courtesy NOT BETWEEN 1 AND 10 OR p_punctuality NOT BETWEEN 1 AND 10 OR p_behavior NOT BETWEEN 1 AND 10
+ OR p_comment IS NULL OR p_comment NOT IN ('Interazione rispettosa','Arrivo puntuale','Ritardo nella visita','Regole del locale rispettate','Regole del locale non rispettate') THEN
+  RAISE EXCEPTION 'RECENSIONE_NON_VALIDA';
+ END IF;
+ SELECT v.checked_in_at INTO stamp FROM public.visits v JOIN public.restaurants r ON r.id=v.restaurant_id
+ WHERE v.id=p_visit_id AND v.status='confirmed' AND r.owner_id=auth.uid() AND r.verified_at IS NOT NULL AND r.suspended_at IS NULL
+ AND v.checked_in_at>=now()-interval '30 days' AND v.checked_in_at<=now() FOR UPDATE OF v;
+ IF NOT FOUND THEN RAISE EXCEPTION 'VISITA_NON_VALIDA';END IF;
+ new_review:=public.publish_guest_review(p_visit_id,(p_courtesy+p_punctuality+p_behavior+1)/3,p_comment);
+ UPDATE public.reviews SET courtesy_score=p_courtesy,punctuality_score=p_punctuality,behavior_score=p_behavior,blind_until=stamp+interval '31 days' WHERE id=new_review AND rater_id=auth.uid();
+ IF NOT FOUND THEN RAISE EXCEPTION 'RECENSIONE_NON_VALIDA';END IF;
+ RETURN new_review;
+END $function$;
+REVOKE ALL ON FUNCTION public.publish_guest_review_criteria(uuid,integer,integer,integer,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.publish_guest_review_criteria(uuid,integer,integer,integer,text) TO authenticated;
+-- Required synchronized UI switch and cache invalidation; old clients must update.
+REVOKE EXECUTE ON FUNCTION public.publish_guest_review(uuid,integer,text) FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION gd_private.process_review_lifecycle(p_limit integer DEFAULT 200)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare r public.reviews%rowtype; promoted integer:=0; discarded integer:=0; expired integer:=0; n integer;
+begin
+ if not pg_catalog.pg_try_advisory_xact_lock(712643921) then return jsonb_build_object('busy',true);end if;
+ for r in select * from public.reviews where status='pending' and created_at<=now()-interval '24 hours' and (blind_until is null or blind_until<=now()) order by created_at,id limit least(greatest(p_limit,1),500) for update skip locked loop
+  perform 1 from public.profiles where id=r.customer_id for update;
+  if gd_private.review_eligible(r.customer_id,(select checked_in_at from public.visits where id=r.visit_id))
+  and exists(select 1 from public.visits v join public.restaurants x on x.id=v.restaurant_id where v.id=r.visit_id and v.status='confirmed' and x.verified_at is not null and x.suspended_at is null)
+  then
+   update public.reviews set status='published',published_at=greatest(created_at+interval '24 hours',coalesce(blind_until,created_at+interval '24 hours')) where id=r.id;
+   promoted:=promoted+1;
+  else
+   update public.reviews set status='removed' where id=r.id; discarded:=discarded+1;
+  end if;
+ end loop;
+ for r in select * from public.reviews rv where coalesce(rv.published_at,rv.created_at+interval '24 hours')<=now()-interval '12 months' and rv.status<>'pending'
+  and not exists(select 1 from gd_private.review_retention_holds h where h.review_id=rv.id and h.until_at>now())
+  and not exists(select 1 from public.disputes d where d.review_id=rv.id and d.status='pending')
+  order by rv.created_at,rv.id limit least(greatest(p_limit,1),500) for update skip locked loop
+  perform 1 from public.profiles where id=r.customer_id for update;
+  if r.status='published' then
+   perform gd_private.sync_dinerpass_unlocks(r.customer_id);
+   if r.rating>=8 then insert into gd_private.review_reward_carry(customer_id,expired_positive) values(r.customer_id,1) on conflict(customer_id) do update set expired_positive=gd_private.review_reward_carry.expired_positive+1; end if;
+  end if;
+  delete from public.disputes where review_id=r.id and status<>'pending';
+  delete from public.reviews where id=r.id;
+  expired:=expired+1;
+ end loop;
+ return jsonb_build_object('published',promoted,'discarded',discarded,'expired',expired);
+end $function$;
+-- No direct review writes granted; add only read access to fields if existing column grants require it.
+GRANT SELECT(courtesy_score,punctuality_score,behavior_score) ON public.reviews TO authenticated;
+
 commit;
