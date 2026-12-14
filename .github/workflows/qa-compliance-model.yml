@@ -7,6 +7,7 @@ on:
       - 'tests/sql/qa-compliance-transition-*.sql'
       - 'tests/sql/qa-no-show-mfa-*.sql'
       - 'tests/sql/qa-operator-mfa-*.sql'
+      - 'tests/sql/qa-compliance-recovery-manifest.sql'
       - '.github/workflows/qa-compliance-model.yml'
   workflow_dispatch:
 permissions:
@@ -47,7 +48,11 @@ jobs:
           docker cp database/candidates/gooddiner_review_reward_transition_2026_12_14.sql "$QA_PG_CONTAINER:/tmp/candidate.sql"
           docker cp tests/sql/qa-compliance-transition-contract.sql "$QA_PG_CONTAINER:/tmp/contract.sql"
           docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c "SELECT current_database();"
-          for file in fixture candidate contract; do
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/fixture.sql
+          docker cp tests/sql/qa-compliance-recovery-manifest.sql "$QA_PG_CONTAINER:/tmp/recovery-manifest.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d gooddiner_qa -f /tmp/recovery-manifest.sql > /tmp/gd-before.manifest
+          docker exec "$QA_PG_CONTAINER" pg_dump -U postgres -Fc -d gooddiner_qa -f /tmp/gd-before.dump
+          for file in candidate contract; do
             docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
           done
       - name: Rehearse exact no-show candidate and two MFA RPCs
@@ -74,3 +79,33 @@ jobs:
           for file in operator-fixture operator-candidate operator-contract; do
             docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
           done
+      - name: Rehearse backup and restore, and reject incompatible cutover
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d gooddiner_qa -f /tmp/recovery-manifest.sql > /tmp/gd-after.manifest
+          docker exec "$QA_PG_CONTAINER" pg_dump -U postgres -Fc -d gooddiner_qa -f /tmp/gd-after.dump
+          for phase in before after; do
+            db="gooddiner_restore_${phase}_qa"
+            docker exec "$QA_PG_CONTAINER" createdb -U postgres "$db"
+            docker exec "$QA_PG_CONTAINER" pg_restore -U postgres --exit-on-error --single-transaction -d "$db" "/tmp/gd-${phase}.dump"
+            docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d "$db" -f /tmp/recovery-manifest.sql > "/tmp/gd-${phase}.restored"
+            test -s "/tmp/gd-${phase}.manifest"
+            diff -u "/tmp/gd-${phase}.manifest" "/tmp/gd-${phase}.restored"
+            echo "PASS: $phase backup restored with identical $(wc -l < "/tmp/gd-${phase}.manifest") manifest entries"
+          done
+          # Introduce one synthetic voucher in the restored pre-migration DB.
+          # The exact candidate must abort without altering its state.
+          db=gooddiner_restore_before_qa
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "INSERT INTO public.vouchers(customer_id,milestone,status) VALUES ('10000000-0000-4000-8000-000000000002',10,'available')"
+          docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d "$db" -f /tmp/recovery-manifest.sql > /tmp/gd-rejected-before.manifest
+          if docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -f /tmp/candidate.sql > /tmp/gd-rejected.log 2>&1; then
+            echo "FAIL: migration should have been rejected"
+            exit 1
+          fi
+          grep -q LEGACY_VOUCHERS_REQUIRE_TRANSITION /tmp/gd-rejected.log
+          docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d "$db" -f /tmp/recovery-manifest.sql > /tmp/gd-rejected-after.manifest
+          diff -u /tmp/gd-rejected-before.manifest /tmp/gd-rejected-after.manifest
+          echo "PASS: voucher guard rejected cutover and preserved pre-attempt state"
