@@ -62,3 +62,28 @@ assert.equal((mfa.match(/SCHEMA_DRIFT_/g)||[]).length,12);
 assert.equal((mfa.match(/coalesce\(auth.jwt\(\)->>'aal',''\) <> 'aal2'/g)||[]).length,12);
 assert.match(mfa,/operator_list','operator_resolve'\) then[\s\S]*?MFA_OPERATORE_RICHIESTA/);
 console.log('PASS: 1000 score combinations, 7 invalid inputs, structural review/MFA safeguards; no live migration');
+
+// Exercise the controller's actual submit functions with local test doubles.
+async function reviewActions(){
+ const extract=name=>{const line=app.split('\n').find(l=>l.trim().startsWith('async function '+name+'('));assert.ok(line,name);return line.trim();};
+ const code=scoreMatch[0]+';'+extract('publishReview')+';'+extract('createDispute')+';return {publishReview,createDispute};';
+ const setup=(structured=true)=>{
+  const state={side:'merchant',user:{id:'merchant-a'},merchantLicense:{is_usable:true},reviewVisit:'visit-a',disputeReview:'review-a',visits:[{id:'visit-a',restaurant_id:'venue-a',status:'confirmed'}],reviews:[]};
+  const calls=[],toasts=[];let generation=0,venue='venue-a',refreshes=0,switchDuring=false;
+  const sb={async rpc(name,payload){calls.push({name,payload});if(switchDuring)generation++;return {error:null};},from(table){return {async insert(payload){calls.push({name:table,payload});if(switchDuring)generation++;return {error:null};}}}};
+  const deps={state,sb,personalReviewsEnabled:true,structuredReviewsEnabled:structured,guestReasons:['Arrivo puntuale'],verifiedRestaurant:()=>({id:venue}),ownReviews:()=>[{id:'review-a',status:'published'}],ownDisputes:()=>state.disputes||[],refresh:async()=>{refreshes++;generation++;},toast:m=>toasts.push(m)};
+  Object.defineProperty(deps,'accountLoadGeneration',{get:()=>generation});
+  const actions=Function('deps','with(deps){'+code+'}')(deps);
+  return {state,actions,calls,toasts,refreshes:()=>refreshes,switchDuring:()=>switchDuring=true,venue:id=>venue=id};
+ };
+ const form={elements:{criterion0:{value:'8'},criterion1:{value:'9'},criterion2:{value:'7'},comment:{value:'Arrivo puntuale'}}};
+ const ok=setup();await ok.actions.publishReview(form);assert.equal(ok.calls[0].name,'publish_guest_review_criteria');assert.equal(ok.calls[0].payload.p_behavior,7);assert.equal(ok.state.reviewVisit,null);assert.equal(ok.refreshes(),1);
+ const invalid=setup();await assert.rejects(invalid.actions.publishReview({elements:{...form.elements,criterion0:{value:'11'}}}),/Completa tutti/);assert.equal(invalid.calls.length,0);
+ const forbidden=setup();forbidden.venue('venue-b');await assert.rejects(forbidden.actions.publishReview(form),/Visita non disponibile/);assert.equal(forbidden.calls.length,0);
+ const stale=setup();stale.switchDuring();await stale.actions.publishReview(form);assert.equal(stale.state.reviewVisit,'visit-a');assert.equal(stale.refreshes(),0);assert.equal(stale.toasts.length,0);
+ const dispute=setup();dispute.state.side='customer';dispute.state.user={id:'customer-a'};await dispute.actions.createDispute({elements:{reason:{value:'Contesto il fatto indicato nella recensione.'}}});assert.equal(dispute.calls[0].payload.customer_id,'customer-a');assert.equal(dispute.state.disputeReview,null);
+ const dupe=setup();dupe.state.side='customer';dupe.state.disputes=[{review_id:'review-a'}];await assert.rejects(dupe.actions.createDispute({elements:{reason:{value:'Contesto il fatto indicato nella recensione.'}}}),/già contestata/);assert.equal(dupe.calls.length,0);
+ const ds=setup();ds.state.side='customer';ds.state.user={id:'customer-a'};ds.switchDuring();await ds.actions.createDispute({elements:{reason:{value:'Contesto il fatto indicato nella recensione.'}}});assert.equal(ds.state.disputeReview,'review-a');assert.equal(ds.refreshes(),0);assert.equal(ds.toasts.length,0);
+ console.log('PASS: 7 isolated review and dispute action scenarios');
+}
+reviewActions().catch(error=>{console.error(error);process.exitCode=1;});
