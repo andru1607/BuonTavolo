@@ -1,0 +1,36 @@
+name: GoodDiner compliance model QA
+on:
+  pull_request:
+    paths:
+      - 'database/candidates/**'
+      - 'tests/sql/qa-compliance-model.sql'
+      - '.github/workflows/qa-compliance-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local_fixture_not_a_secret
+          POSTGRES_DB: gooddiner_qa
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gooddiner_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run model contracts on disposable PostgreSQL only
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-compliance-model.sql "$QA_PG_CONTAINER:/tmp/qa-compliance-model.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/qa-compliance-model.sql
