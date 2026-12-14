@@ -1,0 +1,15 @@
+# Privacy and security release checkpoint — 2026-12-14
+
+Scope: GoodDiner production metadata, schemas public and gd_private only. No user rows, credentials, writes, or production deployment. The audit SQL is a manual read-only pre-release gate; it is not integrated into CI yet. Execute as trusted auditor and block release on any FAIL. All 8 checks returned PASS on 14 Dec 2026.
+
+Observed: 9 public and 69 private tables have RLS; no anon direct read; private direct grants denied; 8 public tables readable by authenticated roles subject to RLS. Both cross-venue sharing gates are false; personal review feature and authenticated publish_guest_review remain enabled. The current review eligibility trigger exists. Structured three-criterion RPC was not returned by the metadata query (not present in this observed schema). Rewards flag remains true; legacy reward and DinerPass review triggers exist. Coordinate with PR #117; no flag changes here.
+
+Supabase advisor: 71 informational RLS-without-policy findings, 44 authenticated SECURITY DEFINER executable warnings, one extension-in-public warning and one leaked-password-protection warning. These are review items, not proof of exploitation. Do not blanket grant policies or revoke working application RPCs. See https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable and https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection .
+
+## Acceptance before releasing changes
+- Review each privileged RPC for auth.uid, confirmed email where appropriate, verified owner/delegate, venue boundary, revocation and fixed search_path. Move implementation to private schema with narrowly granted wrappers where safe; verify exact caller contract. No blanket privilege changes.
+- Isolated database scenarios: two unrelated venues, two customers, revoked manager, suspended venue, unauthenticated user; test direct REST/RPC authorization, not just UI or mocked RPC.
+- Preserve reciprocal reviews: verified venue can submit for own confirmed eligible visit, one review per visit, customer sees own published review and can contest. Three criteria: courtesy, punctuality, behavior. Review existing adult/consent trigger; verify proposed 30-day window separately for customer vs restaurant reviews with legal counsel. No automatic exclusion or cross-venue disclosure until DPIA and appropriate lawful basis approved.
+- Review data export and erasure workflows, scope by requester, retention and dispute holds. Avoid collecting unnecessary sensitive data. Test no-show factual status and appeal; do not delete legacy data.
+- Check Auth password protection plan availability and anti-bot controls, sessions, MFA for operators, production logs, storage and other schemas separately. No third-party paid service without approval.
+- Keep privacy notice, terms, review policy and controller identity aligned with actual implementation; obtain professional legal review. No assertion of GDPR certification.
