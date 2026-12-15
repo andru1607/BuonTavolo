@@ -20,8 +20,9 @@ async function exercise(){
  const clientData=exportedWindow.GoodDinerDataExport;
  const user={id:'customer-1',email:'client@example.test',is_anonymous:false};
  const requested=[],pages=[],privateCalls=[];
+ let authListener,unsubscribed=0;
  const sb={
-  auth:{getUser:async()=>({data:{user},error:null})},
+  auth:{getUser:async()=>({data:{user},error:null}),onAuthStateChange(fn){authListener=fn;return {data:{subscription:{unsubscribe(){unsubscribed++;}}}};}},
   async rpc(name,p){assert.equal(name,'gooddiner_export_private');assert.equal(p.p_offset,0);privateCalls.push(p.p_category);return {data:p.p_category==='bookings'?[{id:'own-booking'}]:[],error:null};},
   from(table){
     let ownField=null,ownId=null;
@@ -48,7 +49,11 @@ async function exercise(){
  assert.ok(requested.every(item=>item.ownId===user.id));
  assert.equal(requested.find(item=>item.table==='privacy_requests').ownField,'requester_id');
  assert.ok(!JSON.stringify(data).includes('access_token'));
- await assert.rejects(clientData.collect({auth:{getUser:async()=>({data:{user:{id:'another'}}})}},user),/Sessione non valida/);
+ assert.equal(unsubscribed,1);
+ await assert.rejects(clientData.collect({...sb,auth:{...sb.auth,getUser:async()=>({data:{user:{id:'another'}}})}},user),/Sessione non valida/);
+ const switched={...sb,async rpc(){authListener('SIGNED_OUT',null);authListener('SIGNED_IN',{user:{id:'another'}});authListener('SIGNED_IN',{user});return {data:[{id:'other-account'}],error:null};}};
+ await assert.rejects(clientData.collect(switched,user),/Sessione cambiata/);
+ assert.equal(unsubscribed,3,'listener released on success and both rejection paths');
 
  const events={},app={innerHTML:'',classList:{toggle(){}}},toast={};
  const privacyRows=[];

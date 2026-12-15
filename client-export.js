@@ -12,26 +12,37 @@
   ];
   async function collect(sb, user) {
     if (!sb || !user?.id) throw Error('Accedi prima di esportare i dati.');
+    // Observe account changes even if the original account returns before the export ends.
+    let changed=false;
+    const subscription=sb.auth.onAuthStateChange((event,session)=>{
+      if(event==='SIGNED_OUT'||(session?.user?.id&&session.user.id!==user.id))changed=true;
+    }).data.subscription;
+    const assertUnchanged=()=>{if(changed)throw Error('Sessione cambiata: esportazione annullata.');};
+    try {
     const actual = await sb.auth.getUser();
+    assertUnchanged();
     if (actual.error || actual.data?.user?.id !== user.id) {
       throw Error('Sessione non valida. Effettua nuovamente l’accesso.');
     }
     const profile = await sb.from('profiles')
       .select('id,nickname,customer_code,role,created_at,updated_at')
       .eq('id',user.id).single();
+    assertUnchanged();
     if (profile.error) throw Error('Profilo non disponibile: '+profile.error.message);
     const result = {
       source: 'GoodDiner',
       exported_at: new Date().toISOString(),
-      account: {id:user.id,email:user.email||null,is_anonymous:Boolean(user.is_anonymous)},
+      account: {id:user.id,email:actual.data.user.email||null,is_anonymous:Boolean(actual.data.user.is_anonymous)},
       profile: profile.data
     };
     for (const [table,ownerField,fields,sortField] of collections) {
       const rows=[];
       for(let offset=0; ;offset+=pageSize) {
-        const response=await sb.from(table).select(fields)
+        assertUnchanged();
+        const response=await sb.from(table).select(fields+(table==='reviews'&&window.GOODDINER_PUBLIC_CONFIG?.structuredReviewsEnabled===true?',courtesy_score,punctuality_score,behavior_score':''))
           .eq(ownerField,user.id).order(sortField,{ascending:true})
           .range(offset,offset+pageSize-1);
+        assertUnchanged();
         if(response.error) throw Error('Esportazione '+table+': '+response.error.message);
         const page=response.data||[];
         rows.push(...page);
@@ -43,7 +54,9 @@
     for(const category of ["bookings","venue_reviews","privacy_choices","review_eligibility","review_consent_events","qr_sharing_choices","qr_accesses","booking_sharing_choices","booking_accesses","support","dinerpass_unlocks","reward_carry","push_preferences"]) {
       const rows=[];
       for(let offset=0;;offset+=pageSize){
+        assertUnchanged();
         const {data,error}=await sb.rpc('gooddiner_export_private',{p_category:category,p_offset:offset});
+        assertUnchanged();
         if(error||!Array.isArray(data))throw Error('Esportazione '+category+' non disponibile. Riprova o contatta l’assistenza.');
         rows.push(...data);
         if(data.length<pageSize)break;
@@ -52,8 +65,10 @@
       result[category]=rows;
     }
     const finalUser=await sb.auth.getUser();
+    assertUnchanged();
     if(finalUser.error||finalUser.data?.user?.id!==user.id)throw Error('Sessione cambiata: esportazione annullata.');
     return result;
+    } finally { subscription.unsubscribe(); }
   }
   async function download(sb,user) {
     const data=await collect(sb,user);
