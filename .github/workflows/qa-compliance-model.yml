@@ -9,6 +9,7 @@ on:
       - 'tests/sql/qa-operator-mfa-*.sql'
       - 'tests/sql/qa-compliance-recovery-manifest.sql'
       - 'tests/sql/qa-review-publication-channels.sql'
+      - 'tests/sql/qa-studio-mfa-*.sql'
       - '.github/workflows/qa-compliance-model.yml'
   workflow_dispatch:
 permissions:
@@ -118,3 +119,15 @@ jobs:
           test -n "$QA_PG_CONTAINER"
           docker cp tests/sql/qa-review-publication-channels.sql "$QA_PG_CONTAINER:/tmp/review-channels.sql"
           docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/review-channels.sql
+      - name: Rehearse Studio and billing MFA extension
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-studio-mfa-fixture.sql "$QA_PG_CONTAINER:/tmp/studio-fixture.sql"
+          docker cp database/candidates/gooddiner_studio_mfa_2026_12_15.sql "$QA_PG_CONTAINER:/tmp/studio-candidate.sql"
+          docker cp tests/sql/qa-studio-mfa-contract.sql "$QA_PG_CONTAINER:/tmp/studio-contract.sql"
+          for file in studio-fixture studio-candidate studio-contract; do
+            docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
+          done
