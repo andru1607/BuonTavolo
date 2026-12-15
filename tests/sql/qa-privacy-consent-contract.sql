@@ -147,3 +147,26 @@ SELECT public.qa_assert((SELECT status='removed' AND published_at IS NULL FROM p
 SELECT public.qa_assert((SELECT status='published' FROM public.reviews WHERE visit_id='30000000-0000-4000-8000-000000000012'),'already published historical review preserved');
 SELECT public.qa_assert((SELECT count(*)=1 FROM gd_private.review_eligibility_events WHERE customer_id='10000000-0000-4000-8000-000000000002' AND event_kind='review_allowed'),'one new consent audit event');
 \echo 'PASS consent withdrawal, no retroactivity, sharing isolation and pending review lifecycle; synthetic only'
+
+-- Reproduce the actual limited column grants and RLS policy on synthetic requests.
+ALTER TABLE public.privacy_requests ADD COLUMN requester_id uuid,ADD COLUMN resolved_at timestamptz;
+ALTER TABLE public.privacy_requests ALTER COLUMN status SET DEFAULT 'received';
+UPDATE public.privacy_requests SET requester_id='10000000-0000-4000-8000-000000000003';
+ALTER TABLE public.privacy_requests ENABLE ROW LEVEL SECURITY;
+CREATE POLICY gd_privacy_self_insert ON public.privacy_requests FOR INSERT TO authenticated WITH CHECK (requester_id=(SELECT auth.uid()) AND status='received' AND resolved_at IS NULL);
+CREATE POLICY gd_privacy_self_select ON public.privacy_requests FOR SELECT TO authenticated USING (requester_id=(SELECT auth.uid()));
+REVOKE ALL ON public.privacy_requests FROM PUBLIC,anon,authenticated;
+GRANT SELECT(id,requester_id,request_kind,details,status,created_at,resolved_at),INSERT(requester_id,request_kind,details) ON public.privacy_requests TO authenticated;
+SELECT public.qa_assert(NOT has_column_privilege('authenticated','public.privacy_requests','created_at','INSERT'),'cannot forge request submission timestamp');
+SELECT public.qa_assert(NOT has_column_privilege('authenticated','public.privacy_requests','status','UPDATE'),'cannot self-resolve request');
+SELECT public.qa_assert(NOT has_any_column_privilege('anon','public.privacy_requests','SELECT'),'anonymous request reading denied');
+SET ROLE authenticated;
+SELECT set_config('gd.qa.uid','10000000-0000-4000-8000-000000000002',false);
+SELECT public.qa_assert(NOT EXISTS(SELECT id FROM public.privacy_requests),'other requester records hidden');
+INSERT INTO public.privacy_requests(requester_id,request_kind,details) VALUES ('10000000-0000-4000-8000-000000000002','rectification','Fixture only');
+SELECT public.qa_assert((SELECT count(id)=1 AND bool_and(status='received' AND resolved_at IS NULL) FROM public.privacy_requests),'own request receipt readable');
+SELECT public.qa_expect_error($q$INSERT INTO public.privacy_requests(requester_id,request_kind,details) VALUES ('10000000-0000-4000-8000-000000000003','erasure','Fixture only')$q$,'row-level security','cannot submit for another account');
+SELECT set_config('gd.qa.uid','10000000-0000-4000-8000-000000000003',false);
+SELECT public.qa_assert(NOT EXISTS(SELECT id FROM public.privacy_requests WHERE request_kind='rectification'),'request hidden from unrelated account');
+RESET ROLE;
+\echo 'PASS synthetic privacy request column privileges and RLS'
