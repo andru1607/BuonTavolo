@@ -48,6 +48,8 @@ begin
  select customer_id,code from unlocked on conflict(customer_id) do nothing;
 end $function$;
 
+-- Earlier fixtures used a void stub. Replace only that synthetic dependency.
+DROP FUNCTION gd_private.sync_dinerpass_unlocks(uuid);
 CREATE OR REPLACE FUNCTION gd_private.sync_dinerpass_unlocks(p_customer uuid)
  RETURNS integer
  LANGUAGE plpgsql
