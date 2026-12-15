@@ -141,7 +141,7 @@ INSERT INTO public.profiles VALUES ('10000000-0000-4000-8000-000000000001'),('10
 INSERT INTO public.restaurants VALUES ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',now(),NULL);
 INSERT INTO gd_private.merchant_licenses VALUES ('20000000-0000-4000-8000-000000000001','active',now()+interval '1 day');
 INSERT INTO gd_private.business_features VALUES(true,true);
-INSERT INTO gd_private.review_eligibility VALUES ('10000000-0000-4000-8000-000000000002',now()-interval '10 days',now()-interval '10 days','review-consent-v1');
+INSERT INTO gd_private.review_eligibility VALUES ('10000000-0000-4000-8000-000000000002',now()-interval '60 days',now()-interval '60 days','review-consent-v1');
 INSERT INTO public.visits SELECT ('30000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002',CASE WHEN i=6 THEN 'cancelled' ELSE 'confirmed' END,now()-interval '1 day' FROM generate_series(1,12) i;
 -- A historical one-sided review outside the new submission window is preserved.
 UPDATE public.visits SET checked_in_at=now()-interval '40 days' WHERE id='30000000-0000-4000-8000-000000000012';
