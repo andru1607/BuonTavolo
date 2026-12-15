@@ -68,3 +68,27 @@ Identificare titolare e struttura con commercialista/legale, ruoli dei locali, D
 - Garante: https://www.garanteprivacy.it/
 - Normattiva: https://www.normattiva.it/ (legge 34/2026, DPR 430/2001).
 - DSA e P2B: https://eur-lex.europa.eu/eli/reg/2022/2065/oj e https://eur-lex.europa.eu/eli/reg/2019/1150/oj (applicabilità da accertare).
+
+## G. Decisioni finali del titolare e del professionista — da compilare
+**Stato: NON APPROVATO.** La fase gratuita/pilota non esonera dal GDPR. I test informatici non costituiscono parere legale. Verificare anche la liceità dei trattamenti già operativi, non soltanto quelli del futuro lancio commerciale.
+
+| Decisione richiesta | Situazione verificata / proposta | Evidenza per chiudere |
+|---|---|---|
+| Titolare e soggetto commerciale | Informativa pilota identifica una persona fisica; non presupporre società o posizione fiscale già attive | Identità, contatti, struttura e adempimenti verificati con legale/commercialista |
+| Valutazioni personali | Consenso distinto e maggiore età nell'implementazione attuale; tre criteri, motivi predefiniti e nessuna esclusione nel candidato | Base giuridica, necessità, libertà della scelta, revoca e diritto di contestazione documentati; DPIA e rischio residuo |
+| Recensioni dei locali | Legge 34/2026 e linee guida AGCM: esperienza effettiva e termine per il rilascio di 30 giorni | Validare prova della fruizione e momento di decorrenza; non equiparare automaticamente il check-in al completamento del servizio |
+| Anti-ritorsione | Il candidato tecnico usa un termine comune fisso di 31 giorni dal check-in. La bozza precedente descriveva anche pubblicazione anticipata dopo entrambi gli invii; non è implementata | Decisione esplicita sul termine, proporzionalità e compatibilità legale; allineare SQL/UI/informativa. Non presentare i 31 giorni come obbligo di legge |
+| Premi e traguardi | Il database reale ha ancora il vecchio gate premi attivo; il candidato lo spegne e usa visite distinte. Esiste progresso storico, anche senza voucher emessi | Soluzione documentata che tuteli quanto maturato senza incentivare nuove recensioni; verifica disciplina promozioni |
+| No-show | Voto automatico storico in produzione, registrazione fattuale nel candidato | Verificare liceità del trattamento attuale e del nuovo flusso, gestione delle contestazioni e informativa |
+| Condivisione inter-locale | Entrambi i gate reali disattivati | Mantenere disattivata finché base giuridica, DPIA, proporzionalità e controlli non sono validati |
+| Informative e fornitori | Bozze esistenti, DPA/trasferimenti e inventario analytics/cookie da completare | Testi definitivi, versionamento, effettivi ruoli delle parti, contratti, registro e conservazione |
+| Commercializzazione | Fase gratuita; niente addebiti commerciali nel candidato | Inquadramento fiscale e contrattuale, termini B2B/B2C, costi e servizi chiaramente descritti |
+
+Il titolare documenta data, versione del software esaminata, esito di ciascuna decisione e mitigazioni. Il consulente fornisce parere sul modello effettivo, non una garanzia astratta. Nessuna firma o approvazione è stata acquisita. Se un trattamento già attivo non ha base giuridica adeguatamente documentata, valutare con urgenza limitazione/sospensione mirata preservando i diritti e i dati storici. Non estendere il pilota per evitare adempimenti.
+
+Fonti ufficiali verificate per il riesame:
+- [GDPR, artt. 6–7, 13–14, 25, 32, 35–36](https://eur-lex.europa.eu/eli/reg/2016/679/oj/?locale=it).
+- [Garante, elenco trattamenti e DPIA](https://www.garanteprivacy.it/web/guest/home/docweb/-/docweb-display/docweb/9058979).
+- [Garante, valutazione d'impatto](https://www.garanteprivacy.it/valutazione-d-impatto-della-protezione-dei-dati-dpia-).
+- [AGCM, linee guida 13/10/2026, delibera 32067](https://www.agcm.it/competenze/tutela-del-consumatore/pratiche-commerciali-scorrette/linee-guida-recensioni-online).
+- [Legge 11 marzo 2026 n. 34](https://www.normattiva.it/eli/id/2026/03/23/26G00050/CONSOLIDATED/).
