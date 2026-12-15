@@ -16,4 +16,5 @@ assert.match(pages[2],/non garantiscono assenza di disdette o no-show/);
 assert.match(pages[2],/nuovo sistema a tre criteri è in validazione/);
 assert.match(pages[1],/programma premi è in revisione/);
 assert.match(pages[3],/costo per coperto generato tramite GoodDiner/);
+assert.match(read('account.html'),/IL RISPETTO È RECIPROCO/);
 console.log('PASS public messaging: official slogan, pilot pricing, QR kit, reciprocal reviews, no guaranteed outcomes');
