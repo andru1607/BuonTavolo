@@ -12,6 +12,12 @@ for(const page of pages.slice(1,3)){
 }
 assert.match(pages[2],/QR dedicato al tuo locale/);
 assert.match(pages[2],/personale conferma/);
+assert.match(pages[2],/PILOTA GRATUITO SU APPROVAZIONE/);
+assert.match(pages[2],/QR personale del DinerPass, valido 90 secondi/);
+assert.match(pages[2],/Il cliente scansiona il QR del locale/);
+assert.match(pages[2],/La scansione del QR del locale, da sola, non registra una visita/);
+assert.match(pages[2],/dove disponibile, scansionare il QR del locale/);
+assert.doesNotMatch(pages[2],/ACCESSO GRATUITO SU APPROVAZIONE/);
 assert.match(pages[2],/non garantiscono assenza di disdette o no-show/);
 assert.match(pages[2],/nuovo sistema a tre criteri è in validazione/);
 assert.match(pages[1],/programma premi è in revisione/);
