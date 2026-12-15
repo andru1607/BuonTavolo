@@ -10,6 +10,7 @@ on:
       - 'tests/sql/qa-compliance-recovery-manifest.sql'
       - 'tests/sql/qa-review-publication-channels.sql'
       - 'tests/sql/qa-studio-mfa-*.sql'
+      - 'tests/sql/qa-dinerpass-visit-unlock.sql'
       - '.github/workflows/qa-compliance-model.yml'
   workflow_dispatch:
 permissions:
@@ -131,3 +132,11 @@ jobs:
           for file in studio-fixture studio-candidate studio-contract; do
             docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
           done
+      - name: Verify actual DinerPass collection after visits without review
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-dinerpass-visit-unlock.sql "$QA_PG_CONTAINER:/tmp/dinerpass-contract.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/dinerpass-contract.sql
