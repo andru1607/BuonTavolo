@@ -11,6 +11,7 @@ on:
       - 'tests/sql/qa-review-publication-channels.sql'
       - 'tests/sql/qa-studio-mfa-*.sql'
       - 'tests/sql/qa-dinerpass-visit-unlock.sql'
+      - 'tests/sql/qa-privacy-consent-contract.sql'
       - '.github/workflows/qa-compliance-model.yml'
   workflow_dispatch:
 permissions:
@@ -184,3 +185,11 @@ jobs:
           test -n "$QA_PG_CONTAINER"
           docker cp tests/sql/qa-dinerpass-visit-unlock.sql "$QA_PG_CONTAINER:/tmp/dinerpass-contract.sql"
           docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/dinerpass-contract.sql
+      - name: Verify consent withdrawal and privacy rights isolation
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-privacy-consent-contract.sql "$QA_PG_CONTAINER:/tmp/privacy-contract.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/privacy-contract.sql
