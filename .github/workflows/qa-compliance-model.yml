@@ -125,6 +125,29 @@ jobs:
           docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d "$db" -f /tmp/recovery-manifest.sql > /tmp/gd-rejected-after.manifest
           diff -u /tmp/gd-rejected-before.manifest /tmp/gd-rejected-after.manifest
           echo "PASS: voucher guard rejected cutover and preserved pre-attempt state"
+          # Rehearse on restored synthetic copies only. Never edit real reviews.
+          db=gooddiner_restore_before_qa
+          reject_cohort() {
+            local expected="$1"
+            docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d "$db" -f /tmp/recovery-manifest.sql > /tmp/gd-cohort-before.manifest
+            if docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -f /tmp/candidate.sql > /tmp/gd-cohort.log 2>&1; then
+              echo "FAIL: migration should reject $expected"; exit 1
+            fi
+            grep -q "$expected" /tmp/gd-cohort.log
+            docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d "$db" -f /tmp/recovery-manifest.sql > /tmp/gd-cohort-after.manifest
+            diff -u /tmp/gd-cohort-before.manifest /tmp/gd-cohort-after.manifest
+            echo "PASS: $expected preserved synthetic state"
+          }
+          # Clear only the voucher introduced by the immediately preceding QA step.
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "DELETE FROM public.vouchers WHERE customer_id='10000000-0000-4000-8000-000000000002' AND milestone=10"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "UPDATE public.reviews SET status='pending',published_at=NULL WHERE visit_id='30000000-0000-4000-8000-000000000012'"
+          reject_cohort LEGACY_PENDING_REVIEWS_REQUIRE_TRANSITION
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "UPDATE public.reviews SET status='published',published_at=now()-interval '1 hour' WHERE visit_id='30000000-0000-4000-8000-000000000012'; UPDATE public.visits SET checked_in_at=now()-interval '1 day' WHERE id='30000000-0000-4000-8000-000000000012'"
+          reject_cohort LEGACY_ONE_SIDED_REVIEW_REQUIRE_TRANSITION
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "UPDATE public.visits SET checked_in_at=now()-interval '40 days' WHERE id='30000000-0000-4000-8000-000000000012'; INSERT INTO gd_private.venue_reviews(visit_id,customer_id,restaurant_id,rating,comment,created_at,publish_at) VALUES ('30000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001',8,'Fixture only',now(),now()+interval '1 hour')"
+          reject_cohort LEGACY_PENDING_REVIEWS_REQUIRE_TRANSITION
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "UPDATE gd_private.venue_reviews SET publish_at=now()-interval '1 hour' WHERE visit_id='30000000-0000-4000-8000-000000000011'"
+          reject_cohort LEGACY_ONE_SIDED_REVIEW_REQUIRE_TRANSITION
       - name: Verify review publication across counts and notifications
         env:
           QA_PG_CONTAINER: ${{ job.services.postgres.id }}

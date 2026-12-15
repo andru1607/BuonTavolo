@@ -9,6 +9,19 @@ begin
  if exists(select 1 from public.vouchers) or exists(select 1 from gd_private.bookings where voucher_id is not null and status in ('pending','confirmed')) then
   raise exception 'LEGACY_VOUCHERS_REQUIRE_TRANSITION';
  end if;
+ -- Never silently migrate a legacy review still awaiting publication. Also reject
+ -- recent one-sided histories: the other party may already have seen the old vote.
+ -- Resolve these cohorts without deleting or retracting published reviews.
+ if exists(select 1 from public.reviews where status='pending')
+ or exists(select 1 from gd_private.venue_reviews where removed_at is null and publish_at>now()) then
+  raise exception 'LEGACY_PENDING_REVIEWS_REQUIRE_TRANSITION';
+ end if;
+ if exists(
+  select 1 from public.visits v
+  where v.status='confirmed' and v.checked_in_at>=now()-interval '31 days'
+   and ((exists(select 1 from public.reviews r where r.visit_id=v.id))
+     <> (exists(select 1 from gd_private.venue_reviews r where r.visit_id=v.id)))
+ ) then raise exception 'LEGACY_ONE_SIDED_REVIEW_REQUIRE_TRANSITION';end if;
  if not exists(select 1 from gd_private.business_features where singleton and personal_reviews_enabled) then raise exception 'PERSONAL_REVIEW_GATE_CHANGED';end if;
  if coalesce(md5(pg_get_functiondef(to_regprocedure('gd_private.award_dinerpass_on_review()'))),'') <> '90ad5cd145cedc6276706ec3b6626fba' then raise exception 'SCHEMA_DRIFT_award_dinerpass_on_review';end if;
  if coalesce(md5(pg_get_functiondef(to_regprocedure('gd_private.dinerpass_progress(uuid)'))),'') <> 'f61fb414c5c7408f3c315057c61917b6' then raise exception 'SCHEMA_DRIFT_dinerpass_progress';end if;
