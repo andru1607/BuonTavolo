@@ -3,8 +3,16 @@
 -- Preserves existing operator membership/email checks; applies MFA to operator-only branches.
 begin;
 set local lock_timeout='3s';
+-- Fail closed if enforcement would lock out a registered operator.
+-- Do not infer recovery readiness from enrollment alone.
+lock table gd_studio_private.operators,auth.mfa_factors in share mode;
 do $guard$
 begin
+ if not exists(select 1 from gd_studio_private.operators) or exists(
+  select 1 from gd_studio_private.operators o where not exists(
+   select 1 from auth.mfa_factors f where f.user_id=o.user_id and f.status='verified' and f.factor_type='totp'
+  )
+ ) then raise exception 'OPERATOR_TOTP_ENROLLMENT_REQUIRED';end if;
  if coalesce(md5(pg_get_functiondef(to_regprocedure('public.gooddiner_ai_moderation_quota()'))),'') <> '2d7a99a4313fcf3578adeb108d1bb975' then raise exception 'SCHEMA_DRIFT_gooddiner_ai_moderation_quota';end if;
  if coalesce(md5(pg_get_functiondef(to_regprocedure('public.gooddiner_email_campaigns(text,jsonb)'))),'') <> 'e252872dc4800faa70e066b0f0a9b13c' then raise exception 'SCHEMA_DRIFT_gooddiner_email_campaigns';end if;
  if coalesce(md5(pg_get_functiondef(to_regprocedure('public.gooddiner_no_show_feedback(text,jsonb)'))),'') <> '2e486ba8a9948e6ded6bcf498bbd2ec9' then raise exception 'SCHEMA_DRIFT_gooddiner_no_show_feedback';end if;

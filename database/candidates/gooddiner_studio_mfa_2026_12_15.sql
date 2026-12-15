@@ -3,8 +3,16 @@
 -- Existing role, ownership and grant checks remain unchanged. No billing activation.
 begin;
 set local lock_timeout='3s';
+-- Fail closed if enforcement would lock out a registered operator.
+-- Do not infer recovery readiness from enrollment alone.
+lock table gd_studio_private.operators,auth.mfa_factors in share mode;
 do $guard$
 begin
+ if not exists(select 1 from gd_studio_private.operators) or exists(
+  select 1 from gd_studio_private.operators o where not exists(
+   select 1 from auth.mfa_factors f where f.user_id=o.user_id and f.status='verified' and f.factor_type='totp'
+  )
+ ) then raise exception 'OPERATOR_TOTP_ENROLLMENT_REQUIRED';end if;
  if coalesce(md5(pg_get_functiondef(to_regprocedure('gd_private.billing_finance(integer)'))),'') <> 'd8ab1d0af30929ef856296c10c5c0a54' then raise exception 'SCHEMA_DRIFT_billing_finance';end if;
  if coalesce(md5(pg_get_functiondef(to_regprocedure('gd_private.billing_lab(text,jsonb)'))),'') <> '4787ceef6d8245b27835b4c5e96f1a8a' then raise exception 'SCHEMA_DRIFT_billing_lab';end if;
  if coalesce(md5(pg_get_functiondef(to_regprocedure('gd_private.billing_pilot(text,jsonb)'))),'') <> '0980bb980a27548602733392929b5669' then raise exception 'SCHEMA_DRIFT_billing_pilot';end if;

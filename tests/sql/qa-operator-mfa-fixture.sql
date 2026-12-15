@@ -4,6 +4,8 @@
 DO $$ BEGIN IF current_database() <> 'gooddiner_qa' THEN RAISE EXCEPTION 'QA database only'; END IF; END $$;
 CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz,is_anonymous boolean DEFAULT false,deleted_at timestamptz,banned_until timestamptz);
 INSERT INTO auth.users(id,email,email_confirmed_at) SELECT id, 'fixture-'||right(id::text,2)||'@example.invalid',now() FROM public.profiles;
+-- Factor metadata only: no TOTP secret, no production account.
+CREATE TABLE auth.mfa_factors(user_id uuid NOT NULL,status text NOT NULL,factor_type text NOT NULL);
 ALTER TABLE public.profiles ADD COLUMN role text DEFAULT 'customer',ADD COLUMN customer_code text;
 UPDATE public.profiles SET customer_code='QA-'||right(id::text,2);
 ALTER TABLE public.disputes ADD COLUMN reason text,ADD COLUMN created_at timestamptz DEFAULT now(),ADD COLUMN resolved_at timestamptz;

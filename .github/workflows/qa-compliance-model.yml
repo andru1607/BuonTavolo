@@ -79,7 +79,20 @@ jobs:
           docker cp tests/sql/qa-operator-mfa-fixture.sql "$QA_PG_CONTAINER:/tmp/operator-fixture.sql"
           docker cp database/candidates/gooddiner_operator_mfa_2026_12_14.sql "$QA_PG_CONTAINER:/tmp/operator-candidate.sql"
           docker cp tests/sql/qa-operator-mfa-contract.sql "$QA_PG_CONTAINER:/tmp/operator-contract.sql"
-          for file in operator-fixture operator-candidate operator-contract; do
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/operator-fixture.sql
+          if docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/operator-candidate.sql > /tmp/gd-operator-enrollment.log 2>&1; then
+            echo "FAIL: missing TOTP should block MFA enforcement"; exit 1
+          fi
+          grep -q OPERATOR_TOTP_ENROLLMENT_REQUIRED /tmp/gd-operator-enrollment.log
+          echo "PASS: operator enforcement rejected without verified TOTP"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c "INSERT INTO auth.mfa_factors SELECT user_id,'unverified','totp' FROM gd_studio_private.operators"
+          if docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/operator-candidate.sql > /tmp/gd-unverified-enrollment.log 2>&1; then
+            echo "FAIL: missing TOTP should block MFA enforcement"; exit 1
+          fi
+          grep -q OPERATOR_TOTP_ENROLLMENT_REQUIRED /tmp/gd-unverified-enrollment.log
+          echo "PASS: unverified enforcement rejected without verified TOTP"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c "UPDATE auth.mfa_factors SET status='verified'"
+          for file in operator-candidate operator-contract; do
             docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
           done
       - name: Rehearse backup and restore, and reject incompatible cutover
@@ -129,7 +142,15 @@ jobs:
           docker cp tests/sql/qa-studio-mfa-fixture.sql "$QA_PG_CONTAINER:/tmp/studio-fixture.sql"
           docker cp database/candidates/gooddiner_studio_mfa_2026_12_15.sql "$QA_PG_CONTAINER:/tmp/studio-candidate.sql"
           docker cp tests/sql/qa-studio-mfa-contract.sql "$QA_PG_CONTAINER:/tmp/studio-contract.sql"
-          for file in studio-fixture studio-candidate studio-contract; do
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/studio-fixture.sql
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c "UPDATE auth.mfa_factors SET status='unverified'"
+          if docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/studio-candidate.sql > /tmp/gd-studio-enrollment.log 2>&1; then
+            echo "FAIL: missing TOTP should block MFA enforcement"; exit 1
+          fi
+          grep -q OPERATOR_TOTP_ENROLLMENT_REQUIRED /tmp/gd-studio-enrollment.log
+          echo "PASS: studio enforcement rejected without verified TOTP"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c "UPDATE auth.mfa_factors SET status='verified'"
+          for file in studio-candidate studio-contract; do
             docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
           done
       - name: Verify actual DinerPass collection after visits without review
