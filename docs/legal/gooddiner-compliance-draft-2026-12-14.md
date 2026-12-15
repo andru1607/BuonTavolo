@@ -1,0 +1,70 @@
+# GoodDiner — documenti di conformità, bozza non pubblicabile
+Versione 14 dicembre 2026. **Non approvata; non costituisce parere legale.** Tutti i campi tra parentesi quadre devono essere compilati e verificati. Non sostituisce le informative pubblicate.
+
+## A. Informativa privacy (artt. 13–14 GDPR)
+Titolare: [nome/denominazione, sede, contatti e identificativo fiscale se applicabile]. Contatto privacy: [indirizzo sul dominio verificato]. DPO: [contatto se nominato/obbligatorio].
+Fonti dei dati: dati forniti dall'utente, account e prenotazioni; visite convalidate da un locale; valutazioni attribuite dall'autore della recensione; dati tecnici e registri di sicurezza. Non chiediamo categorie particolari di dati, documenti o dettagli personali nei commenti salvo necessità e disciplina specifica. Le recensioni ricevute costituiscono dati ottenuti da terzi; informare l'interessato sulle fonti e sui destinatari.
+Finalità e basi proposte, da validare:
+- Account, prenotazioni, assistenza e gestione dei servizi richiesti: esecuzione del contratto o misure precontrattuali (art. 6.1.b) limitatamente ai trattamenti necessari.
+- Sicurezza, prevenzione abusi, difesa dei diritti: legittimo interesse (art. 6.1.f), previa verifica e bilanciamento; obblighi normativi specifici (art. 6.1.c) ove applicabili.
+- Recensioni del locale: gestione dell'esperienza verificata e moderazione secondo legge; individuare e documentare base giuridica pertinente.
+- Recensioni della persona: finalità di feedback circoscritta a una visita reale, senza esclusione automatica; base giuridica distinta da validare. Attuale implementazione prevede verifica di maggiore età e consenso alla ricezione. Il consenso eventualmente impiegato deve essere libero, informato, specifico e revocabile, senza svantaggi per il servizio di prenotazione.
+- Condivisione inter-locale: non attiva. Non includere come finalità operativa prima di DPIA, verifica base giuridica e informativa specifica.
+- Comunicazioni promozionali: scelta separata e revocabile; comunicazioni di servizio distinte.
+- DinerPass: collezioni e traguardi di visita; buoni sospesi nel candidato, futura disciplina separata. Non condizionare il beneficio alla recensione.
+Destinatari: personale autorizzato; locale interessato limitatamente alle prenotazioni, visite e recensioni di competenza; fornitori tecnici [elenco, ruoli e DPA verificati]; autorità nei casi previsti. Supabase/Vercel: verificare regioni effettive, sub-responsabili, accessi extra SEE e garanzie ex capo V. Stripe: descrivere solo trattamenti effettivamente attivi; nessun addebito commerciale senza autorizzazione. Non affermare che tutti i dati restano nell'UE senza verifica.
+Conservazione: tabella E, previa approvazione e allineamento al comportamento effettivo del sistema. Diritti: accesso, rettifica, cancellazione, limitazione, portabilità ove applicabile, opposizione, revoca del consenso, reclamo al Garante. Richieste tramite area privacy o [contatto]. Riscontro entro un mese, eventuale proroga motivata ex art. 12. Identità verificata proporzionalmente; non richiedere documenti indiscriminatamente. Esplicitare dati obbligatori/facoltativi e conseguenze. Nessuna decisione esclusivamente automatizzata di esclusione basata sulla reputazione; verifica tecnica prima di pubblicare questa affermazione.
+Cookie/archiviazione locale, analytics, push e installazione PWA: inventario effettivo, basi applicabili e gestione preferenze. Non attivare analytics non essenziali senza valutazione e consenso ove richiesto.
+
+## B. Termini clienti — bozza
+1. Fornitore [identità/contatti]; ambito territoriale e requisiti di accesso; condizioni di registrazione e maggiore età da verificare.
+2. GoodDiner facilita prenotazioni e visite; il contratto di ristorazione è con il locale. Chiarire stati confermato/in attesa, annullamento, modifiche e condizioni del locale prima della conferma.
+3. Nessun costo GoodDiner per prenotazione nella fase gratuita; chiarire eventuali servizi acquistabili prima del pagamento. Nessun costo non dichiarato.
+4. Vietati account falsi, molestie, discriminazioni, manipolazione delle recensioni, divulgazione di dati di terzi e abuso dei QR.
+5. Le recensioni sono facoltative. Il feedback personale è privato nel perimetro consentito; consultazione tra locali non attiva. Nessun automatismo di rifiuto. Si applica il regolamento C.
+6. L'utente può contestare una valutazione, ricevere motivazione e chiedere revisione. Limitazioni account solo per ragioni documentate, proporzionate, con avviso e rimedio salvo esigenze urgenti di sicurezza.
+7. DinerPass e premi: condizioni separate, senza incentivo alle recensioni; preservare traguardi maturati. Nessuna garanzia di un premio non attivato. Non promettere buoni durante la sospensione.
+8. Assistenza [canale]; reclami e controversie; diritti inderogabili del consumatore, foro del consumatore ove applicabile, informazioni sul recesso per eventuali acquisti digitali. Nessuna clausola di esonero generalizzato. Versione, data ed evidenza dell'accettazione.
+
+## C. Termini ristoratori e regolamento recensioni — bozza
+Termini B2B: [identità parti], verifica titolarità e deleghe, obblighi di aggiornare disponibilità e rispettare prenotazioni confermate; accessi limitati alla sede; obbligo di sicurezza e riservatezza; attribuzione dei ruoli privacy in base alle finalità effettive (artt. 26/28 se pertinenti); divieto di esportare o riutilizzare dati personali per liste o marketing non autorizzato. Fase gratuita senza addebiti; futura commissione non operativa, condizioni e modifiche comunicate con anticipo adeguato; recesso, reclami e sospensione motivata; valutare P2B, ranking, accesso dati, DSA e ROC secondo attività effettiva, non presumere obblighi o esenzioni.
+Regolamento: cliente valuta il servizio effettivamente fruito, entro 30 giorni secondo normativa di settore; una recensione per visita, verifica con identificativo visita e tracciabilità. Nessun incentivo per scrivere, modificare o ritirare una recensione, anche positiva. Pubblicazione imparziale; non occultare giudizi negativi leciti. Replica/segnalazione per il locale, motivazione e revisione umana. Rimozione o aggiornamento nei casi di legge, valutare richieste a due anni e sopravvenute modifiche del servizio.
+Il ristoratore valuta esclusivamente il cliente della propria visita confermata, con cortesia, puntualità e comportamento da 1 a 10, media trasparente, motivazioni fattuali predefinite, no categorie sensibili né commenti liberi su persone (proposta da validare). Nessuna valutazione automatica di no-show: registrare fatto contestabile separato dalla recensione. Il cliente può vedere, chiedere rettifica, contestare e revocare eventuale consenso. Proposta anti-ritorsione: recensioni non visibili alla controparte prima che entrambe siano presentate o scada il termine applicabile; nessun obbligo reciproco di scrivere. Non applicare in produzione finché entrambe le RPC e tutti i canali di lettura non rispettano lo stesso gate. Non ripubblicare o ricalcolare vecchie recensioni senza base. Non usare valutazioni per rifiuti, caparre o blocchi automatici. Condivisione inter-locale spenta.
+Moderazione: ricevuta, valutazione umana, raccolta elementi da entrambe le parti, eventuale limitazione temporanea proporzionata, decisione motivata, rimedio e traccia di audit; nessuna cancellazione automatica del reclamo. Accesso ai dati del caso riservato. Vietate falsità, minacce, discriminazioni, dati sensibili o identificativi non necessari.
+
+## D. DPIA preliminare (art. 35 GDPR) — da completare e approvare
+Descrizione: piattaforma prenotazioni e reputazione bidirezionale, dati account, prenotazioni, visite, valutazioni e log; interessati clienti, personale e titolari dei locali; flussi app/RPC/DB/operatori/fornitori da mappare. Valutare necessità di una DPIA per scoring e monitoraggio, e impatto specifico su soggetti vulnerabili. Finalità: feedback verificabile e gestione del servizio; comparare alternativa meno invasiva (feedback solo alla controparte, registrazione di fatti) con condivisione reputazionale. Documentare necessità/proporzionalità e consultazione interessati ove appropriata.
+| Rischio | Rischio iniziale | Misure | Evidenza necessaria |
+|---|---|---|---|
+| Profilazione/discriminazione e liste nere | Alto | no condivisione; no esclusioni automatiche; minimizzazione; contestazione | test prenotazione indipendente dal punteggio |
+| Ritorsioni | Alto | gate bilaterale e moderazione | test API, list, export, notifiche e cache |
+| Accesso inter-sede | Alto | RLS, RPC con controllo ruolo e sede, deleghe e revoca | test negativi multiutente isolati |
+| Abuso operatori | Alto | MFA, minimo privilegio, audit, revisione accessi | prove MFA e access logs |
+| Consenso non libero o non revocato | Alto | scelte separate, revoca effettiva, nessuna perdita del servizio | test revoca e basi validate |
+| Dati inesatti, conservazione eccessiva | Alto | prova visita, scadenze, rettifica, retention, cancellazione | job e test legali |
+| Violazioni/fornitori/trasferimenti | Alto | DPA, mappa trasferimenti, gestione incidenti, backup e ripristino | contratti e simulazione |
+Rischio residuo: **non determinato**; non dichiararlo accettabile senza prove. Responsabile approvazione [titolare], [DPO se presente], consulente legale, date e firme. Se permane rischio elevato non mitigato, valutare consultazione preventiva del Garante ex art. 36. Riesame dopo modifiche rilevanti.
+
+## E. Matrice conservazione — valori proposti, non approvati
+| Categoria | Proposta | Condizione |
+|---|---|---|
+| Account | durata account; cancellazione a richiesta/chiusura salvo obblighi | definire backup e tempi effettivi |
+| Prenotazioni/visite | 12 mesi dopo servizio | verificare necessità, controversie e obblighi |
+| Recensioni personali | 12 mesi dalla pubblicazione | verifica stato effettivo, contestazioni e revoca |
+| Recensioni dei locali | riesame a 24 mesi e su modifiche del servizio/richieste | legge 34/2026 e linee guida AGCM; non cancellare indiscriminatamente |
+| Log accessi reputazione | 12 mesi | giustificare, limitare accesso |
+| Segnalazioni/privacy | durata della pratica + periodo motivato per difesa/obblighi | non fissare termine arbitrario |
+| Marketing | fino a revoca o termine di inattività motivato | conservare prova minima di revoca |
+| Sicurezza/sessioni | 90 giorni proposta, token secondo necessità | verificare provider, incident hold |
+| Fiscale/pagamenti | periodo obbligatorio per i documenti effettivamente emessi | commercialista |
+Eccezioni: conservazione limitata per contenzioso con scadenza, motivazione e accessi ristretti. Cancellazione anche in cache, esportazioni e backup secondo ciclo definito; registrare esito e riesame.
+
+## F. Adempimenti e incidenti
+Identificare titolare e struttura con commercialista/legale, ruoli dei locali, DPA e trasferimenti, registro art. 30, DPIA, informativa e consensi versionati, policy moderazione, inventario cookie, accessibilità, sicurezza e assicurazione ove pertinente, procedure reclami e privacy. Verificare manifestazioni a premio DPR 430/2001 prima di riattivare buoni. Per incidente: contenere, registrare fatti e rischi, valutare notifica al Garante entro 72 ore dalla conoscenza se richiesta ex art. 33; comunicare agli interessati senza ingiustificato ritardo in caso di rischio elevato ex art. 34; esercitazione con ruoli, contatti e registrazione decisione. Nessuna comunicazione automatica senza valutazione.
+
+## Fonti ufficiali
+- GDPR: https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=it (artt. 5–7, 12–22, 25–36, 44–49).
+- AGCM: https://www.agcm.it/competenze/tutela-del-consumatore/pratiche-commerciali-scorrette/linee-guida-recensioni-online (delibera 32067/2026 e legge 34/2026).
+- Garante: https://www.garanteprivacy.it/
+- Normattiva: https://www.normattiva.it/ (legge 34/2026, DPR 430/2001).
+- DSA e P2B: https://eur-lex.europa.eu/eli/reg/2022/2065/oj e https://eur-lex.europa.eu/eli/reg/2019/1150/oj (applicabilità da accertare).
