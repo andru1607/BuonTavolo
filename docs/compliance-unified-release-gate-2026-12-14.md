@@ -77,3 +77,10 @@
 - Produzione invariata. Restano necessari clone integrale, TOTP/recovery effettivi, revisione legale e autorizzazione al rilascio.
 
 - Esito commit 11028ec: [Quality checks](https://github.com/andru1607/BuonTavolo/actions/runs/49420534001) PASS e [Compliance QA](https://github.com/andru1607/BuonTavolo/actions/runs/49420533957) PASS. 14 nuove asserzioni di contratto dinamico SQL superate: conteggi, feed, read action, push eligibility prima/dopo pubblicazione e isolamento account. 119 asserzioni SQL di contratto cumulative (105 precedenti +14, escluse prove backup e modello). Audit mobile ancora in corso al controllo. Nessun push reale inviato.
+
+
+## Estensione MFA a Studio e fatturazione — 15 dicembre 2026
+- Nuovo candidato separato `database/candidates/gooddiner_studio_mfa_2026_12_15.sql`: sei definizioni originali protette con AAL2 oltre ai controlli già presenti su ruolo/identità/proprietà. In booking_schedule il gate aggiuntivo è esclusivamente nel ramo studio_stats; schedule_get/set, override, slots, notices e notices_read restano soggetti alle autorizzazioni originarie. I wrapper pubblici invocano le funzioni private protette; nessun nuovo grant di produzione. Nessuna attivazione Stripe o modifica commerciale.
+- Fixture e contratto aggiunti a CI (commit e24a6bb5730151d4912fb6b14f64f9e00cc04d3b): sei wrapper pubblici e sei funzioni private; verifica anonimo, non-operatore AAL2, operatore AAL1/claim assente, accessi legittimi AAL2, isolamento proprietà billing pilot, percorsi cliente/ristoratore AAL1. Nessuna chiamata a Stripe; schema sintetico, Auth simulata, non copertura integrale di tutte le azioni.
+- Preflight read-only: 25/25 impronte delle quattro migrazioni candidate ancora coerenti con le definizioni originali in produzione. I tre workflow su e60ca5b3 sono superati (incluso audit mobile simulato); sul nuovo commit i workflow sono avviati. Non dichiarare test nuovi superati senza esito.
+- Restano necessari verifica Auth reale e recupero, integrazione Studio frontend/step-up, schema integrale, riconciliazione con main e validazione legale. Nessun deploy o modifica in produzione.
