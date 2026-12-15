@@ -160,8 +160,16 @@ begin
  for r in select * from public.reviews rv where coalesce(rv.published_at,rv.created_at+interval '24 hours')<=now()-interval '12 months' and rv.status<>'pending'
   and not exists(select 1 from gd_private.review_retention_holds h where h.review_id=rv.id and h.until_at>now())
   and not exists(select 1 from public.disputes d where d.review_id=rv.id and d.status='pending')
+  -- Preserve evidence for open rights requests from either review participant.
+  -- This is a temporary retention exception, not authorization for further sharing.
+  and not exists(select 1 from public.privacy_requests p where p.requester_id in (rv.customer_id,rv.rater_id) and p.status in ('received','in_review'))
   order by rv.created_at,rv.id limit least(greatest(p_limit,1),500) for update skip locked loop
   perform 1 from public.profiles where id=r.customer_id for update;
+  -- Recheck after acquiring the profile lock. A request accepted after this
+  -- check still needs operational coordination with the retention worker.
+  if exists(select 1 from public.privacy_requests p where p.requester_id in (r.customer_id,r.rater_id) and p.status in ('received','in_review'))
+   or exists(select 1 from gd_private.review_retention_holds h where h.review_id=r.id and h.until_at>now())
+   or exists(select 1 from public.disputes d where d.review_id=r.id and d.status='pending') then continue;end if;
   if r.status='published' then
    perform gd_private.sync_dinerpass_unlocks(r.customer_id);
    -- Do not create new review-linked reward carry; historical carry remains intact.

@@ -21,7 +21,6 @@ ALTER TABLE gd_private.bookings
 ALTER TABLE gd_private.bookings ALTER COLUMN status SET DEFAULT 'confirmed';
 CREATE TABLE gd_private.booking_settings(restaurant_id uuid PRIMARY KEY,enabled boolean DEFAULT true,max_party integer DEFAULT 30,online_paused boolean DEFAULT false,room_enabled boolean DEFAULT false,auto_confirm boolean DEFAULT false,capacity integer DEFAULT 30,service_windows jsonb DEFAULT '[{}]',updated_at timestamptz DEFAULT now());
 INSERT INTO gd_private.booking_settings(restaurant_id) VALUES ('20000000-0000-4000-8000-000000000001');
-CREATE TABLE public.privacy_requests(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),request_kind text,status text,created_at timestamptz DEFAULT now(),details text);
 INSERT INTO public.privacy_requests(request_kind,status,details) VALUES ('access','received','Richiesta sintetica');
 -- Only unrelated reward/room dependencies are stubbed; tested booking and feedback functions are actual definitions.
 CREATE TABLE gd_private.room_assignments(booking_id uuid);

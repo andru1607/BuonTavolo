@@ -153,6 +153,7 @@ UPDATE public.visits SET scanned_by='10000000-0000-4000-8000-000000000001';
 ALTER TABLE gd_private.business_features ADD COLUMN rewards_enabled boolean NOT NULL DEFAULT true;
 CREATE TABLE public.vouchers(id uuid DEFAULT gen_random_uuid(),customer_id uuid,milestone bigint,status text, reward_restaurant_id uuid,discount_percent integer,claimed_at timestamptz,voucher_code text,UNIQUE(customer_id,milestone));
 CREATE TABLE gd_private.bookings(voucher_id uuid,status text);
+CREATE TABLE public.privacy_requests(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),request_kind text,status text DEFAULT 'received',created_at timestamptz DEFAULT now(),details text,requester_id uuid,resolved_at timestamptz);
 CREATE TABLE public.disputes(id uuid DEFAULT gen_random_uuid(),review_id uuid UNIQUE,customer_id uuid,status text);
 CREATE TABLE gd_private.venue_reviews(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),visit_id uuid UNIQUE,customer_id uuid,restaurant_id uuid,rating integer,comment text,created_at timestamptz,publish_at timestamptz,removed_at timestamptz,reply text,reply_at timestamptz);
 CREATE TABLE gd_private.venue_review_reports(id uuid DEFAULT gen_random_uuid(),review_id uuid,reporter_id uuid,reason text,created_at timestamptz DEFAULT now(),UNIQUE(review_id,reporter_id));

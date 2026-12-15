@@ -149,8 +149,6 @@ SELECT public.qa_assert((SELECT count(*)=1 FROM gd_private.review_eligibility_ev
 \echo 'PASS consent withdrawal, no retroactivity, sharing isolation and pending review lifecycle; synthetic only'
 
 -- Reproduce the actual limited column grants and RLS policy on synthetic requests.
-ALTER TABLE public.privacy_requests ADD COLUMN requester_id uuid,ADD COLUMN resolved_at timestamptz;
-ALTER TABLE public.privacy_requests ALTER COLUMN status SET DEFAULT 'received';
 UPDATE public.privacy_requests SET requester_id='10000000-0000-4000-8000-000000000003';
 ALTER TABLE public.privacy_requests ENABLE ROW LEVEL SECURITY;
 CREATE POLICY gd_privacy_self_insert ON public.privacy_requests FOR INSERT TO authenticated WITH CHECK (requester_id=(SELECT auth.uid()) AND status='received' AND resolved_at IS NULL);
@@ -170,3 +168,23 @@ SELECT set_config('gd.qa.uid','10000000-0000-4000-8000-000000000003',false);
 SELECT public.qa_assert(NOT EXISTS(SELECT id FROM public.privacy_requests WHERE request_kind='rectification'),'request hidden from unrelated account');
 RESET ROLE;
 \echo 'PASS synthetic privacy request column privileges and RLS'
+
+-- Retention regression: only artificial rows in disposable PostgreSQL.
+-- Mark historical timestamps old enough to expire, preserving participant IDs.
+UPDATE public.reviews SET created_at=now()-interval '13 months',published_at=CASE WHEN status='published' THEN now()-interval '13 months' ELSE NULL END WHERE visit_id IN ('30000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000012');
+SELECT gd_private.process_review_lifecycle();
+SELECT public.qa_assert((SELECT count(*)=3 FROM public.reviews WHERE visit_id IN ('30000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000012')),'open subject rights request preserves expired evidence');
+UPDATE public.privacy_requests SET status='resolved',resolved_at=now() WHERE requester_id='10000000-0000-4000-8000-000000000002';
+INSERT INTO public.privacy_requests(requester_id,request_kind,status) VALUES ('10000000-0000-4000-8000-000000000001','access','received');
+SELECT gd_private.process_review_lifecycle();
+SELECT public.qa_assert((SELECT count(*)=3 FROM public.reviews WHERE visit_id IN ('30000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000012')),'open author rights request preserves expired evidence');
+UPDATE public.privacy_requests SET status='resolved',resolved_at=now() WHERE requester_id='10000000-0000-4000-8000-000000000001';
+-- Unrelated open request remains. Holds and disputes protect only matching rows.
+INSERT INTO gd_private.review_retention_holds(review_id,until_at) SELECT id,now()+interval '1 day' FROM public.reviews WHERE visit_id='30000000-0000-4000-8000-000000000012' ON CONFLICT(review_id) DO UPDATE SET until_at=excluded.until_at;
+INSERT INTO public.disputes(review_id,customer_id,status) SELECT id,customer_id,'pending' FROM public.reviews WHERE visit_id='30000000-0000-4000-8000-000000000001' ON CONFLICT(review_id) DO UPDATE SET status='pending';
+SELECT gd_private.process_review_lifecycle();
+SELECT public.qa_assert(EXISTS(SELECT 1 FROM public.reviews WHERE visit_id='30000000-0000-4000-8000-000000000012'),'specific evidence hold preserves historical review');
+SELECT public.qa_assert(EXISTS(SELECT 1 FROM public.reviews WHERE visit_id='30000000-0000-4000-8000-000000000001'),'pending dispute preserves historical review');
+SELECT public.qa_assert(NOT EXISTS(SELECT 1 FROM public.reviews WHERE visit_id='30000000-0000-4000-8000-000000000002'),'unrelated request does not indefinitely retain expired review');
+SELECT public.qa_assert(EXISTS(SELECT 1 FROM public.privacy_requests WHERE requester_id='10000000-0000-4000-8000-000000000003' AND status='received'),'unrelated request remains untouched');
+\echo 'PASS review retention rights-request protection; synthetic deletion only'
