@@ -72,7 +72,7 @@ async function exercise(){
         select(){return this;},eq(){return this;},order(){return this;},limit(){return this;},
         get data(){return table==='privacy_requests'?privacyRows:[];},get error(){return null;},
         single(){return {data:{id:user.id,nickname:'Cliente',customer_code:'GD-OWN'},error:null};},
-        insert(payload){insertCount++;if(table==='privacy_requests')privacyRows.push({id:'req-1',...payload,status:'received',created_at:'2026-11-21T15:00:00Z'});return Promise.resolve({error:null});}
+        insert(payload){insertCount++;if(table==='privacy_requests'){const row={id:'req-1',...payload,status:'received',created_at:'2026-11-21T15:00:00Z',resolved_at:null};privacyRows.push(row);return {select(fields){assert.equal(fields,'id,requester_id,request_kind,details,status,created_at,resolved_at');return {single:async()=>({data:row,error:null})};}};}return Promise.resolve({error:null});}
        };
      }
    })},

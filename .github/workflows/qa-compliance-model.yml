@@ -1,0 +1,195 @@
+name: GoodDiner compliance model QA
+on:
+  pull_request:
+    paths:
+      - 'database/candidates/**'
+      - 'tests/sql/qa-compliance-model.sql'
+      - 'tests/sql/qa-compliance-transition-*.sql'
+      - 'tests/sql/qa-no-show-mfa-*.sql'
+      - 'tests/sql/qa-operator-mfa-*.sql'
+      - 'tests/sql/qa-compliance-recovery-manifest.sql'
+      - 'tests/sql/qa-review-publication-channels.sql'
+      - 'tests/sql/qa-studio-mfa-*.sql'
+      - 'tests/sql/qa-dinerpass-visit-unlock.sql'
+      - 'tests/sql/qa-privacy-consent-contract.sql'
+      - '.github/workflows/qa-compliance-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local_fixture_not_a_secret
+          POSTGRES_DB: gooddiner_qa
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gooddiner_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run model contracts on disposable PostgreSQL only
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-compliance-model.sql "$QA_PG_CONTAINER:/tmp/qa-compliance-model.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/qa-compliance-model.sql
+      - name: Rehearse exact review and reward migration on isolated fixture
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-compliance-transition-fixture.sql "$QA_PG_CONTAINER:/tmp/fixture.sql"
+          docker cp database/candidates/gooddiner_review_reward_transition_2026_12_14.sql "$QA_PG_CONTAINER:/tmp/candidate.sql"
+          docker cp tests/sql/qa-compliance-transition-contract.sql "$QA_PG_CONTAINER:/tmp/contract.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c "SELECT current_database();"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/fixture.sql
+          docker cp tests/sql/qa-compliance-recovery-manifest.sql "$QA_PG_CONTAINER:/tmp/recovery-manifest.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d gooddiner_qa -f /tmp/recovery-manifest.sql > /tmp/gd-before.manifest
+          docker exec "$QA_PG_CONTAINER" pg_dump -U postgres -Fc -d gooddiner_qa -f /tmp/gd-before.dump
+          for file in candidate contract; do
+            docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
+          done
+      - name: Rehearse exact no-show candidate and two MFA RPCs
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-no-show-mfa-fixture.sql "$QA_PG_CONTAINER:/tmp/no-show-fixture.sql"
+          docker cp database/candidates/gooddiner_no_show_factual_2026_12_15.sql "$QA_PG_CONTAINER:/tmp/no-show-candidate.sql"
+          docker cp tests/sql/qa-no-show-mfa-contract.sql "$QA_PG_CONTAINER:/tmp/no-show-contract.sql"
+          for file in no-show-fixture no-show-candidate no-show-contract; do
+            docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
+          done
+      - name: Rehearse exact twelve-function MFA candidate
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-operator-mfa-fixture.sql "$QA_PG_CONTAINER:/tmp/operator-fixture.sql"
+          docker cp database/candidates/gooddiner_operator_mfa_2026_12_14.sql "$QA_PG_CONTAINER:/tmp/operator-candidate.sql"
+          docker cp tests/sql/qa-operator-mfa-contract.sql "$QA_PG_CONTAINER:/tmp/operator-contract.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/operator-fixture.sql
+          if docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/operator-candidate.sql > /tmp/gd-operator-enrollment.log 2>&1; then
+            echo "FAIL: missing TOTP should block MFA enforcement"; exit 1
+          fi
+          grep -q OPERATOR_TOTP_ENROLLMENT_REQUIRED /tmp/gd-operator-enrollment.log
+          echo "PASS: operator enforcement rejected without verified TOTP"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c "INSERT INTO auth.mfa_factors SELECT user_id,'unverified','totp' FROM gd_studio_private.operators"
+          if docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/operator-candidate.sql > /tmp/gd-unverified-enrollment.log 2>&1; then
+            echo "FAIL: missing TOTP should block MFA enforcement"; exit 1
+          fi
+          grep -q OPERATOR_TOTP_ENROLLMENT_REQUIRED /tmp/gd-unverified-enrollment.log
+          echo "PASS: unverified enforcement rejected without verified TOTP"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c "UPDATE auth.mfa_factors SET status='verified'"
+          for file in operator-candidate operator-contract; do
+            docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
+          done
+      - name: Rehearse backup and restore, and reject incompatible cutover
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d gooddiner_qa -f /tmp/recovery-manifest.sql > /tmp/gd-after.manifest
+          docker exec "$QA_PG_CONTAINER" pg_dump -U postgres -Fc -d gooddiner_qa -f /tmp/gd-after.dump
+          for phase in before after; do
+            db="gooddiner_restore_${phase}_qa"
+            docker exec "$QA_PG_CONTAINER" createdb -U postgres "$db"
+            docker exec "$QA_PG_CONTAINER" pg_restore -U postgres --exit-on-error --single-transaction -d "$db" "/tmp/gd-${phase}.dump"
+            docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d "$db" -f /tmp/recovery-manifest.sql > "/tmp/gd-${phase}.restored"
+            test -s "/tmp/gd-${phase}.manifest"
+            diff -u "/tmp/gd-${phase}.manifest" "/tmp/gd-${phase}.restored"
+            echo "PASS: $phase backup restored with identical $(wc -l < "/tmp/gd-${phase}.manifest") manifest entries"
+          done
+          # Introduce one synthetic voucher in the restored pre-migration DB.
+          # The exact candidate must abort without altering its state.
+          db=gooddiner_restore_before_qa
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "INSERT INTO public.vouchers(customer_id,milestone,status) VALUES ('10000000-0000-4000-8000-000000000002',10,'available')"
+          docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d "$db" -f /tmp/recovery-manifest.sql > /tmp/gd-rejected-before.manifest
+          if docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -f /tmp/candidate.sql > /tmp/gd-rejected.log 2>&1; then
+            echo "FAIL: migration should have been rejected"
+            exit 1
+          fi
+          grep -q LEGACY_VOUCHERS_REQUIRE_TRANSITION /tmp/gd-rejected.log
+          docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d "$db" -f /tmp/recovery-manifest.sql > /tmp/gd-rejected-after.manifest
+          diff -u /tmp/gd-rejected-before.manifest /tmp/gd-rejected-after.manifest
+          echo "PASS: voucher guard rejected cutover and preserved pre-attempt state"
+          # Rehearse on restored synthetic copies only. Never edit real reviews.
+          db=gooddiner_restore_before_qa
+          reject_cohort() {
+            local expected="$1"
+            docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d "$db" -f /tmp/recovery-manifest.sql > /tmp/gd-cohort-before.manifest
+            if docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -f /tmp/candidate.sql > /tmp/gd-cohort.log 2>&1; then
+              echo "FAIL: migration should reject $expected"; exit 1
+            fi
+            grep -q "$expected" /tmp/gd-cohort.log
+            docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d "$db" -f /tmp/recovery-manifest.sql > /tmp/gd-cohort-after.manifest
+            diff -u /tmp/gd-cohort-before.manifest /tmp/gd-cohort-after.manifest
+            echo "PASS: $expected preserved synthetic state"
+          }
+          # Clear only the voucher introduced by the immediately preceding QA step.
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "DELETE FROM public.vouchers WHERE customer_id='10000000-0000-4000-8000-000000000002' AND milestone=10"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "UPDATE public.reviews SET status='pending',published_at=NULL WHERE visit_id='30000000-0000-4000-8000-000000000012'"
+          reject_cohort LEGACY_PENDING_REVIEWS_REQUIRE_TRANSITION
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "UPDATE public.reviews SET status='published',published_at=now()-interval '1 hour' WHERE visit_id='30000000-0000-4000-8000-000000000012'; UPDATE public.visits SET checked_in_at=now()-interval '1 day' WHERE id='30000000-0000-4000-8000-000000000012'"
+          reject_cohort LEGACY_ONE_SIDED_REVIEW_REQUIRE_TRANSITION
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "UPDATE public.visits SET checked_in_at=now()-interval '40 days' WHERE id='30000000-0000-4000-8000-000000000012'; INSERT INTO gd_private.venue_reviews(visit_id,customer_id,restaurant_id,rating,comment,created_at,publish_at) VALUES ('30000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001',8,'Fixture only',now(),now()+interval '1 hour')"
+          reject_cohort LEGACY_PENDING_REVIEWS_REQUIRE_TRANSITION
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "UPDATE gd_private.venue_reviews SET publish_at=now()-interval '1 hour' WHERE visit_id='30000000-0000-4000-8000-000000000011'"
+          reject_cohort LEGACY_ONE_SIDED_REVIEW_REQUIRE_TRANSITION
+      - name: Verify review publication across counts and notifications
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-review-publication-channels.sql "$QA_PG_CONTAINER:/tmp/review-channels.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/review-channels.sql
+      - name: Rehearse Studio and billing MFA extension
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-studio-mfa-fixture.sql "$QA_PG_CONTAINER:/tmp/studio-fixture.sql"
+          docker cp database/candidates/gooddiner_studio_mfa_2026_12_15.sql "$QA_PG_CONTAINER:/tmp/studio-candidate.sql"
+          docker cp tests/sql/qa-studio-mfa-contract.sql "$QA_PG_CONTAINER:/tmp/studio-contract.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/studio-fixture.sql
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c "UPDATE auth.mfa_factors SET status='unverified'"
+          if docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/studio-candidate.sql > /tmp/gd-studio-enrollment.log 2>&1; then
+            echo "FAIL: missing TOTP should block MFA enforcement"; exit 1
+          fi
+          grep -q OPERATOR_TOTP_ENROLLMENT_REQUIRED /tmp/gd-studio-enrollment.log
+          echo "PASS: studio enforcement rejected without verified TOTP"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -c "UPDATE auth.mfa_factors SET status='verified'"
+          for file in studio-candidate studio-contract; do
+            docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
+          done
+      - name: Verify actual DinerPass collection after visits without review
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-dinerpass-visit-unlock.sql "$QA_PG_CONTAINER:/tmp/dinerpass-contract.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/dinerpass-contract.sql
+      - name: Verify consent withdrawal and privacy rights isolation
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-privacy-consent-contract.sql "$QA_PG_CONTAINER:/tmp/privacy-contract.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/privacy-contract.sql

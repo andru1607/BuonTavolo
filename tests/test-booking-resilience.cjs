@@ -154,6 +154,32 @@ async function run(source){
  await gd.changeAgendaSelection({bookingAgendaStatus:'pending',bookingAgendaSearch:'Altro'});
  check(st.bookingAgendaStatus==='pending'&&st.bookings.length===1&&gd.agendaFilteredRows()[0].id==='b2','successful filter updates visible list');
  check(/Da confermare<\/small><strong>1<\/strong>/.test(gd.merchantBookingView()),'summary reflects successful selection');
+ // Successful HTTP transport is not proof of a valid list. Preserve the visible agenda.
+ const retained=st.bookings,retainedPage=st.bookingPage;
+ for(const malformed of [null,{},[{...b,restaurant_id:'v2'}],[{...b,starts_at:'invalid'}],[b,b]]){
+  gd.setMock({rpc:async()=>({data:malformed})});
+  let invalid=false;try{await gd.changeAgendaSelection({bookingAgendaStatus:'confirmed'});}catch{invalid=true;}
+  check(invalid&&st.bookings===retained&&st.bookingPage===retainedPage&&st.bookingAgendaStatus==='pending'&&!st.busy,'invalid agenda response preserves previous list and filter');
+  invalid=false;try{await gd.openBookings(true);}catch{invalid=true;}
+  check(invalid&&st.bookings===retained&&st.bookingPage===retainedPage&&!st.busy,'invalid primary merchant response preserves loaded data');
+ }
+ const expandedRows=Array.from({length:51},(_,i)=>({...b,id:'page-'+i}));
+ gd.setMock({rpc:async()=>({data:expandedRows})});await gd.loadBookingPage();
+ const pageBefore=st.bookingPage,rowsBefore=st.bookings;
+ gd.setMock({rpc:async()=>({data:[{...b,restaurant_id:'foreign'}]})});
+ let badAppend=false;try{await gd.loadBookingPage(true);}catch{badAppend=true;}
+ check(badAppend&&st.bookingPage===pageBefore&&st.bookings===rowsBefore&&!st.busy,'invalid next page preserves cursor and existing records');
+ gd.setMock({rpc:async()=>({data:[]})});await gd.loadBookingPage();
+ check(st.bookings.length===0&&!st.bookingPage.more&&!st.busy,'valid empty agenda still clears previous records');
+ Object.assign(st,{user:{id:'c1',email:'c1@example.invalid'},side:'customer',view:'booking-customer',bookings:[b],bookingPage:null});gd.bump();
+ const customerRows=st.bookings;
+ gd.setMock({rpc:async()=>({data:{unexpected:true}})});
+ let invalidCustomer=false;try{await gd.openBookings(false);}catch{invalidCustomer=true;}
+ check(invalidCustomer&&st.bookings===customerRows&&!st.busy,'invalid primary customer response preserves active bookings');
+ gd.setMock({rpc:async(n,p)=>p.p_action==='list'&&p.p_payload.scope==='active'?{data:[b]}:p.p_action==='list'&&p.p_payload.scope==='history'?{data:{unexpected:true}}:{data:[]}});
+ await gd.openBookings(false);
+ check(st.bookings.length===1&&st.bookings[0].id===b.id&&st.bookingPartial&&!st.bookingPage&&!st.busy,'invalid optional history keeps active bookings with partial warning');
+ Object.assign(st,{user:{id:'m1',email:'m1@example.invalid',email_confirmed_at:'2026-01-01'},profile:{id:'m1',nickname:'Gestore',customer_code:'GD-M'},side:'merchant',restaurants:[venue],merchantLicense:{is_usable:true},view:'booking-merchant',bookingAgendaPanel:'service',bookingAgendaDay:'',bookingAgendaStatus:'pending',bookingAgendaSearch:'Altro'});gd.bump();
  let releaseFilter;gd.setMock({rpc:()=>new Promise(r=>releaseFilter=r)});
  const staleFilter=gd.changeAgendaSelection({bookingAgendaStatus:'confirmed'});
  st.user={id:'m2'};gd.bump();st.bookingAgendaStatus='all';releaseFilter({error:{message:'OFFLINE'}});await staleFilter;
