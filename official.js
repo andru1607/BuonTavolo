@@ -589,7 +589,12 @@ const GD = (() => {
   const BOOKING_PAGE_SIZE=50;
   function mergeBookingRows(...groups){return [...new Map(groups.flat().filter(x=>x?.id).map(x=>[x.id,x])).values()];}
   function bookingPageParams(merchant,day=state.bookingAgendaDay){return merchant?{mode:'merchant',restaurant_id:verifiedRestaurant()?.id,scope:state.bookingAgendaPanel==='archive'?'archive':'service',day:day||'',status:state.bookingAgendaStatus==='modified'?'all':state.bookingAgendaStatus||'all',query:state.bookingAgendaSearch||'',page_size:BOOKING_PAGE_SIZE+1}:{mode:'customer',scope:'history',page_size:BOOKING_PAGE_SIZE+1};}
-  function acceptBookingPage(rows,params,append=false){const page=Array.isArray(rows)?rows:[],shown=page.slice(0,BOOKING_PAGE_SIZE),last=shown.at(-1);state.bookingPage={params,more:page.length>BOOKING_PAGE_SIZE,cursor:last?{before_at:last.starts_at,before_id:last.id}:null};state.bookings=mergeBookingRows(append?state.bookings:[],shown);}
+  function validatedBookingRows(rows,params={}){
+    const seen=new Set();
+    if(!Array.isArray(rows)||rows.some(b=>{if(!b||typeof b.id!=='string'||!b.id||seen.has(b.id)||typeof b.restaurant_id!=='string'||!b.restaurant_id||!Number.isFinite(Date.parse(b.starts_at))||params.mode==='merchant'&&b.restaurant_id!==params.restaurant_id)return true;seen.add(b.id);return false;}))throw Error('Prenotazioni non disponibili. Riprova per aggiornare i dati.');
+    return rows;
+  }
+  function acceptBookingPage(rows,params,append=false){const page=validatedBookingRows(rows,params),shown=page.slice(0,BOOKING_PAGE_SIZE),last=shown.at(-1);state.bookingPage={params,more:page.length>BOOKING_PAGE_SIZE,cursor:last?{before_at:last.starts_at,before_id:last.id}:null};state.bookings=mergeBookingRows(append?state.bookings:[],shown);}
   let agendaPoll=null;
   let agendaSound=null;
   const agendaSoundChoices=new Map();
@@ -633,6 +638,7 @@ const GD = (() => {
     try{
       const rows=await bookingRPC('list',merchant?params:{mode:'customer',scope:'active'});
       if(!current())return;
+      validatedBookingRows(rows,merchant?params:{mode:'customer',scope:'active'});
       const optional=async task=>{try{return {ok:true,data:await task()};}catch{return {ok:false,data:null};}};
       const results=merchant?await Promise.all([
         licensed?optional(()=>bookingRPC('settings_get',{restaurant_id:venue.id})):Promise.resolve({ok:true,data:null}),
@@ -640,9 +646,9 @@ const GD = (() => {
         licensed?optional(()=>registerRPC('list')):Promise.resolve({ok:true,data:null}),
         licensed?optional(()=>insightRPC('merchant_list',{restaurant_id:venue.id})):Promise.resolve({ok:true,data:[]}),
         licensed&&state.bookingAgendaPanel==='room'?optional(()=>roomRPC('list')):Promise.resolve({ok:true,data:null})
-      ]):await Promise.all([optional(()=>bookingRPC('catalog')),optional(()=>insightRPC('customer_list')),optional(async()=>{const r=await sb.rpc('marketing_directory',{p_query:''});if(r.error)throw Error('Directory non disponibile');return r.data;}),optional(()=>bookingRPC('list',params))]);
+      ]):await Promise.all([optional(()=>bookingRPC('catalog')),optional(()=>insightRPC('customer_list')),optional(async()=>{const r=await sb.rpc('marketing_directory',{p_query:''});if(r.error)throw Error('Directory non disponibile');return r.data;}),optional(async()=>validatedBookingRows(await bookingRPC('list',params),params))]);
       if(!current())return;
-      state.bookings=Array.isArray(rows)?rows:[];state.bookingPartial=results.some(r=>!r.ok);state.bookingPage=null;if(merchant)acceptBookingPage(rows,params);else if(results[3]?.ok){const activeRows=state.bookings;acceptBookingPage(results[3].data,params);state.bookings=mergeBookingRows(activeRows,state.bookings);}
+      state.bookings=rows;state.bookingPartial=results.some(r=>!r.ok);state.bookingPage=null;if(merchant)acceptBookingPage(rows,params);else if(results[3]?.ok){const activeRows=state.bookings;acceptBookingPage(results[3].data,params);state.bookings=mergeBookingRows(activeRows,state.bookings);}
       if(merchant){
         state.bookingAgendaDay=day;
         state.bookingSettings=results[0].data;if(state.bookingAgendaPanel==='room'&&!state.bookingSettings?.room_enabled)state.bookingAgendaPanel='service';state.bookingSchedule=results[1].data;state.registerData=results[2].data;state.onlineWait=results[3].data||[];
