@@ -168,6 +168,14 @@ async function run(source){
  `);
  let kit=setupMarketing(source.slice(marketingStart,marketingEnd)),loadKit=kit.invoke('stats');kit.resolve({data:null});let badKit=false;try{await loadKit}catch{badKit=true}check(badKit&&Array.isArray(kit.state.marketingData.pending),'invalid marketing data cannot overwrite last valid state');
  kit=setupMarketing(source.slice(marketingStart,marketingEnd));loadKit=kit.invoke('stats');kit.switchVenue();kit.resolve({data:{logo:'stale'}});let staleKit=false;try{await loadKit}catch{staleKit=true}check(staleKit&&!kit.state.marketingData.logo,'marketing response cannot cross venue scope');
+ const resultsStart=source.indexOf('  function marketingCount('),resultsEnd=source.indexOf('  async function marketingImage(',resultsStart);
+ const mState={marketingData:{registrations:null,qualified:'bad',confirmed_requests:0},marketingPartner:null};
+ const mk=new Function('state','e','date','button','notice',source.slice(resultsStart,resultsEnd)+'return {marketingResults,marketingPendingRows,marketingPending};')(mState,String,String,(label)=>label,String);
+ check(mk.marketingResults().includes('Da verificare')&&!mk.marketingResults().includes('Livello massimo')&&!mk.marketingResults().includes('NaN'),'unknown marketing stats do not become zero or maximum rank');
+ check(mk.marketingPendingRows({pending:[]})?.length===0,'valid empty presence list distinct from unknown');
+ check(mk.marketingPendingRows({pending:[null]})===null&&mk.marketingPendingRows({pending:[{id:'a',nickname:'x',requested_at:'bad'}]})===null,'malformed presence list fails closed');
+ const req={id:'a',nickname:'x',requested_at:'2026-12-17T10:00:00Z'};check(mk.marketingPendingRows({pending:[req,req]})===null,'duplicate presence requests fail closed');
+ check(mk.marketingPending().includes('Richieste non disponibili')&&!mk.marketingPending().includes('Nessuna richiesta in attesa'),'unavailable presence list never shows misleading empty state');
  const slotStart=source.indexOf('  function bookingFutureSlots('),slotEnd=source.indexOf('  function bookingDraftFrom(',slotStart);
  const rome=source.match(/const romeDay=.*?;\n/)?.[0];
  check(slotStart>=0&&slotEnd>slotStart&&!!rome,'slot validation helpers available');
