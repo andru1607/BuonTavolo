@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 async function run(source){
  const anchor="return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0'};";
  if(!source.includes(anchor))throw Error('Controller export changed');
- const h=source.replace(anchor,"return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0',openBookings,invalidateBookingSlots,events,changeAgendaSelection,agendaFilteredRows,loadBookingPage,merchantBookingView,openRoom,setMock:x=>{sb=x},bump:()=>{accountLoadGeneration++}};").replace(/GD\.init\(\);\s*$/,'');
+ const h=source.replace(anchor,"return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0',openBookings,invalidateBookingSlots,events,changeAgendaSelection,agendaFilteredRows,loadBookingPage,merchantBookingView,openRoom,roomAssignmentCapacity,setMock:x=>{sb=x},bump:()=>{accountLoadGeneration++}};").replace(/GD\.init\(\);\s*$/,'');
  const app={innerHTML:'',classList:{toggle(){}}},toast={textContent:''},handlers={},doc={getElementById:id=>id==='app'?app:id==='toast'?toast:null,addEventListener:(n,fn)=>handlers[n]=fn};
  const win={location:{search:'',origin:'https://buontavolo.vercel.app'},GOODDINER_PUBLIC_CONFIG:{personalReviewsEnabled:true},GoodDinerAuthUX:{emailConfirmed:()=>true},scrollTo(){}};
  new Function('window','document','setTimeout','clearTimeout',h)(win,doc,()=>0,()=>{});
@@ -87,7 +87,8 @@ async function run(source){
  const reload=setup(statusCode);let releaseReload;reload.deferReload(new Promise(r=>releaseReload=r));const during=reload.invoke('cancel','b1');reload.resolve({});await Promise.resolve();await Promise.resolve();reload.venue('v2');releaseReload();await during;
  check(reload.reloads.length===1&&!reload.notices.length&&reload.state.busy,'venue change during agenda refresh suppresses old notification');
  const afterWrite=setup(statusCode);afterWrite.deferReload(Promise.reject(Error('offline')));const saved=afterWrite.invoke('confirm','b1');afterWrite.resolve({});await saved;check(afterWrite.state.bookingPartial&&afterWrite.notices[0].includes('Operazione registrata')&&!afterWrite.state.busy,'saved booking followed by refresh failure is not reported as failed write');
- const pollCode=source.slice(source.indexOf('  let agendaPoll=null;'),source.indexOf('  async function loadBookingPage('));
+ const validationStart=source.indexOf('  function validatedBookingRows('),validationEnd=source.indexOf('\n  function ',validationStart+5);
+ const pollCode=source.slice(validationStart,validationEnd)+'\n'+source.slice(source.indexOf('  let agendaPoll=null;'),source.indexOf('  async function loadBookingPage('));
  const pollSetup=new Function('source',`
  const BOOKING_PAGE_SIZE=50,params={mode:'merchant',restaurant_id:'v1',scope:'service',day:'',status:'all',query:'',page_size:51};let accountLoadGeneration=1,venue={id:'v1'},resolve,reject,expanded=false,editing=false;
  const state={user:{id:'m1'},side:'merchant',view:'booking-merchant',bookingAgendaPanel:'service',bookingPageRequest:1,bookingPage:{params,more:false},bookings:[],busy:false};
@@ -223,6 +224,19 @@ async function run(source){
  let resolveRoom;gd.setMock({rpc:()=>new Promise(r=>resolveRoom=r)});
  const oldRoom=gd.openRoom(roomDay);gd.bump();st.roomData=null;st.roomDay='';resolveRoom({data:roomFixture});await oldRoom;
  check(st.roomData===null&&st.roomDay==='','stale room response cannot overwrite new session');
+ st.bookingAgendaPanel='service';
+ const tableData={tables:[{id:'a',active:true,seats:2},{id:'b',active:true,seats:4},{id:'inactive',active:false,seats:20}],bookings:[]},four={...b,party:4};
+ check(!gd.roomAssignmentCapacity(tableData,four,['a']).sufficient,'insufficient selected capacity detected');
+ check(gd.roomAssignmentCapacity(tableData,four,['a','b']).seats===6&&gd.roomAssignmentCapacity(tableData,four,['b']).sufficient,'combined and single-table capacity calculated');
+ for(const [booking,ids] of [[four,[]],[four,['a','a']],[four,['inactive']],[four,['unknown']],[{...four,status:'completed'},['b']],[{...four,arrived_at:b.starts_at},['b']],[{...four,party:'invalid'},['b']]]){
+  let denied=false;try{gd.roomAssignmentCapacity(tableData,booking,ids)}catch{denied=true}check(denied,'invalid room assignment rejected before server write');
+ }
+ Object.assign(st,{roomData:{...tableData,bookings:[four]},roomBooking:four.id,bookingAgendaPanel:'room',bookingSettings:{enabled:true,room_enabled:true}});
+ let writes=0;gd.setMock({rpc:async()=>{writes++;return {data:{...tableData,bookings:[four]}}}});
+ await handlers.submit({preventDefault(){},target:{id:'room-assign-form',querySelectorAll:()=>[{value:'a'}]}});
+ check(writes===0&&toast.textContent.includes('abbastanza posti'),'real form rejects insufficient capacity before RPC');
+ await handlers.submit({preventDefault(){},target:{id:'room-assign-form',querySelectorAll:()=>[{value:'b'}]}});
+ check(writes===1&&toast.textContent.includes('Tavoli assegnati'),'valid room assignment submitted once');
  st.bookingAgendaPanel='service';
  let releaseFilter;gd.setMock({rpc:()=>new Promise(r=>releaseFilter=r)});
  const staleFilter=gd.changeAgendaSelection({bookingAgendaStatus:'confirmed'});
