@@ -21,9 +21,11 @@ async function run(source){
  const last=n.state.noticeRefreshAt,partial=n.invoke();n.requests[4].resolve(null);n.requests[5].resolve({items:[{key:'fresh'}]});
  check(await partial===false&&n.state.noticePartial&&n.state.noticeRefreshAt===last&&n.state.activityNotices.items[0].key==='new','partial outage retains existing activity and last complete timestamp');
  check(n.state.bookingNotices.items[0].key==='fresh','healthy stream updates independently');
- const mark=n.invoke(true);check(n.requests[6].action==='read'&&n.requests[7].action==='notices_read','mark read uses existing RPCs');
- n.bump();n.requests[6].resolve({items:[]});n.requests[7].resolve({});await mark;
- check(n.requests.length===8&&n.state.activityNotices.items[0].key==='new','session change prevents follow-up notification RPC and update');
+ const malformed=n.invoke();n.requests[6].resolve({items:[null]});n.requests[7].resolve({items:[],reminders:{invalid:true}});
+ check(await malformed===false&&n.state.noticePartial&&n.state.bookingNotices.items[0].key==='fresh'&&n.state.activityNotices.items[0].key==='new','malformed notices preserve both previous streams');
+ const mark=n.invoke(true);check(n.requests[8].action==='read'&&n.requests[9].action==='notices_read','mark read uses existing RPCs');
+ n.bump();n.requests[8].resolve({items:[]});n.requests[9].resolve({});await mark;
+ check(n.requests.length===10&&n.state.activityNotices.items[0].key==='new','session change prevents follow-up notification RPC and update');
  {
  const routes=extract('  function activityNoticeAction(','  function activityNoticePanel(');
  const routeState={side:'customer'},route=new Function('state',routes+'return activityNoticeAction;')(routeState);
