@@ -1313,3 +1313,8 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-room-choice input{flex-shrink:0}
 .gooddiner-app .gd-room-choice:focus-within{outline:2px solid #79517e;outline-offset:2px}
 @media(max-width:380px){.gooddiner-app #room-day-form>.btn{flex:1 1 100%}}
+
+/* Service capacity and attendance. */
+.gooddiner-app .gd-room-capacity{padding:10px 12px;border-radius:var(--gd-radius-control);background:#faf7fc;border:1px solid var(--gd-depth-border);font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.gooddiner-app .gd-visit-arrived{border-inline-start:3px solid #5b8d71;padding-inline-start:10px}
+.gooddiner-app .gd-room-assignment button:disabled{opacity:.55;cursor:not-allowed}
