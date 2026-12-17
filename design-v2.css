@@ -1227,3 +1227,57 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 @media(max-width:480px){.gooddiner-app .review-rating{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.gooddiner-app .gd-booking-record .booking-actions>.btn{flex:1 1 140px}.gooddiner-app .gd-explore-filters .btn{flex:1 1 auto}}
 @media(prefers-reduced-motion:no-preference){.gooddiner-app .rating-choice span{transition:background-color .15s ease,border-color .15s ease}.gooddiner-app .gd-discovery-card [aria-pressed=true]{transition:background-color .15s ease,border-color .15s ease}}
 @media(prefers-reduced-motion:reduce){.gooddiner-app .rating-choice span,.gooddiner-app .gd-discovery-card [aria-pressed=true]{transition:none!important;animation:none!important}}
+
+
+/* GoodDiner discovery & reservations: warm neutral surfaces, original plum/lilac identity. */
+.gooddiner-app .gd-home-book-intro,.gooddiner-app .gd-explore-intro{display:grid;gap:6px;min-width:0}
+.gooddiner-app .gd-home-book-intro p,.gooddiner-app .gd-explore-intro p{margin:0;line-height:1.45}
+.gooddiner-app .gd-home-book-intro h2,.gooddiner-app .gd-explore-intro h2{margin:0;color:var(--plum);font-size:clamp(1.25rem,4vw,1.65rem);letter-spacing:-.025em}
+.gooddiner-app .gd-booking-screen .gd-explore-search{background:#fff;border:1px solid var(--gd-depth-border);box-shadow:none;padding:18px;gap:14px}
+.gooddiner-app .gd-explore-search .gd-search-field{min-height:52px;background:#faf7f5;border:1px solid #d6c6d6}
+.gooddiner-app .gd-explore-filters .gd-discovery-filter{min-height:44px;display:inline-flex;align-items:center;gap:8px;max-width:100%;border-radius:999px}
+.gooddiner-app .gd-discovery-results{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));align-items:start;gap:14px}
+.gooddiner-app .gd-discovery-result-count{grid-column:1/-1}
+.gooddiner-app .gd-booking-screen .gd-discovery-card.gd-explore-card{padding:0;gap:0;overflow:hidden;background:#fff;border-radius:var(--gd-radius-panel);box-shadow:0 3px 12px rgba(66,28,57,.06)}
+.gooddiner-app .gd-explore-cover{position:relative;min-width:0;background:#f0e7f2;overflow:hidden}
+.gooddiner-app .gd-explore-photo{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.gooddiner-app .gd-explore-cover-empty{min-height:82px;padding:12px 64px 12px 14px;display:flex;align-items:center;gap:12px;background:linear-gradient(120deg,#f0e7f2,#faf7f5);color:var(--plum);font-size:.875rem;font-weight:650}
+.gooddiner-app .gd-explore-cover-empty img{flex:none;object-fit:contain}
+.gooddiner-app .gd-explore-card .gd-explore-favorite{position:absolute;inset-block-start:10px;inset-inline-end:10px;width:44px;height:44px;min-height:44px;min-width:44px;padding:0;display:grid;place-items:center;background:#fff;color:var(--plum);border:1px solid #d7c6d7;border-radius:50%;box-shadow:0 2px 6px rgba(66,28,57,.12)}
+.gooddiner-app .gd-explore-card .gd-explore-favorite[aria-pressed=true]{background:#e5d6ef;border-color:#79517e}
+.gooddiner-app .gd-explore-card .gd-explore-favorite[aria-pressed=true] svg{fill:currentColor}
+.gooddiner-app .gd-explore-card-body,.gooddiner-app .gd-explore-title{display:grid;gap:10px;min-width:0}
+.gooddiner-app .gd-explore-card-body{padding:14px}
+.gooddiner-app .gd-explore-title{gap:4px}
+.gooddiner-app .gd-explore-title p,.gooddiner-app .gd-explore-availability,.gooddiner-app .gd-booking-unavailable{margin:0;overflow-wrap:anywhere;line-height:1.4}
+.gooddiner-app .gd-explore-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gooddiner-app .gd-verified-label{display:inline-flex;align-items:center;gap:5px;color:var(--plum);font-size:.78rem;font-weight:650}
+.gooddiner-app .gd-explore-card-actions{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));margin:0!important;gap:8px}
+.gooddiner-app .gd-explore-card-actions .btn{width:100%;min-height:48px}
+.gooddiner-app .gd-explore-availability{color:#315d45;font-size:.78rem}
+.gooddiner-app .gd-venue-hero{overflow:hidden;border-radius:var(--gd-radius-panel);background:#f0e7f2}
+.gooddiner-app .gd-venue-hero img{display:block;width:100%;max-height:420px;aspect-ratio:16/9;object-fit:cover}
+.gooddiner-app .gd-venue-public .gd-venue-gallery{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.gooddiner-app .gd-venue-public .gd-venue-actions{box-shadow:none;border:1px solid var(--gd-depth-border)}
+.gooddiner-app .gd-venue-bottom-action{background:#faf7f5;box-shadow:none}
+.gooddiner-app .gd-venue-bottom-action strong{color:var(--plum)}
+.gooddiner-app .gd-reservation-progress{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:2px 8px}
+.gooddiner-app .gd-reservation-progress span{padding:10px 8px;border-block-end:3px solid #e1d5e0;color:#625361;font-size:.78rem;line-height:1.35;overflow-wrap:anywhere}
+.gooddiner-app .gd-reservation-progress [aria-current=step]{border-color:var(--plum);color:var(--plum);font-weight:750;background:#f8f2f9;border-radius:8px 8px 0 0}
+.gooddiner-app .gd-checkout-venue{font-size:.95rem!important}
+.gooddiner-app .gd-booking-screen .gd-booking-checkout{gap:12px;padding-top:12px;border-top:1px solid #e1d5e0}
+.gooddiner-app .gd-booking-screen .gd-booking-checkout .btn{min-height:52px}
+.gooddiner-app .gd-manager-venue{color:var(--gd-copy-secondary);margin:4px 0 0;overflow-wrap:anywhere}
+.gooddiner-app .gd-manager-register{background:#fff;border-color:var(--gd-depth-border);box-shadow:none}
+.gooddiner-app .gd-manager-register>.row{flex-wrap:wrap;gap:10px}
+.gooddiner-app .gd-manager-register>.row>div{flex:1;min-width:0}
+.gooddiner-app .gd-service-record>.gd-booking-record-head{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 12px}
+.gooddiner-app .gd-service-record>.gd-booking-record-head .gd-booking-status{grid-column:2;justify-self:start}
+.gooddiner-app .gd-service-time{font-size:1.3rem;font-weight:750;color:var(--plum);font-variant-numeric:tabular-nums;line-height:1.2}
+.gooddiner-app .gd-booking-screen .gd-service-record .gd-arrival-action{order:-2}
+.gooddiner-app .gd-booking-screen .gd-service-record [data-action=booking-confirm]{order:-3}
+.gooddiner-app .gd-booking-screen .gd-service-record [data-action=booking-complete]{order:-2}
+.gooddiner-app :is(.gd-explore-favorite,.gd-explore-card-actions .btn,.gd-venue-bottom-action .btn,.gd-reservation-progress + form button):focus-visible{outline:2px solid #79517e;outline-offset:3px}
+@media(min-width:850px){.gooddiner-app .gd-venue-public .gd-venue-actions{position:sticky;top:calc(94px + env(safe-area-inset-top));z-index:2}}
+@media(max-width:380px){.gooddiner-app .gd-booking-screen .gd-explore-search{padding:14px}.gooddiner-app .gd-explore-card-body{padding:12px}.gooddiner-app .gd-service-record>.gd-booking-record-head{gap:6px 10px}.gooddiner-app .gd-service-time{font-size:1.15rem}}
+@media(prefers-reduced-motion:reduce){.gooddiner-app .gd-explore-card *{transition:none!important;animation:none!important}}
