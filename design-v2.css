@@ -1274,9 +1274,6 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-service-record>.gd-booking-record-head{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 12px}
 .gooddiner-app .gd-service-record>.gd-booking-record-head .gd-booking-status{grid-column:2;justify-self:start}
 .gooddiner-app .gd-service-time{font-size:1.3rem;font-weight:750;color:var(--plum);font-variant-numeric:tabular-nums;line-height:1.2}
-.gooddiner-app .gd-booking-screen .gd-service-record .gd-arrival-action{order:-2}
-.gooddiner-app .gd-booking-screen .gd-service-record [data-action=booking-confirm]{order:-3}
-.gooddiner-app .gd-booking-screen .gd-service-record [data-action=booking-complete]{order:-2}
 .gooddiner-app :is(.gd-explore-favorite,.gd-explore-card-actions .btn,.gd-venue-bottom-action .btn,.gd-reservation-progress + form button):focus-visible{outline:2px solid #79517e;outline-offset:3px}
 @media(min-width:850px){.gooddiner-app .gd-venue-public .gd-venue-actions{position:sticky;top:calc(94px + env(safe-area-inset-top));z-index:2}}
 @media(max-width:380px){.gooddiner-app .gd-booking-screen .gd-explore-search{padding:14px}.gooddiner-app .gd-explore-card-body{padding:12px}.gooddiner-app .gd-service-record>.gd-booking-record-head{gap:6px 10px}.gooddiner-app .gd-service-time{font-size:1.15rem}}
