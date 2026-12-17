@@ -1341,3 +1341,12 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-owned-venue-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
 .gooddiner-app .gd-owned-venue-actions .btn,.gooddiner-app .gd-owned-venue .btn,.gooddiner-app .gd-push-settings .btn{min-height:44px;white-space:normal}
 .gooddiner-app .gd-push-settings{gap:12px;min-width:0}
+
+/* Onboarding and public showcase, original GoodDiner visual identity. */
+.gooddiner-app .gd-launch-steps,.gooddiner-app .gd-showcase-editor{gap:14px;min-width:0}
+.gooddiner-app .gd-launch-steps .item{flex-wrap:wrap;gap:8px}
+.gooddiner-app .gd-launch-steps .item-main{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+.gooddiner-app .gd-launch-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px}
+.gooddiner-app .gd-launch-steps .btn,.gooddiner-app .gd-showcase-editor .btn{min-height:44px;white-space:normal}
+.gooddiner-app .gd-showcase-summary{display:grid;gap:5px;padding:12px;border:1px solid var(--gd-depth-border);border-radius:12px;background:#faf7fc;color:var(--plum)}
+.gooddiner-app .gd-showcase-editor input[type=file]{max-width:100%;min-width:0}
