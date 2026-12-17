@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 async function run(source){
  const anchor="return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0'};";
  if(!source.includes(anchor))throw Error('Controller export changed');
- const h=source.replace(anchor,"return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0',openBookings,invalidateBookingSlots,events,changeAgendaSelection,agendaFilteredRows,loadBookingPage,merchantBookingView,setMock:x=>{sb=x},bump:()=>{accountLoadGeneration++}};").replace(/GD\.init\(\);\s*$/,'');
+ const h=source.replace(anchor,"return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0',openBookings,invalidateBookingSlots,events,changeAgendaSelection,agendaFilteredRows,loadBookingPage,merchantBookingView,openRoom,setMock:x=>{sb=x},bump:()=>{accountLoadGeneration++}};").replace(/GD\.init\(\);\s*$/,'');
  const app={innerHTML:'',classList:{toggle(){}}},toast={textContent:''},handlers={},doc={getElementById:id=>id==='app'?app:id==='toast'?toast:null,addEventListener:(n,fn)=>handlers[n]=fn};
  const win={location:{search:'',origin:'https://buontavolo.vercel.app'},GOODDINER_PUBLIC_CONFIG:{personalReviewsEnabled:true},GoodDinerAuthUX:{emailConfirmed:()=>true},scrollTo(){}};
  new Function('window','document','setTimeout','clearTimeout',h)(win,doc,()=>0,()=>{});
@@ -208,6 +208,22 @@ async function run(source){
  check(st.customerBookingEdit.slots===null&&!st.busy&&toast.textContent.includes('Impossibile verificare gli orari'),'malformed modification slots do not appear as sold out');
 
  Object.assign(st,{user:{id:'m1',email:'m1@example.invalid',email_confirmed_at:'2026-01-01'},profile:{id:'m1',nickname:'Gestore',customer_code:'GD-M'},side:'merchant',restaurants:[venue],merchantLicense:{is_usable:true},view:'booking-merchant',bookingAgendaPanel:'service',bookingAgendaDay:'',bookingAgendaStatus:'pending',bookingAgendaSearch:'Altro'});gd.bump();
+ // Room date and table data must commit together, never show old tables under a new date.
+ const roomDay='2027-01-03',nextRoomDay='2027-01-04',roomFixture={tables:[{id:'t1',label:'T1',zone:'Sala',active:true,seats:2,pos_x:1,pos_y:1}],bookings:[]},newRoom={tables:[{id:'t2',label:'T2',zone:'Sala',active:true,seats:4,pos_x:1,pos_y:1}],bookings:[]};
+ Object.assign(st,{bookingSettings:{enabled:true,room_enabled:true},roomDay,roomData:roomFixture,roomBooking:'b1',roomEdit:'t1',roomMoveMode:true,bookingAgendaPanel:'room'});
+ for(const data of [null,{}, {tables:[],bookings:[{id:'foreign',restaurant_id:'v2',starts_at:b.starts_at}]},{tables:[{id:'t1'},{id:'t1'}],bookings:[]}]){
+  gd.setMock({rpc:async()=>({data})});let failed=false;try{await gd.openRoom(nextRoomDay)}catch{failed=true}
+  check(failed&&st.roomDay===roomDay&&st.roomData===roomFixture&&st.roomBooking==='b1','malformed room response preserves day, table map and selection');
+ }
+ gd.setMock({rpc:async()=>({error:{message:'OFFLINE'}})});let roomFailed=false;try{await gd.openRoom(nextRoomDay)}catch{roomFailed=true}
+ check(roomFailed&&st.roomDay===roomDay&&st.roomData===roomFixture,'room date change failure retains original date and map');
+ let requestedDay;gd.setMock({rpc:async(n,p)=>{requestedDay=p.p_payload.day;return {data:newRoom}}});
+ await gd.openRoom(nextRoomDay);
+ check(requestedDay===nextRoomDay&&st.roomDay===nextRoomDay&&st.roomData===newRoom&&st.roomBooking===null&&st.roomEdit===null&&!st.roomMoveMode,'valid date change atomically replaces room and clears old selections');
+ let resolveRoom;gd.setMock({rpc:()=>new Promise(r=>resolveRoom=r)});
+ const oldRoom=gd.openRoom(roomDay);gd.bump();st.roomData=null;st.roomDay='';resolveRoom({data:roomFixture});await oldRoom;
+ check(st.roomData===null&&st.roomDay==='','stale room response cannot overwrite new session');
+ st.bookingAgendaPanel='service';
  let releaseFilter;gd.setMock({rpc:()=>new Promise(r=>releaseFilter=r)});
  const staleFilter=gd.changeAgendaSelection({bookingAgendaStatus:'confirmed'});
  st.user={id:'m2'};gd.bump();st.bookingAgendaStatus='all';releaseFilter({error:{message:'OFFLINE'}});await staleFilter;
