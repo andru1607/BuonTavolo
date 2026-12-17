@@ -1364,3 +1364,12 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-collection-overview>.row{flex-wrap:wrap;gap:8px}
 .gooddiner-app .gd-collection-edition[data-selected=true]{border:2px solid #79517e;background:#faf7fc}
 .gooddiner-app .gd-collection-edition .btn{min-height:44px;white-space:normal}
+
+/* Service actions, review composition and reports. */
+.gooddiner-app .gd-report-panel{min-width:0;gap:14px}
+.gooddiner-app .gd-report-panel .reward-map-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gooddiner-app .gd-report-panel input[type=date]{width:100%;min-width:0;max-width:100%}
+.gooddiner-app .gd-review-compose .rating-choice{min-height:44px}
+.gooddiner-app .gd-review-compose .btn,.gooddiner-app .gd-report-panel .btn{min-height:44px;white-space:normal}
+.scanner-inner #camera-help{line-height:1.45;overflow-wrap:anywhere}
+.scanner-inner #gd-scan-token{min-height:48px;width:100%;max-width:100%;box-sizing:border-box}
