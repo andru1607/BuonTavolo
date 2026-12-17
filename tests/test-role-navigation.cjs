@@ -39,6 +39,20 @@ async function checkManagerContext(source){
   state.bookingSchedule={capacity:24,windows:'invalid'};check(api.bookingControl().includes('data-reception-state="unknown"'),'malformed windows cannot advertise active reception');
   state.bookingSchedule={capacity:24,windows:[{}]};state.bookingSettings.online_paused='false';check(api.bookingControl().includes('data-reception-state="unknown"'),'malformed booking flags shown as unverified');
   state.bookingSettings.online_paused=false;check(api.bookingControl().includes('data-reception-state="active"'),'verified reception still active');
+  const visitCode=slice('  function visitRows(','  // Filters apply only');
+  const visitState={user:{id:'u'},restaurants:[{id:'a',name:'Locale A'},{id:'a',name:'Duplicato'},{id:'b',name:'Locale B'}],reviews:[{visit_id:'v1',restaurant_id:'b',rater_id:'u',status:'foreign'},{visit_id:'v1',restaurant_id:'a',rater_id:'u',status:'published'},{visit_id:'v1',restaurant_id:'a',rater_id:'u',status:'later'}],venueReviewsMine:[{visit_id:'v1'}],merchantLicense:{is_usable:true},hasMore:{}};
+  const rows=[{id:'v1',restaurant_id:'a',status:'confirmed',guest_nickname:'Anna',guest_code:'GD1',checked_in_at:'2026-12-18T12:00Z'},{id:'v2',restaurant_id:'b',status:'confirmed',guest_nickname:'Bruno',guest_code:'GD2',checked_in_at:'2026-12-18T12:00Z'}];
+  const visitRender=new Function('state','e','date','reviewStatus','button','empty','personalReviewsEnabled','venueReviewWithinWindow',visitCode+'return visitRows;')(visitState,String,String,r=>r.status,(label)=>label,()=>'',true,()=>true);
+  const merchantHTML=visitRender(rows,true);check(merchantHTML.includes('data-review-status="published"')&&!merchantHTML.includes('data-review-status="foreign"')&&!merchantHTML.includes('data-review-status="later"'),'indexed reviews retain first matching author and venue');
+  const customerHTML=visitRender(rows,false);check(customerHTML.includes('Locale A')&&!customerHTML.includes('Duplicato')&&customerHTML.includes('Recensione inviata')&&customerHTML.includes('Recensisci il locale'),'indexed customer history preserves restaurant and review semantics');
+  const mountCode=slice('  function mountVisitRegister(','  function activityTabs('),events={},field=(id)=>({value:'',addEventListener:(k,f)=>events[id+k]=f,focus(){}}),search=field('search'),status=field('status'),day=field('day'),count={textContent:''};let redraws=0,rendered=[];
+  const result={set innerHTML(v){redraws++;rendered.push(v)}},nodes={'gd-visit-search':search,'gd-visit-status':status,'gd-visit-day':day,'gd-visit-results':result,'gd-visit-count':count};
+  const filters={customer:{query:'',status:'all',day:''},merchant:{query:'',status:'all',day:''}};
+  visitState.side='merchant';visitState.visits=rows;
+  const mountVisit=new Function('state','document','verifiedRestaurant','ownVisits','visitRegisterFilters','visitRows','empty',mountCode+'return mountVisitRegister;')(visitState,{getElementById:id=>nodes[id]},()=>({id:'a'}),()=>rows,filters,rr=>rr.map(v=>v.id).join(','),()=> 'empty');
+  mountVisit();search.value='ANNA';events.searchinput();check(rendered.at(-1)==='v1'&&count.textContent==='1 visita caricata','visit filtering remains scoped to current restaurant');
+  search.value='Ánna ';events.searchinput();check(redraws===1&&filters.merchant.query==='Ánna ','equivalent visit search avoids repaint but retains typed value');
+  status.value='unreviewed';events.statuschange();check(redraws===2&&rendered.at(-1)==='empty','review filter still updates indexed results');
   return checks;
 }
 module.exports=run;
