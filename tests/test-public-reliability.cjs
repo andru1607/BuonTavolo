@@ -153,11 +153,11 @@ async function run(source){
  art.calls[2].resolve({data:{jpeg:'CCCC'}});for(let i=0;i<5;i++)await Promise.resolve();art.state.side='merchant';i4.onload();check(i4.hidden,'role change prevents delayed artwork reveal');
  const coverCode=extract('  let merchantCoversRead=null;','  function merchantOverview(');
  const coverHarness=new Function('code',`
- let accountLoadGeneration=1,venue={id:'a'},node=null;
+ let accountLoadGeneration=1,venue={id:'a'},node=null,now=100000;const Date={now:()=>now};
  const state={user:{id:'u'},side:'merchant'},window={navigator:{onLine:true}},calls=[],document={getElementById:()=>node},verifiedRestaurant=()=>venue,metricNumber=String;
  const sb={rpc:(action,payload)=>new Promise(resolve=>calls.push({payload,resolve}))};
  const invoke=eval('(function(){'+code+';return mountMerchantCovers;})()');
- return {state,window,calls,invoke,setNode:n=>node=n,switchVenue:id=>{venue={id};accountLoadGeneration++}};
+ return {state,window,calls,invoke,setNode:n=>node=n,switchVenue:id=>{venue={id};accountLoadGeneration++},advance:ms=>now+=ms};
  `);
  const coverNode=()=>{const fields={};return {isConnected:true,fields,querySelector:id=>fields[id]??(fields[id]={textContent:''})}};
  const covers=coverHarness(coverCode),c1=coverNode(),c2=coverNode();covers.setNode(c1);const cRead=covers.invoke();c1.isConnected=false;covers.setNode(c2);const cRead2=covers.invoke();check(covers.calls.length===1,'dashboard redraw shares in-flight cover statistics');
@@ -165,6 +165,7 @@ async function run(source){
  const cRead3=covers.invoke();covers.switchVenue('b');const c3=coverNode();c2.isConnected=false;covers.setNode(c3);const cRead4=covers.invoke();check(covers.calls.length===3&&covers.calls[2].payload.p_restaurant_id==='b','new restaurant does not reuse old cover request');
  covers.calls[1].resolve({data:{total:999,month:1,presumed:0}});covers.calls[2].resolve({data:{total:5,month:2,presumed:0}});await Promise.all([cRead3,cRead4]);check(c3.fields['#gd-covers-total'].textContent==='5','stale venue statistics never overwrite active dashboard');
  covers.window.navigator.onLine=false;await covers.invoke();check(covers.calls.length===3&&c3.fields['#gd-covers-status'].textContent.includes('non disponibili'),'offline dashboard does not start another read');
+ covers.window.navigator.onLine=true;const stalledCovers=covers.invoke();covers.advance(61000);const replacementCovers=covers.invoke();check(covers.calls.length===5,'stalled dashboard read can be superseded');covers.calls[4].resolve({data:{total:8,month:4,presumed:1}});await replacementCovers;covers.calls[3].resolve({data:{total:999,month:1,presumed:0}});await stalledCovers;check(c3.fields['#gd-covers-total'].textContent==='8','older statistics cannot replace newer result on same dashboard');
  return passed;
 }
 module.exports=run;
