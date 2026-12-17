@@ -151,11 +151,11 @@ async function run(source){
  check(hCover.painted.length===1&&hCover.calls.length===4,'stale cover responses cannot paint or queue after account switch');
  const partnerStart=source.indexOf('  async function partnerRPC('),partnerEnd=source.indexOf('  function partnerBadge(',partnerStart);
  const setupPartner=new Function('code',`
- let accountLoadGeneration=1,venue={id:'a'},resolve;
+ let accountLoadGeneration=1,venueScopeGeneration=1,venue={id:'a'},resolve;
  const state={user:{id:'u'},side:'merchant',marketingPartner:{published:false},launchStatus:{published:false,online:'active'}};
- const verifiedRestaurant=()=>venue,sb={rpc:()=>new Promise(r=>resolve=r)};
+ const calls=[],verifiedRestaurant=()=>venue,sb={rpc:(action,payload)=>{calls.push(payload);return new Promise(r=>resolve=r)}};
  const invoke=eval('(function(){'+code+';return partnerRPC;})()');
- return {state,invoke,resolve:x=>resolve(x),switchVenue:()=>{venue={id:'b'};accountLoadGeneration++;}};
+ return {state,invoke,calls,resolve:x=>resolve(x),switchVenue:()=>{venue={id:'b'};accountLoadGeneration++;},bumpScope:()=>venueScopeGeneration++};
  `);
  let partner=setupPartner(source.slice(partnerStart,partnerEnd)),publish=partner.invoke('publish',{p_publish:true});
  partner.resolve({data:{published:true}});await publish;check(partner.state.marketingPartner.published&&partner.state.launchStatus.published&&partner.state.launchStatus.online==='active','publication receipt synchronizes onboarding without changing reception');
@@ -163,14 +163,16 @@ async function run(source){
  partner=setupPartner(source.slice(partnerStart,partnerEnd));publish=partner.invoke('publish',{p_publish:true});partner.switchVenue();partner.resolve({data:{published:true}});let stalePublication=false;try{await publish}catch{stalePublication=true}check(stalePublication&&!partner.state.marketingPartner.published,'late publication response cannot change another venue');
  const marketingStart=source.indexOf('  async function marketingRPC('),marketingEnd=source.indexOf('  async function marketingCustomer(',marketingStart);
  const setupMarketing=new Function('code',`
- let accountLoadGeneration=1,venue={id:'a'},resolve;
+ let accountLoadGeneration=1,venueScopeGeneration=1,venue={id:'a'},resolve;
  const state={user:{id:'u'},side:'merchant',marketingData:{pending:[]}};
- const verifiedRestaurant=()=>venue,sb={rpc:()=>new Promise(r=>resolve=r)};
+ const calls=[],verifiedRestaurant=()=>venue,sb={rpc:(action,payload)=>{calls.push(payload);return new Promise(r=>resolve=r)}};
  const invoke=eval('(function(){'+code+';return marketingRPC;})()');
- return {state,invoke,resolve:x=>resolve(x),switchVenue:()=>{venue={id:'b'};accountLoadGeneration++;}};
+ return {state,invoke,calls,resolve:x=>resolve(x),switchVenue:()=>{venue={id:'b'};accountLoadGeneration++;},bumpScope:()=>venueScopeGeneration++};
  `);
  let kit=setupMarketing(source.slice(marketingStart,marketingEnd)),loadKit=kit.invoke('stats');kit.resolve({data:null});let badKit=false;try{await loadKit}catch{badKit=true}check(badKit&&Array.isArray(kit.state.marketingData.pending),'invalid marketing data cannot overwrite last valid state');
  kit=setupMarketing(source.slice(marketingStart,marketingEnd));loadKit=kit.invoke('stats');kit.switchVenue();kit.resolve({data:{logo:'stale'}});let staleKit=false;try{await loadKit}catch{staleKit=true}check(staleKit&&!kit.state.marketingData.logo,'marketing response cannot cross venue scope');
+ partner=setupPartner(source.slice(partnerStart,partnerEnd));publish=partner.invoke('publish',{p_publish:true,p_restaurant:'foreign',p_action:'stats'});check(partner.calls[0].p_restaurant==='a'&&partner.calls[0].p_action==='publish','partner payload cannot override active venue or action');partner.bumpScope();partner.resolve({data:{published:true}});try{await publish;check(false,'stale partner scope rejected');}catch{check(!partner.state.marketingPartner.published,'stale partner scope rejected');}
+ kit=setupMarketing(source.slice(marketingStart,marketingEnd));loadKit=kit.invoke('stats',{p_restaurant:'foreign',p_action:'assets'});check(kit.calls[0].p_restaurant==='a'&&kit.calls[0].p_action==='stats','marketing payload cannot override active venue or action');kit.bumpScope();kit.resolve({data:{logo:'stale'}});try{await loadKit;check(false,'stale marketing scope rejected');}catch{check(!kit.state.marketingData.logo,'stale marketing scope rejected');}
  const resultsStart=source.indexOf('  function marketingCount('),resultsEnd=source.indexOf('  async function marketingImage(',resultsStart);
  const mState={marketingData:{registrations:null,qualified:'bad',confirmed_requests:0},marketingPartner:null};
  const mk=new Function('state','e','date','button','notice',source.slice(resultsStart,resultsEnd)+'return {marketingResults,marketingPendingRows,marketingPending};')(mState,String,String,(label)=>label,String);
