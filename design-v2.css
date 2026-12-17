@@ -1350,3 +1350,17 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-launch-steps .btn,.gooddiner-app .gd-showcase-editor .btn{min-height:44px;white-space:normal}
 .gooddiner-app .gd-showcase-summary{display:grid;gap:5px;padding:12px;border:1px solid var(--gd-depth-border);border-radius:12px;background:#faf7fc;color:var(--plum)}
 .gooddiner-app .gd-showcase-editor input[type=file]{max-width:100%;min-width:0}
+
+/* Marketing Kit, signup and collection: consistent GoodDiner controls. */
+.gooddiner-app .gd-marketing-venue{color:var(--plum);font-weight:750;overflow-wrap:anywhere}
+.gooddiner-app .gd-kit-material,.gooddiner-app .gd-kit-identity,.gooddiner-app .gd-marketing-checkins{min-width:0;gap:12px}
+.gooddiner-app .gd-kit-material .btn,.gooddiner-app .gd-kit-identity .btn,.gooddiner-app .gd-marketing-checkins .btn{min-height:44px;white-space:normal}
+.gooddiner-app .gd-kit-identity input[type=file]{max-width:100%;min-width:0}
+.gooddiner-app .gd-marketing-checkins .item{flex-wrap:wrap;gap:8px}
+.gooddiner-app .gd-signup-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0}
+.gooddiner-app .gd-signup-steps span{font-size:.76rem;line-height:1.35;padding:9px 5px;border-bottom:3px solid #e1d5e0;overflow-wrap:anywhere;color:#625361}
+.gooddiner-app .gd-signup-steps [aria-current=step]{font-weight:750;color:#421c39;border-color:#79517e;background:#faf7fc}
+.gooddiner-app .gd-collection-overview{border:1px solid var(--gd-depth-border);box-shadow:none}
+.gooddiner-app .gd-collection-overview>.row{flex-wrap:wrap;gap:8px}
+.gooddiner-app .gd-collection-edition[data-selected=true]{border:2px solid #79517e;background:#faf7fc}
+.gooddiner-app .gd-collection-edition .btn{min-height:44px;white-space:normal}
