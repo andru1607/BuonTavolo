@@ -6,8 +6,8 @@ async function checkManagerContext(source){
   const slice=(a,b)=>{const start=source.indexOf(a),end=source.indexOf(b,start);if(start<0||end<=start)throw Error('Missing source: '+a);return source.slice(start,end)};
   const state={user:{id:'u'},side:'merchant',view:'marketing',section:'merchant',partnerLedger:{prior:true},onlineWait:[]};
   let venue={id:'a'};const pending=[],calls=[],sb={rpc:(name,args)=>{calls.push({name,args});return new Promise(resolve=>pending.push(resolve))}};
-  const code=slice('  function validDiscoveryRows(','  function discoveryResults(')+slice('  async function registerRPC(','  const bookingSources=')+slice('  async function insightRPC(','  function onlineWaitView(')+slice('  async function rewardsLedgerRPC(','  function partnerLedgerView(')+slice('  let partnerDirectoryRequest=0;','  async function venueReviewRPC(');
-  const api=new Function('state','sb','verifiedRestaurant','setView','let accountLoadGeneration=0,venueScopeGeneration=0;'+code+'return {registerRPC,insightRPC,rewardsLedgerRPC,openPartnerDirectory,validWaitRows,activeOnlineWait,bumpVenue:()=>venueScopeGeneration++,bumpAccount:()=>accountLoadGeneration++};')(state,sb,()=>venue,v=>{state.view=v});
+  const code=slice('  async function bookingRPC(','  const bookingInstant=')+slice('  async function scheduleRPC(','  const romeDay=')+slice('  async function roomRPC(','  async function openRoom(')+slice('  function locationContext(','  function locationCandidates(')+slice('  function validNoticeStream(','  async function refreshNoticeCenter(')+slice('  function marketingCount(','  function marketingResults(')+slice('  function notificationCount(','  function notificationBell(')+slice('  function bookingControl(','  async function changeBookingControl(')+slice('  function validDiscoveryRows(','  function discoveryResults(')+slice('  async function registerRPC(','  const bookingSources=')+slice('  async function insightRPC(','  function onlineWaitView(')+slice('  async function rewardsLedgerRPC(','  function partnerLedgerView(')+slice('  let partnerDirectoryRequest=0;','  async function venueReviewRPC(');
+  const api=new Function('state','sb','verifiedRestaurant','setView','button','romeDay','let accountLoadGeneration=0,venueScopeGeneration=0;'+code+'return {bookingRPC,scheduleRPC,roomRPC,locationContext,validNoticeStream,notificationCount,bookingControl,registerRPC,insightRPC,rewardsLedgerRPC,openPartnerDirectory,validWaitRows,activeOnlineWait,bumpVenue:()=>venueScopeGeneration++,bumpAccount:()=>accountLoadGeneration++};')(state,sb,()=>venue,v=>{state.view=v},label=>label,()=> '2026-12-18');
   const now=Date.parse('2026-12-18T12:00Z'),row={id:'w',status:'offered',restaurant_id:'a',offered_at:'2026-12-18T20:00Z',offer_expires_at:'2026-12-18T13:00Z'};
   check(api.validWaitRows([])!==null&&api.validWaitRows(null)===null&&api.validWaitRows([null])===null&&api.validWaitRows([row,row])===null&&api.validWaitRows([{id:' '}])===null,'waiting list invalid and duplicate rows rejected');
   state.onlineWait=[row];check(api.activeOnlineWait('w',true)===row&&api.activeOnlineWait('missing',true)===null,'merchant wait actions require current row');
@@ -21,6 +21,24 @@ async function checkManagerContext(source){
   const first=api.openPartnerDirectory('old'),second=api.openPartnerDirectory('new');pending.pop()({data:[{id:'v',name:'New'},{id:'x',name:'Hidden',published:false}]});await second;pending.shift()({data:[{id:'o',name:'Old'}]});await first;check(state.partnerDirectory.length===1&&state.partnerDirectory[0].id==='v'&&state.partnerQuery==='new','latest directory search wins and hidden row excluded');
   p=api.openPartnerDirectory('duplicate').then(()=>false,()=>true);pending.shift()({data:[{id:'v',name:'V'},{id:'v',name:'V'}]});check(await p&&state.partnerQuery==='new','duplicate directory response rejected');
   p=api.openPartnerDirectory('leave');state.view='app';pending.shift()({data:[{id:'v',name:'V'}]});await p;check(state.view==='app'&&state.partnerQuery==='new','directory response cannot reopen after navigation');
+
+  state.side='merchant';venue={id:'a'};
+  const before=calls.length;
+  check(await api.bookingRPC('settings_get',{restaurant_id:'b'}).then(()=>false,()=>true)&&calls.length===before,'booking settings reject foreign venue before RPC');
+  check(await api.scheduleRPC('schedule_get',{restaurant_id:'b'}).then(()=>false,()=>true)&&calls.length===before,'schedule rejects foreign venue before RPC');
+  p=api.bookingRPC('settings_get',{restaurant_id:'a'}).then(()=>false,()=>true);api.bumpVenue();pending.shift()({data:{enabled:true}});check(await p,'booking settings response rejected after venue change');
+  p=api.scheduleRPC('schedule_get',{restaurant_id:'a'}).then(()=>false,()=>true);api.bumpVenue();pending.shift()({data:{capacity:24}});check(await p,'schedule response rejected after venue change');
+  state.roomDay='2026-12-18';p=api.roomRPC('list',{restaurant_id:'b'}).then(()=>false,()=>true);check(calls.at(-1).args.p_payload.restaurant_id==='a','room payload pinned to active venue');api.bumpVenue();pending.shift()({data:{tables:[],bookings:[]}});check(await p,'room response rejected after venue change');
+  const currentLocation=api.locationContext();api.bumpVenue();check(!currentLocation(),'location callback rejected after venue generation change');
+  state.side='customer';p=api.bookingRPC('catalog').then(()=>false,()=>true);api.bumpAccount();pending.shift()({data:[]});check(await p,'customer booking result rejected after session change');
+  p=api.scheduleRPC('slots',{restaurant_id:'b'});pending.shift()({data:[]});check(Array.isArray(await p),'customer can request another restaurant availability');
+  check(api.validNoticeStream({items:[{key:'a'}],unread:1})&&!api.validNoticeStream({items:[{key:'a'},{key:'a'}],unread:2}),'duplicate notification keys rejected');
+  check([true,-1,1.5,'NaN','',Infinity].every(unread=>!api.validNoticeStream({items:[],unread})),'invalid notification counts rejected');
+  state.activityNotices={items:[],unread:true};state.bookingNotices={items:[],unread:'3'};check(api.notificationCount()===3,'invalid count cannot create phantom unread badge');
+  state.side='merchant';state.merchantLicense={is_usable:true};state.bookingSettings={enabled:true,online_paused:false};state.bookingSchedule={capacity:true,windows:[{}]};check(api.bookingControl().includes('data-reception-state="unknown"'),'boolean capacity cannot advertise active booking reception');
+  state.bookingSchedule={capacity:24,windows:'invalid'};check(api.bookingControl().includes('data-reception-state="unknown"'),'malformed windows cannot advertise active reception');
+  state.bookingSchedule={capacity:24,windows:[{}]};state.bookingSettings.online_paused='false';check(api.bookingControl().includes('data-reception-state="unknown"'),'malformed booking flags shown as unverified');
+  state.bookingSettings.online_paused=false;check(api.bookingControl().includes('data-reception-state="active"'),'verified reception still active');
   return checks;
 }
 module.exports=run;
