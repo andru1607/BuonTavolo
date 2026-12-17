@@ -53,6 +53,15 @@ function run(source){
  const mountSearch=new Function('state','document','discoverySearchText','disconnectDiscoveryCovers','clearDiscoveryMap','bookingCatalogRows','mountDiscoveryCovers','mountDiscoveryMap',mount+'return mountBookingSearch;')(searchState,{getElementById:id=>id==='gd-booking-search'?input:id==='gd-booking-results'?out:null},v=>foldSearch(v).replace(/[^a-z0-9]+/g,' ').trim(),()=>{},()=>{},()=>{rebuilds++;return 'results'},()=>{},()=>{});
  mountSearch();input.value='TRATTORÍA  ';listeners.input();check(rebuilds===0&&searchState.bookingQuery===input.value,'equivalent search preserves DOM and stores typed text');
  input.value='Trattoria Garda';listeners.input();check(rebuilds===1,'meaningful search updates results once');
+ const status={textContent:''},focusCalls=[],search={value:'Garda',addEventListener:(k,f)=>listeners[k]=f,focus:o=>focusCalls.push(['search',o])},countNode={textContent:'2 ristoranti'},resultList={innerHTML:'',querySelector:()=>countNode};let card={querySelector:()=>({focus:o=>focusCalls.push(['favorite',o])})};
+ const doc={getElementById:id=>({'gd-booking-search':search,'gd-booking-results':resultList,'gd-discovery-announcement':status,'gd-discovery-place-a':card})[id]||null};
+ const bindMount=new Function('state','document','discoverySearchText','disconnectDiscoveryCovers','clearDiscoveryMap','bookingCatalogRows','mountDiscoveryCovers','mountDiscoveryMap',mount+'return mountBookingSearch;')(searchState,doc,v=>foldSearch(v),()=>{},()=>{},()=>{countNode.textContent='1 ristorante';return 'filtered'},()=>{},()=>{});
+ bindMount();check(status.textContent==='2 ristoranti nei risultati caricati','screen reader receives only compact result count');
+ search.value='Garda';listeners.input();check(status.textContent==='1 ristorante nei risultati caricati','search updates the separate status region');
+ const focusCode=source.slice(source.indexOf('  function focusDiscoveryFavorite('),source.indexOf('  function mountBookingSearch('));
+ const favoriteFocus=new Function('document',focusCode+'return focusDiscoveryFavorite;')(doc);favoriteFocus('a');check(focusCalls.at(-1)[0]==='favorite'&&focusCalls.at(-1)[1].preventScroll===true,'favorite retains focus without scrolling');
+ card=null;favoriteFocus('a');check(focusCalls.at(-1)[0]==='search','removed favorite returns focus to search');
+ check(source.includes('id="gd-discovery-announcement" class="gd-screen-reader-status" role="status"')&&!source.includes('class="gd-discovery-results" aria-live='),'full result list is not a live region');
  return passed;
 }
 module.exports=run;
