@@ -158,6 +158,16 @@ async function run(source){
  partner.resolve({data:{published:true}});await publish;check(partner.state.marketingPartner.published&&partner.state.launchStatus.published&&partner.state.launchStatus.online==='active','publication receipt synchronizes onboarding without changing reception');
  partner=setupPartner(source.slice(partnerStart,partnerEnd));publish=partner.invoke('publish',{p_publish:true});partner.resolve({data:{published:false}});let rejectedPublication=false;try{await publish}catch{rejectedPublication=true}check(rejectedPublication&&!partner.state.marketingPartner.published,'mismatched publication response never reports success');
  partner=setupPartner(source.slice(partnerStart,partnerEnd));publish=partner.invoke('publish',{p_publish:true});partner.switchVenue();partner.resolve({data:{published:true}});let stalePublication=false;try{await publish}catch{stalePublication=true}check(stalePublication&&!partner.state.marketingPartner.published,'late publication response cannot change another venue');
+ const marketingStart=source.indexOf('  async function marketingRPC('),marketingEnd=source.indexOf('  async function marketingCustomer(',marketingStart);
+ const setupMarketing=new Function('code',`
+ let accountLoadGeneration=1,venue={id:'a'},resolve;
+ const state={user:{id:'u'},side:'merchant',marketingData:{pending:[]}};
+ const verifiedRestaurant=()=>venue,sb={rpc:()=>new Promise(r=>resolve=r)};
+ const invoke=eval('(function(){'+code+';return marketingRPC;})()');
+ return {state,invoke,resolve:x=>resolve(x),switchVenue:()=>{venue={id:'b'};accountLoadGeneration++;}};
+ `);
+ let kit=setupMarketing(source.slice(marketingStart,marketingEnd)),loadKit=kit.invoke('stats');kit.resolve({data:null});let badKit=false;try{await loadKit}catch{badKit=true}check(badKit&&Array.isArray(kit.state.marketingData.pending),'invalid marketing data cannot overwrite last valid state');
+ kit=setupMarketing(source.slice(marketingStart,marketingEnd));loadKit=kit.invoke('stats');kit.switchVenue();kit.resolve({data:{logo:'stale'}});let staleKit=false;try{await loadKit}catch{staleKit=true}check(staleKit&&!kit.state.marketingData.logo,'marketing response cannot cross venue scope');
  const slotStart=source.indexOf('  function bookingFutureSlots('),slotEnd=source.indexOf('  function bookingDraftFrom(',slotStart);
  const rome=source.match(/const romeDay=.*?;\n/)?.[0];
  check(slotStart>=0&&slotEnd>slotStart&&!!rome,'slot validation helpers available');
