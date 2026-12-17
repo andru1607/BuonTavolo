@@ -146,6 +146,18 @@ async function run(source){
  check(hCover.painted.length===1&&hCover.calls.length===4,'unpublished cover keeps brand fallback');
  hCover.bump();hCover.state.user={id:'u2'};hCover.api.resetDiscoveryCovers();hCover.calls[2].resolve({id:'c',published:true,photos:['data:image/jpeg;base64,/9j/CCCC']});hCover.calls[3].resolve({id:'d',published:true,photos:['data:image/jpeg;base64,/9j/DDDD']});await Promise.resolve();await Promise.resolve();
  check(hCover.painted.length===1&&hCover.calls.length===4,'stale cover responses cannot paint or queue after account switch');
+ const partnerStart=source.indexOf('  async function partnerRPC('),partnerEnd=source.indexOf('  function partnerBadge(',partnerStart);
+ const setupPartner=new Function('code',`
+ let accountLoadGeneration=1,venue={id:'a'},resolve;
+ const state={user:{id:'u'},side:'merchant',marketingPartner:{published:false},launchStatus:{published:false,online:'active'}};
+ const verifiedRestaurant=()=>venue,sb={rpc:()=>new Promise(r=>resolve=r)};
+ const invoke=eval('(function(){'+code+';return partnerRPC;})()');
+ return {state,invoke,resolve:x=>resolve(x),switchVenue:()=>{venue={id:'b'};accountLoadGeneration++;}};
+ `);
+ let partner=setupPartner(source.slice(partnerStart,partnerEnd)),publish=partner.invoke('publish',{p_publish:true});
+ partner.resolve({data:{published:true}});await publish;check(partner.state.marketingPartner.published&&partner.state.launchStatus.published&&partner.state.launchStatus.online==='active','publication receipt synchronizes onboarding without changing reception');
+ partner=setupPartner(source.slice(partnerStart,partnerEnd));publish=partner.invoke('publish',{p_publish:true});partner.resolve({data:{published:false}});let rejectedPublication=false;try{await publish}catch{rejectedPublication=true}check(rejectedPublication&&!partner.state.marketingPartner.published,'mismatched publication response never reports success');
+ partner=setupPartner(source.slice(partnerStart,partnerEnd));publish=partner.invoke('publish',{p_publish:true});partner.switchVenue();partner.resolve({data:{published:true}});let stalePublication=false;try{await publish}catch{stalePublication=true}check(stalePublication&&!partner.state.marketingPartner.published,'late publication response cannot change another venue');
  const slotStart=source.indexOf('  function bookingFutureSlots('),slotEnd=source.indexOf('  function bookingDraftFrom(',slotStart);
  const rome=source.match(/const romeDay=.*?;\n/)?.[0];
  check(slotStart>=0&&slotEnd>slotStart&&!!rome,'slot validation helpers available');
