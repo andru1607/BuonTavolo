@@ -1292,3 +1292,11 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-home-collection{border-color:var(--gd-depth-border);background:#fff;gap:12px}
 .gooddiner-app .gd-home-collection-actions .btn{min-height:44px;white-space:normal}
 @media(max-width:380px){.gooddiner-app .gd-booking-notice-screen .item .btn{flex:1 1 100%}}
+
+/* Reception state: text first, no reliance on color alone. */
+.gooddiner-app .gd-reception{min-width:0;gap:12px;flex-wrap:wrap}
+.gooddiner-app .gd-reception>div{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.gooddiner-app .gd-reception .gd-control-btn{min-height:44px;max-width:100%;white-space:normal}
+.gooddiner-app .gd-reception[data-reception-state=active]{border-inline-start:4px solid #5b8d71}
+.gooddiner-app .gd-reception[data-reception-state=paused],.gooddiner-app .gd-reception[data-reception-state=setup]{border-inline-start:4px solid #b88449}
+.gooddiner-app .gd-reception[data-reception-state=unknown],.gooddiner-app .gd-reception[data-reception-state=disabled]{border-inline-start:4px solid #9a8396}
