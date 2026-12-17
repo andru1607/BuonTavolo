@@ -8,7 +8,7 @@ function run(source){
  const esc=x=>String(x??'').replace(/[<>&"']/g,'_');
  const foldSearch=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('it-IT').trim();
  const button=(label,action,cls,attrs)=>'<button data-action="'+action+'" '+attrs+'>'+label+'</button>';
- const render=new Function('state','e','foldSearch','button','notice','empty','svg','rewardsEnabled','venueImages',source.slice(i,j)+'return bookingCatalogRows;')(state,esc,foldSearch,button,x=>x,(a,b)=>a+' '+b,()=>'',false,()=>[]);
+ const helpers=new Function('state','e','foldSearch','button','notice','empty','svg','rewardsEnabled','venueImages',source.slice(i,j)+'return {bookingCatalogRows,discoveryMapPoints,discoveryResults,discoveryCities};')(state,esc,foldSearch,button,x=>x,(a,b)=>a+' '+b,()=>'',false,()=>[]);const render=helpers.bookingCatalogRows;
  const a={id:'a',name:'Trattoría A',city:'Garda',booking_available:true},b={id:'b',name:'Locale B',city:'Verona',booking_available:true};
  state.discoveryDirectory=[a,b];state.bookingCatalog=[a];
  let html=render('');
@@ -23,7 +23,12 @@ function run(source){
  state.bookingOnly=true;check(render('').includes('Impossibile caricare'),'bookable-only outage displays retry guidance');
  state.bookingOnly=false;state.bookingCatalogUnavailable=false;state.bookingCatalog=[{id:'c',name:'Locale C',city:'Affi'}];html=render('Affi');check(html.includes('data-action="booking-select"')&&!html.includes('data-action="venue-page-open"'),'catalog-only venue can be booked without fabricated public card');
  state.bookingCatalog=[null,{id:'',name:'Invalid'},a];state.discoveryDirectory=[null,{},b];html=render('');check(html.includes('Trattoría A')&&html.includes('Locale B')&&!html.includes('Invalid'),'malformed catalog rows do not break discovery');
- state.bookingCatalog=[];state.discoveryDirectory=[];state.discoveryDirectoryUnavailable=true;check(render('').includes('Ricerca non disponibile'),'directory failure distinguished from empty results');
+ state.bookingCatalogUnavailable=false;state.bookingCatalog=[{...a,latitude:44,longitude:10}];state.discoveryDirectory=[{...a,latitude:45.5,longitude:10.7},{...b,latitude:'',longitude:11}];state.bookingCity='garda';html=render('');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'city selector combines with discovery filters');check(helpers.discoveryCities().length===2,'city choices derived from loaded results');
+ state.discoveryMapOpen=true;html=render('');check(html.includes('1 di 1')&&html.includes('gd-discovery-map-canvas')&&html.includes('Cerca su Maps'),'general map uses public location and independent external search');
+ check(helpers.discoveryMapPoints(helpers.discoveryResults(''))[0].latitude===45.5,'catalog coordinates cannot override public location');
+ state.bookingCity='';state.discoveryDirectory=[{...a,latitude:45.5,longitude:10.7,published:false},{...b,latitude:0,longitude:0}];html=render('');check(!html.includes('gd-discovery-map-canvas')&&html.includes('Nessuna posizione pubblica'),'unpublished and invalid coordinates never produce map pins');
+ state.discoveryDirectory=[{...a,latitude:45,longitude:10},{...a,latitude:46,longitude:11}];check(helpers.discoveryMapPoints(helpers.discoveryResults('')).length===0,'ambiguous duplicate locations excluded');
+ state.discoveryMapOpen=false;state.bookingCatalog=[];state.discoveryDirectory=[];state.discoveryDirectoryUnavailable=true;check(render('').includes('Ricerca non disponibile'),'directory failure distinguished from empty results');
  state.discoveryDirectoryUnavailable=false;check(render('').includes('Nessun ristorante trovato'),'successful empty search remains distinct');
  const start=source.indexOf("if(name==='booking-select'){if(state.side!=='customer'"),end=source.indexOf("if(name==='booking-no_show'",start);
  if(start<0||end<=start)throw Error('Missing guarded selection');
