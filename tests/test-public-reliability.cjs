@@ -10,9 +10,9 @@ async function run(source){
  const requests=[],sb={},badges=[];
  const activityNoticeRPC=(action,keys)=>new Promise(resolve=>requests.push({type:'activity',action,keys,resolve}));
  const scheduleRPC=action=>new Promise(resolve=>requests.push({type:'booking',action,resolve}));
- const updateNoticeBadge=()=>badges.push(1);
+ const updateNoticeBadge=()=>badges.push(1),renders=[],render=()=>renders.push(1);
  const invoke=eval('(function(){'+code+';return refreshNoticeCenter;})()');
- return {state,requests,badges,invoke,bump:()=>accountLoadGeneration++};
+ return {state,requests,badges,renders,invoke,bump:()=>accountLoadGeneration++};
  `);
  const n=noticeHarness(notice),older=n.invoke(),newer=n.invoke();
  n.requests[2].resolve({items:[{key:'new'}],unread:1});n.requests[3].resolve({items:[],unread:0});check(await newer===true,'latest notifications loaded');
@@ -26,6 +26,7 @@ async function run(source){
  const mark=n.invoke(true);check(n.requests[8].action==='read'&&n.requests[9].action==='notices_read','mark read uses existing RPCs');
  n.bump();n.requests[8].resolve({items:[]});n.requests[9].resolve({});await mark;
  check(n.requests.length===10&&n.state.activityNotices.items[0].key==='new','session change prevents follow-up notification RPC and update');
+ n.state.view='booking-notices';const visible=n.invoke();n.requests[10].resolve({items:[]});n.requests[11].resolve({items:[]});await visible;check(n.renders.length===1,'open notification screen refreshes along with badge');n.state.busy=true;const busyRefresh=n.invoke();n.requests[12].resolve({items:[]});n.requests[13].resolve({items:[]});await busyRefresh;check(n.renders.length===1,'background refresh does not interrupt busy operation');
  {
  const routes=extract('  function activityNoticeAction(','  function activityNoticePanel(');
  const routeState={side:'customer'},route=new Function('state',routes+'return activityNoticeAction;')(routeState);
