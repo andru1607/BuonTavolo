@@ -189,6 +189,22 @@ async function run(source){
  const percentStart=source.indexOf('  function reportPercent('),percentEnd=source.indexOf('  function validReportRange(',percentStart),countStart=source.indexOf('  function marketingCount('),countEnd=source.indexOf('  function marketingResults(',countStart);
  const percent=new Function(source.slice(countStart,countEnd)+source.slice(percentStart,percentEnd)+'return reportPercent;')();
  check(percent(false,10)==='—'&&percent(' ',10)==='—'&&percent(11,10)==='—'&&percent(0,10)!=='—','report rates reject invalid values without mislabeling zero');
+
+ {
+ const acceptStart=source.indexOf("if(form.id.startsWith('online-accept-'))"),acceptEnd=source.indexOf("if(form.id==='register-auto-form')",acceptStart);
+ const acceptCode=source.slice(acceptStart,acceptEnd);
+ const acceptHarness=new Function('code',`
+ let accountLoadGeneration=1,answer={status:'confirmed'},failure=false,swap=false;
+ const state={user:{id:'u'},side:'customer',bookingCatalog:[],onlineWait:[{id:'w'}],customerBookingTab:'wait'},messages=[],calls=[];
+ const form={id:'online-accept-w',dataset:{id:'w'},elements:{}},activeOnlineWait=()=>({restaurant_id:'a'}),ownVouchers=()=>[],render=()=>{},toast=m=>messages.push(m);
+ const insightRPC=async(action,payload)=>{calls.push({action,payload});return answer;},refresh=async()=>{accountLoadGeneration++;if(swap)state.user={id:'other'};},openBookings=async()=>{if(failure)throw Error('offline');};
+ const invoke=eval('(async function(){'+code+'})');
+ return {state,invoke,messages,calls,answer:v=>answer=v,failure:()=>failure=true,swap:()=>swap=true};
+ `);
+ const accepted=acceptHarness(acceptCode);accepted.failure();await accepted.invoke();check(accepted.calls.length===1&&accepted.state.onlineWait===null&&accepted.state.bookingPartial&&accepted.messages[0].includes('Non ripetere'),'accepted wait offer with failed refresh avoids duplicate acceptance');
+ const uncertain=acceptHarness(acceptCode);uncertain.answer(null);await uncertain.invoke();check(uncertain.messages[0].includes('non verificato')&&uncertain.state.customerBookingTab==='history','missing wait acceptance receipt never claims confirmation');
+ const swapped=acceptHarness(acceptCode);swapped.swap();await swapped.invoke();check(!swapped.messages.length,'wait acceptance does not show success to different account');
+ }
  const claimStart=source.indexOf('  function validateDinerPassToken('),claimEnd=source.indexOf('  async function voidVisit(',claimStart);
  const setupClaim=new Function('code',`
  let accountLoadGeneration=1,venueScopeGeneration=1,reputationSharingEnabled=true,reputationTimer;
