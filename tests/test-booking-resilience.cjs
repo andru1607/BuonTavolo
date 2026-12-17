@@ -120,6 +120,32 @@ async function run(source){
  const off=pollSetup(pollCode),offRequest=off.invoke();off.reject(Error('offline'));await offRequest;check(off.status.textContent.includes('non riuscito'),'offline keeps previous rows');
  const editing=pollSetup(pollCode);editing.state.registerForm=true;await editing.invoke();check(!editing.calls.length,'manual register form blocks polling');editing.state.registerForm=false;editing.state.bookings=Array.from({length:51},(_,i)=>({...row,id:String(i)}));await editing.invoke();check(!editing.calls.length,'expanded history protected from polling');
  // Validate actual slot filtering against the Rome calendar and invalidation on edits.
+ // A browser-like observer harness exercises the actual lazy cover queue, not merely the renderer.
+ const coverStart=source.indexOf('  let discoveryCoverScope='),coverEnd=source.indexOf('  function clearDiscoveryMap(',coverStart);
+ check(coverStart>=0&&coverEnd>coverStart,'lazy cover controller available');
+ const coverHarness=new Function('code',`
+ let accountLoadGeneration=1,sb={};
+ const state={user:{id:'u1'},side:'customer',view:'booking-customer',customerBookingTab:'discover',bookingVenue:null,discoveryDirectory:['a','b','c','d'].map(id=>({id,name:'Locale '+id}))};
+ const calls=[],observers=[],painted=[],nodes=state.discoveryDirectory.map(r=>({dataset:{gdCover:r.id},isConnected:true,replaceWith(img){this.isConnected=false;painted.push({id:r.id,src:img.src});}}));
+ const out={querySelectorAll:()=>nodes};
+ const document={getElementById:id=>({querySelector:()=>nodes.find(n=>'gd-discovery-place-'+n.dataset.gdCover===id)}),createElement:()=>({addEventListener(n,f){this.load=f;},set src(v){this.value=v;this.load?.();},get src(){return this.value;}})};
+ const window={IntersectionObserver:class{constructor(cb){this.cb=cb;this.nodes=[];observers.push(this);}observe(n){this.nodes.push(n);}unobserve(){}disconnect(){}show(){this.cb(this.nodes.map(target=>({target,isIntersecting:true})));}}};
+ const discoveryPublicIndex=rows=>new Map(rows.map(x=>[x.id,x]));
+ const discoveryCoverFromPage=(page,id)=>page?.id===id&&page.published===true?page.photos[0]:'';
+ const venuePageRPC=(id,action)=>new Promise(resolve=>calls.push({id,action,resolve}));
+ const api=eval('(function(){'+code+';return {mountDiscoveryCovers,resetDiscoveryCovers};})()');
+ return {state,calls,observers,painted,out,api,bump:()=>accountLoadGeneration++};
+ `)(source.slice(coverStart,coverEnd));
+ const hCover=coverHarness;
+ hCover.api.mountDiscoveryCovers(hCover.out);check(hCover.calls.length===0,'no editorial downloads before cards become visible');
+ hCover.observers[0].show();check(hCover.calls.length===2&&hCover.calls.every(x=>x.action==='read'),'at most two authorized cover reads in flight');
+ hCover.observers[0].show();check(hCover.calls.length===2,'duplicate observer events do not duplicate requests');
+ hCover.calls[0].resolve({id:'a',published:true,photos:['data:image/jpeg;base64,/9j/AAAA']});await Promise.resolve();await Promise.resolve();
+ check(hCover.painted.length===1&&hCover.painted[0].id==='a'&&hCover.calls.length===3,'published cover painted and next request queued');
+ hCover.calls[1].resolve({id:'b',published:false,photos:['data:image/jpeg;base64,/9j/BBBB']});await Promise.resolve();await Promise.resolve();
+ check(hCover.painted.length===1&&hCover.calls.length===4,'unpublished cover keeps brand fallback');
+ hCover.bump();hCover.state.user={id:'u2'};hCover.api.resetDiscoveryCovers();hCover.calls[2].resolve({id:'c',published:true,photos:['data:image/jpeg;base64,/9j/CCCC']});hCover.calls[3].resolve({id:'d',published:true,photos:['data:image/jpeg;base64,/9j/DDDD']});await Promise.resolve();await Promise.resolve();
+ check(hCover.painted.length===1&&hCover.calls.length===4,'stale cover responses cannot paint or queue after account switch');
  const slotStart=source.indexOf('  function bookingFutureSlots('),slotEnd=source.indexOf('  function bookingDraftFrom(',slotStart);
  const rome=source.match(/const romeDay=.*?;\n/)?.[0];
  check(slotStart>=0&&slotEnd>slotStart&&!!rome,'slot validation helpers available');
