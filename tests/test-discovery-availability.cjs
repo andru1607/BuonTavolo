@@ -8,7 +8,7 @@ function run(source){
  const esc=x=>String(x??'').replace(/[<>&"']/g,'_');
  const foldSearch=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('it-IT').trim();
  const button=(label,action,cls,attrs)=>'<button data-action="'+action+'" '+attrs+'>'+label+'</button>';
- const helpers=new Function('state','e','foldSearch','button','notice','empty','svg','rewardsEnabled','venueImages',source.slice(i,j)+'return {bookingCatalogRows,discoveryMapPoints,discoveryResults,discoveryCities};')(state,esc,foldSearch,button,x=>x,(a,b)=>a+' '+b,()=>'',false,()=>[]);const render=helpers.bookingCatalogRows;
+ const helpers=new Function('state','e','foldSearch','button','notice','empty','svg','rewardsEnabled','venueImages',source.slice(i,j)+'return {bookingCatalogRows,discoveryMapPoints,discoveryResults,discoveryCities,discoveryPublicIndex,discoveryCoverFromPage};')(state,esc,foldSearch,button,x=>x,(a,b)=>a+' '+b,()=>'',false,x=>Array.isArray(x?.photos)?x.photos.filter(p=>typeof p==='string'&&p.startsWith('data:image/jpeg;base64,/9j/')):[]);const render=helpers.bookingCatalogRows;
  const a={id:'a',name:'Trattoría A',city:'Garda',booking_available:true},b={id:'b',name:'Locale B',city:'Verona',booking_available:true};
  state.discoveryDirectory=[a,b];state.bookingCatalog=[a];
  let html=render('');
@@ -28,6 +28,10 @@ function run(source){
  check(helpers.discoveryMapPoints(helpers.discoveryResults(''))[0].latitude===45.5,'catalog coordinates cannot override public location');
  state.bookingCity='';state.discoveryDirectory=[{...a,latitude:45.5,longitude:10.7,published:false},{...b,latitude:0,longitude:0}];html=render('');check(!html.includes('gd-discovery-map-canvas')&&html.includes('Nessuna posizione pubblica'),'unpublished and invalid coordinates never produce map pins');
  state.discoveryDirectory=[{...a,latitude:45,longitude:10},{...a,latitude:46,longitude:11}];check(helpers.discoveryMapPoints(helpers.discoveryResults('')).length===0,'ambiguous duplicate locations excluded');
+ check(helpers.discoveryPublicIndex(state.discoveryDirectory).size===0,'duplicate public IDs excluded from cover lookup');const photo='data:image/jpeg;base64,/9j/AAAA';
+ check(helpers.discoveryCoverFromPage({id:'a',published:true,photos:[photo]},'a')===photo,'read-only published detail returns authentic cover');
+ check(helpers.discoveryCoverFromPage({id:'b',published:true,photos:[photo]},'a')===''&&helpers.discoveryCoverFromPage({id:'a',published:false,photos:[photo]},'a')===''&&helpers.discoveryCoverFromPage({id:'a',photos:[photo]},'a')==='','wrong, unpublished and unknown details cannot supply cover');
+ state.discoveryDirectory=[a];state.bookingCatalog=[a];check(render('').includes('data-gd-cover=')&&render('').includes('GoodDiner'),'directory without photos has bounded lazy cover placeholder');
  state.discoveryMapOpen=false;state.bookingCatalog=[];state.discoveryDirectory=[];state.discoveryDirectoryUnavailable=true;check(render('').includes('Ricerca non disponibile'),'directory failure distinguished from empty results');
  state.discoveryDirectoryUnavailable=false;check(render('').includes('Nessun ristorante trovato'),'successful empty search remains distinct');
  const start=source.indexOf("if(name==='booking-select'){if(state.side!=='customer'"),end=source.indexOf("if(name==='booking-no_show'",start);
