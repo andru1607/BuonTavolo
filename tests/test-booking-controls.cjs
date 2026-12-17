@@ -9,6 +9,11 @@ function run(source,qr){
  click('booking-merchant');const before=gd.state.bookings.length;check(app.innerHTML.includes('Sospendi'),'Pause visible');
  click('booking-pause-toggle');check(gd.state.bookingSettings.online_paused&&app.innerHTML.includes('Riattiva')&&gd.state.bookings.length===before,'Pause preserves bookings');
  click('booking-pause-toggle');check(!gd.state.bookingSettings.online_paused,'Resume');
+ const schedule=gd.state.bookingSchedule,settings=gd.state.bookingSettings;
+ gd.state.bookingSchedule=null;gd.render();check(app.innerHTML.includes('data-reception-state="unknown"')&&app.innerHTML.includes('Stato da verificare'),'missing schedule is unknown not active');
+ gd.state.bookingSettings={...settings,enabled:false};gd.render();check(app.innerHTML.includes('data-reception-state="disabled"'),'disabled reception explicit');
+ gd.state.bookingSettings={...settings,online_paused:true};gd.render();check(app.innerHTML.includes('data-reception-state="paused"')&&!app.innerHTML.includes('data-action="booking-pause-toggle"'),'paused with unknown capacity cannot be resumed from card');
+ gd.state.bookingSchedule=schedule;gd.state.bookingSettings=settings;gd.render();check(app.innerHTML.includes('data-reception-state="active"'),'known active reception restored');
  click('booking-settings-panel');click('merchant-settings-tab','options');check(app.innerHTML.includes('Gestione tavoli'),'Room preference');
  click('booking-room-toggle');check(!gd.state.bookingSettings.room_enabled&&!app.innerHTML.includes('>Sala</')&&!app.innerHTML.includes('Assegnazione automatica tavoli'),'Room off hides room tools');
  click('booking-room-toggle');check(gd.state.bookingSettings.room_enabled&&app.innerHTML.includes('>Sala</'),'Room restored');
