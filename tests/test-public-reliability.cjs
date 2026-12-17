@@ -210,6 +210,33 @@ async function run(source){
  receipt={...receipt,request_kind:'access',status:'received'};await privacyFn(privacyForm);check(privacyState.privacyRequests.length===1&&privacyMessages.length===1,'matching privacy receipt recorded');
  check(await rejects(()=>privacyFn(privacyForm)),'duplicate open privacy request prevented');
  }
+
+ {
+ const code=extract('  async function venueReviewRPC(','  function reviewScore(');
+ const state={user:{id:'u'},side:'merchant',venueReviewsMine:[{visit_id:'old'}]},calls=[];
+ let generation=1,scope=1,venue={id:'a'};
+ const deps={state,sb:{rpc:(action,payload)=>new Promise(resolve=>calls.push({payload,resolve}))},verifiedRestaurant:()=>venue};
+ Object.defineProperties(deps,{accountLoadGeneration:{get:()=>generation},venueScopeGeneration:{get:()=>scope}});
+ const api=Function('deps','with(deps){'+code+';return {venueReviewRPC,loadVenueMine}}')(deps);
+ const rejected=async f=>{try{await f();return false}catch{return true}};
+ check(await rejected(()=>api.venueReviewRPC('merchant',{restaurant_id:'foreign'}))&&calls.length===0,'review request cannot target foreign active venue');
+ const first=api.venueReviewRPC('merchant',{restaurant_id:'a'});scope++;calls[0].resolve({data:{items:[]}});check(await rejected(()=>first),'review result discarded after venue scope changes');
+ const second=api.venueReviewRPC('merchant',{restaurant_id:'a'});state.side='customer';calls[1].resolve({data:{items:[]}});check(await rejected(()=>second),'review result discarded after role switch');
+ const bad=api.loadVenueMine();calls[2].resolve({data:[{visit_id:'x'},{visit_id:'x'}]});await bad;check(state.venueReviewsMine===null,'duplicate review history marked unavailable');
+ const good=api.loadVenueMine();calls[3].resolve({data:[{visit_id:'v1'}]});await good;check(state.venueReviewsMine[0].visit_id==='v1','valid own review history accepted');
+ const mfaCode=extract('  let mfaFlow=null,mfaEpoch=0;','  function clearToast()');
+ const mfaTest=new Function('code',`
+ const state={user:{id:'u',email_confirmed_at:'2026-01-01'},view:'app'},document={getElementById:()=>null},mfaSetupEnabled=true,isAnon=()=>false;
+ let accountLoadGeneration=1,factors={data:{totp:[]}},level={data:{currentLevel:'aal1'}},enrolled=0,html='';
+ const sb={auth:{getUser:async()=>({data:{user:state.user}}),mfa:{listFactors:async()=>factors,getAuthenticatorAssuranceLevel:async()=>level,enroll:async()=>{enrolled++;return {data:{id:'x',totp:{secret:''}}}}}}};
+ const notice=String,button=String,e=String,setView=v=>state.view=v,toast=()=>{};let api;const render=()=>html=api.mfaSecurityView();
+ api=eval('(function(){'+code+';return {openMfaSecurity,enrollMfa,mfaSecurityView};})()');return {api,setFactors:v=>factors=v,setLevel:v=>level=v,html:()=>html,enrolled:()=>enrolled};
+ `);
+ const mfa=mfaTest(mfaCode);mfa.setFactors({data:{}});check(await rejected(()=>mfa.api.openMfaSecurity())&&mfa.html().includes('Ricarica stato'),'malformed MFA factors offer retry instead of enrollment');
+ await mfa.api.enrollMfa();check(mfa.enrolled()===0,'unknown factor state blocks enrollment');
+ mfa.setFactors({data:{totp:[]}});mfa.setLevel({data:{currentLevel:'unknown'}});check(await rejected(()=>mfa.api.openMfaSecurity())&&mfa.html().includes('Ricarica stato'),'unknown assurance level not treated as verified');
+ mfa.setLevel({data:{currentLevel:'aal1'}});await mfa.api.openMfaSecurity();check(await rejected(()=>mfa.api.enrollMfa())&&mfa.html().includes('Ricarica stato'),'invalid enrollment receipt offers reload');
+ }
  return passed;
 }
 module.exports=run;
