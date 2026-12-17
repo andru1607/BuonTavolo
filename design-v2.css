@@ -1332,3 +1332,12 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-explore-cover:has([data-gd-cover]){min-height:82px}
 .gooddiner-app .gd-explore-photo{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#f0e7f2}
 .gooddiner-app .gd-explore-card{content-visibility:auto;contain-intrinsic-size:auto 270px}
+
+/* Merchant venues and notification diagnostics: original plum and lilac. */
+.gooddiner-app .gd-owned-venue{min-width:0;gap:12px;box-shadow:none;border:1px solid var(--gd-depth-border)}
+.gooddiner-app .gd-owned-venue[data-active=true]{border-inline-start:4px solid #79517e;background:#faf7fc}
+.gooddiner-app .gd-owned-venue-heading{flex-wrap:wrap;gap:8px;align-items:center}
+.gooddiner-app .gd-owned-venue-heading strong{min-width:0;overflow-wrap:anywhere;flex:1 1 120px}
+.gooddiner-app .gd-owned-venue-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+.gooddiner-app .gd-owned-venue-actions .btn,.gooddiner-app .gd-owned-venue .btn,.gooddiner-app .gd-push-settings .btn{min-height:44px;white-space:normal}
+.gooddiner-app .gd-push-settings{gap:12px;min-width:0}
