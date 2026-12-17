@@ -32,7 +32,9 @@ function run(source){
  check(helpers.discoveryCoverFromPage({id:'a',published:true,photos:[photo]},'a')===photo,'read-only published detail returns authentic cover');
  check(helpers.discoveryCoverFromPage({id:'b',published:true,photos:[photo]},'a')===''&&helpers.discoveryCoverFromPage({id:'a',published:false,photos:[photo]},'a')===''&&helpers.discoveryCoverFromPage({id:'a',photos:[photo]},'a')==='','wrong, unpublished and unknown details cannot supply cover');
  state.discoveryDirectory=[a];state.bookingCatalog=[a];check(render('').includes('data-gd-cover=')&&render('').includes('GoodDiner'),'directory without photos has bounded lazy cover placeholder');
- state.discoveryMapOpen=false;state.bookingCatalog=[];state.discoveryDirectory=[];state.discoveryDirectoryUnavailable=true;check(render('').includes('Ricerca non disponibile'),'directory failure distinguished from empty results');
+ state.discoveryMapOpen=false;state.bookingCatalog=[];state.discoveryDirectory=[{...a,published:false},{...b},{...b,name:'Duplicate B'}];check(helpers.discoveryResults('').length===0&&helpers.discoveryCities().length===0,'hidden and ambiguous public entries omitted from search and city filters');
+ state.bookingCatalog=[a];check(helpers.discoveryResults('').length===1&&!helpers.discoveryResults('')[0].public_card&&helpers.discoveryResults('')[0].booking_available,'independently bookable venue keeps booking action but not unpublished public card');
+ state.bookingCatalog=[];state.discoveryDirectory=[];state.discoveryDirectoryUnavailable=true;check(render('').includes('Ricerca non disponibile'),'directory failure distinguished from empty results');
  state.discoveryDirectoryUnavailable=false;check(render('').includes('Nessun ristorante trovato'),'successful empty search remains distinct');
  const start=source.indexOf("if(name==='booking-select'){if(state.side!=='customer'"),end=source.indexOf("if(name==='booking-no_show'",start);
  if(start<0||end<=start)throw Error('Missing guarded selection');
