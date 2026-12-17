@@ -39,6 +39,10 @@ async function testVoidForm(){
  gd.state.voidVisitId='visit-1';gd.setView('void-compose');
  assert.doesNotMatch(app.innerHTML,/id="void-form"/);
  assert.match(app.innerHTML,/non è annullabile/);
+ gd.state.reviews=[];gd.state.visits=[visit];gd.state.voidVisitId=visit.id;gd.setView('void-compose');venueAvailable=false;
+ await submit('Correzione della registrazione dopo un controllo del servizio.');
+ assert.equal(calls.length,2,'correction accepted by server');
+ assert.doesNotMatch(toast.textContent||'',/Visita annullata e motivazione registrata/,'old venue receipt suppressed after access disappears');
  console.log('PASS: guided visit correction, mandatory reason, RPC payload and reviewed-visit guard');
 }
 module.exports=testVoidForm;
