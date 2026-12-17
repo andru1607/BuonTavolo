@@ -190,6 +190,23 @@ async function run(source){
  gd.setMock({rpc:async(n,p)=>p.p_action==='list'&&p.p_payload.scope==='active'?{data:[b]}:p.p_action==='list'&&p.p_payload.scope==='history'?{data:{unexpected:true}}:{data:[]}});
  await gd.openBookings(false);
  check(st.bookings.length===1&&st.bookings[0].id===b.id&&st.bookingPartial&&!st.bookingPage&&!st.busy,'invalid optional history keeps active bookings with partial warning');
+ // Drive the real customer modification submit handler; a successful write is not a failed save.
+ gd.events();
+ const futureSlot=new Date(Date.now()+3600000).toISOString(),futureDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(futureSlot));
+ const editForm={id:'customer-booking-modify-form',dataset:{id:b.id},elements:{day:{value:futureDay},party:{value:'2'},slot:{value:futureSlot}}};
+ for(const status of ['confirmed','pending']){
+  st.customerBookingEdit={id:b.id,day:futureDay,party:2,slots:[{starts_at:futureSlot}]};
+  st.bookingPartial=false;let writes=0,loads=0;
+  gd.setMock({rpc:async(n,p)=>p.p_action==='customer_modify'?(writes++,{data:{status}}):(loads++,{error:{message:'OFFLINE'}})});
+  await handlers.submit({preventDefault(){},target:editForm,submitter:{value:''}});
+  check(writes===1&&loads===1&&st.customerBookingEdit===null&&st.customerBookingTab==='history'&&st.bookingPartial&&!st.busy,'successful '+status+' modification survives list refresh failure without resubmitting');
+  check(toast.textContent.includes('Non ripetere la modifica')&&toast.textContent.includes(status==='pending'?'attendi conferma':'Prenotazione modificata'),'truthful '+status+' modification receipt');
+ }
+ st.customerBookingEdit={id:b.id,day:futureDay,party:2,slots:null};
+ gd.setMock({rpc:async()=>({data:{unexpected:true}})});
+ await handlers.submit({preventDefault(){},target:editForm,submitter:{value:'slots'}});
+ check(st.customerBookingEdit.slots===null&&!st.busy&&toast.textContent.includes('Impossibile verificare gli orari'),'malformed modification slots do not appear as sold out');
+
  Object.assign(st,{user:{id:'m1',email:'m1@example.invalid',email_confirmed_at:'2026-01-01'},profile:{id:'m1',nickname:'Gestore',customer_code:'GD-M'},side:'merchant',restaurants:[venue],merchantLicense:{is_usable:true},view:'booking-merchant',bookingAgendaPanel:'service',bookingAgendaDay:'',bookingAgendaStatus:'pending',bookingAgendaSearch:'Altro'});gd.bump();
  let releaseFilter;gd.setMock({rpc:()=>new Promise(r=>releaseFilter=r)});
  const staleFilter=gd.changeAgendaSelection({bookingAgendaStatus:'confirmed'});
