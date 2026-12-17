@@ -91,17 +91,19 @@ async function run(source){
  const validationStart=source.indexOf('  function validatedBookingRows('),validationEnd=source.indexOf('\n  function ',validationStart+5);
  const pollCode=source.slice(validationStart,validationEnd)+'\n'+source.slice(source.indexOf('  let agendaPoll=null;'),source.indexOf('  async function loadBookingPage('));
  const pollSetup=new Function('source',`
- const BOOKING_PAGE_SIZE=50,params={mode:'merchant',restaurant_id:'v1',scope:'service',day:'',status:'all',query:'',page_size:51};let accountLoadGeneration=1,venue={id:'v1'},resolve,reject,expanded=false,editing=false;
+ const BOOKING_PAGE_SIZE=50,params={mode:'merchant',restaurant_id:'v1',scope:'service',day:'',status:'all',query:'',page_size:51};let accountLoadGeneration=1,venue={id:'v1'},resolve,reject,expanded=false,editing=false,now=100000;class Date extends globalThis.Date{static now(){return now}};
  const state={user:{id:'m1'},side:'merchant',view:'booking-merchant',bookingAgendaPanel:'service',bookingPageRequest:1,bookingPage:{params,more:false},bookings:[],busy:false};
  const status={textContent:''},document={hidden:false,activeElement:{closest:()=>editing},querySelector:()=>expanded,getElementById:()=>status},sb={};
- const calls=[],renders=[];const verifiedRestaurant=()=>venue,bookingPageParams=()=>({...params,restaurant_id:venue.id}),bookingClock=()=> '20:00',render=()=>renders.push(1);
- const bookingRPC=(action,payload)=>{calls.push(payload);return new Promise((a,b)=>{resolve=a;reject=b;});};
+ const calls=[],renders=[],pending=[];const verifiedRestaurant=()=>venue,bookingPageParams=()=>({...params,restaurant_id:venue.id}),bookingClock=()=> '20:00',render=()=>renders.push(1);
+ const bookingRPC=(action,payload)=>{calls.push(payload);return new Promise((a,b)=>{resolve=a;reject=b;pending.push(a);});};
  const acceptBookingPage=(data,p)=>{state.bookings=data.slice(0,50);state.bookingPage={params:p,more:data.length>50};};
  const invoke=eval('(function(){'+source+';return refreshLiveAgenda;})()');
- return {state,invoke,status,document,calls,renders,resolve:x=>resolve(x),reject:e=>reject(e),venue:id=>venue={id},bump:()=>accountLoadGeneration++,editing:x=>editing=x,expanded:x=>expanded=x};
+ return {state,invoke,status,document,calls,renders,resolve:x=>resolve(x),reject:e=>reject(e),venue:id=>venue={id},bump:()=>accountLoadGeneration++,editing:x=>editing=x,expanded:x=>expanded=x,pending,advance:ms=>now+=ms};
  `);
  const row={id:'b1',restaurant_id:'v1',starts_at:'2027-01-03T19:00:00Z',status:'pending',party:9};
  const live=pollSetup(pollCode);const liveRequest=live.invoke();await live.invoke();check(live.calls.length===1,'live agenda suppresses concurrent refresh');live.resolve([row]);await liveRequest;check(live.state.bookings[0].id==='b1'&&live.renders.length===1&&live.status.textContent.includes('20:00'),'live agenda accepts scoped new booking');
+ const stalled=pollSetup(pollCode),oldPoll=stalled.invoke();stalled.advance(61000);const replacement=stalled.invoke();check(stalled.calls.length===2,'stalled agenda read can be superseded');stalled.pending[0]([{...row,id:'obsolete'}]);await oldPoll;check(!stalled.state.bookings.length,'obsolete agenda read cannot update page');stalled.pending[1]([row]);await replacement;check(stalled.state.bookings[0].id==='b1','replacement agenda read succeeds');
+ const scoped=pollSetup(pollCode),previousPoll=scoped.invoke();scoped.bump();const scopedPoll=scoped.invoke();check(scoped.calls.length===2,'previous session agenda read does not block current session');scoped.pending[0]([{...row,id:'obsolete'}]);await previousPoll;scoped.pending[1]([row]);await scopedPoll;check(scoped.state.bookings[0].id==='b1','current session owns agenda results');
  const detectedFn=new Function(pollCode.slice(pollCode.indexOf('  function newlyVisibleOnlineBookings('),pollCode.indexOf('  function agendaPollEligible('))+'return newlyVisibleOnlineBookings;')();check(detectedFn([row],[row,{...row,id:'b2',source:'online'},{...row,id:'b3',source:'phone'},{...row,id:'b4',source:'online',status:'cancelled'}]).map(b=>b.id).join(',')==='b2','sound candidate only newly visible active online booking');check(live.status.textContent.includes('Aggiornata alle'),'audio off does not interrupt refresh');
  const soundCode=pollCode.slice(pollCode.indexOf('  let agendaSound=null;'),pollCode.indexOf('  function newlyVisibleOnlineBookings('));
  const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};let starts=0,closes=0;const audioState={user:{id:'m1'},side:'merchant',view:'app',section:'profile',profilePanel:'account'};
