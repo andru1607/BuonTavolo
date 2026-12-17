@@ -182,6 +182,35 @@ async function run(source){
  const percentStart=source.indexOf('  function reportPercent('),percentEnd=source.indexOf('  function validReportRange(',percentStart),countStart=source.indexOf('  function marketingCount('),countEnd=source.indexOf('  function marketingResults(',countStart);
  const percent=new Function(source.slice(countStart,countEnd)+source.slice(percentStart,percentEnd)+'return reportPercent;')();
  check(percent(false,10)==='—'&&percent(' ',10)==='—'&&percent(11,10)==='—'&&percent(0,10)!=='—','report rates reject invalid values without mislabeling zero');
+ const claimStart=source.indexOf('  function validateDinerPassToken('),claimEnd=source.indexOf('  async function voidVisit(',claimStart);
+ const setupClaim=new Function('code',`
+ let accountLoadGeneration=1,reputationSharingEnabled=true,reputationTimer;
+ const state={user:{id:'m1'},side:'merchant',merchantLicense:{is_usable:true}},notices=[],calls=[];
+ const document={hidden:false},verifiedRestaurant=()=>({id:'v1'}),clearSharedReputation=()=>{},resetScanner=()=>{},refresh=async()=>{accountLoadGeneration++;return false;},toast=x=>notices.push(x),render=()=>{},setTimeout=()=>0;
+ const sb={rpc:async(n)=>{calls.push(n);return {data:[{guest_nickname:'QA',visit_id:'v'}]}}};
+ const invoke=eval('(function(){'+code+';return claim;})()');
+ return {invoke,notices,calls};
+ `);
+ const checkin=setupClaim(source.slice(claimStart,claimEnd));await checkin.invoke('GD1:00000000-1111-4222-8333-444444444444');
+ check(checkin.calls.length===1&&checkin.notices[0].includes('Presenza registrata')&&checkin.notices[0].includes('Registro non aggiornato'),'successful checkin with partial refresh does not invite rescan or shared lookup');
+ const cameraStart=source.indexOf('  async function startCamera()'),cameraEnd=source.indexOf('  function openScanner(',cameraStart);
+ const setupCamera=new Function('code',`
+ let cameraGeneration=0,scannerOpen=true,lockedScan=false,scanStream=null,scanTimer=null,detector=null,rejectedScanToken='',rejectedScanUntil=0;
+ const state={busy:false},calls=[],streams=[],videos=[],timers=[],help={textContent:''},claims=[];
+ const camera={innerHTML:'',querySelector:()=>videos.at(-1)};
+ const document={hidden:false,getElementById:id=>id==='camera'?camera:help};
+ const navigator={mediaDevices:{getUserMedia:async()=>{const stream={stopped:false,getTracks(){return [{stop:()=>{this.stopped=true}}]}};streams.push(stream);return stream;}}};
+ const window={BarcodeDetector:class{detect(){return new Promise(resolve=>calls.push(resolve));}}};
+ const setTimeout=fn=>{timers.push(fn);return timers.length;},clearTimeout=()=>{},claim=async value=>{claims.push(value)},toast=()=>{};
+ const api=eval('(function(){'+code+';return {startCamera};})()');
+ const play=()=>{let resolve;videos.push({play:()=>new Promise(r=>resolve=r)});return ()=>resolve()};
+ return {api,play,streams,calls,timers,claims,state};
+ `);
+ const cam=setupCamera(source.slice(cameraStart,cameraEnd)),finishA=cam.play(),camA=cam.api.startCamera();await Promise.resolve();await Promise.resolve();
+ const finishB=cam.play(),camB=cam.api.startCamera();await Promise.resolve();await Promise.resolve();finishB();await camB;finishA();await camA;
+ check(cam.streams[0].stopped&&!cam.streams[1].stopped,'late video play cannot stop newer camera stream');
+ cam.state.busy=true;cam.calls[0]([{rawValue:'GD1:00000000-1111-4222-8333-444444444444'}]);await Promise.resolve();await Promise.resolve();
+ check(cam.claims.length===0&&cam.timers.length>0,'camera result cannot submit while manual action is busy');
  const slotStart=source.indexOf('  function bookingFutureSlots('),slotEnd=source.indexOf('  function bookingDraftFrom(',slotStart);
  const rome=source.match(/const romeDay=.*?;\n/)?.[0];
  check(slotStart>=0&&slotEnd>slotStart&&!!rome,'slot validation helpers available');
