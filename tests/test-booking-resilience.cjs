@@ -13,6 +13,14 @@ async function run(source){
  gd.setMock({rpc:async(n,p)=>p.p_action==='list'?{data:[b]}:p.p_action==='catalog'?{data:[venue]}:{error:{message:'OFFLINE'}}});
  await gd.openBookings();check(st.bookings.length===1&&st.bookingPartial&&app.innerHTML.includes('Alcune informazioni non sono disponibili'),'customer history survives waitlist failure');
  await gd.openBookings(false,'v1');check(st.bookingVenue?.id==='v1','venue selection');
+ check(app.innerHTML.includes('gd-reservation-progress')&&app.innerHTML.includes('aria-current="step"')&&app.innerHTML.includes('Data e persone'),'booking progress exposes active step');
+ const origDir=st.discoveryDirectory,origCatalog=st.bookingCatalog,origVenue=st.bookingVenue;
+ st.bookingVenue=null;st.discoveryDirectory=[{...venue,published:true,photos:['data:image/jpeg;base64,/9j/AAAA']},{id:'v2',name:'Locale <B>',city:'Garda',published:false,photos:['data:image/jpeg;base64,/9j/BBBB']},{id:'v3',name:'Locale C',city:'Affi',published:true,photos:['javascript:alert(1)']}];st.bookingCatalog=[venue];gd.render();
+ check(app.innerHTML.includes('gd-explore-photo')&&app.innerHTML.includes('data:image/jpeg;base64,/9j/AAAA'),'published public directory cover is rendered');
+ check(!app.innerHTML.includes('data:image/jpeg;base64,/9j/BBBB')&&!app.innerHTML.includes('javascript:alert(1)')&&app.innerHTML.includes('gd-explore-cover-empty'),'unpublished or invalid cover replaced by brand fallback');
+ check(app.innerHTML.includes('Locale &lt;B&gt;')&&app.innerHTML.includes('aria-label="Salva nei preferiti Locale &lt;B&gt;"'),'venue and favorite accessible name safely escaped');
+ check((app.innerHTML.match(/data-action="booking-select"/g)||[]).length===1,'only bookable locale receives reservation action');
+ st.discoveryDirectory=origDir;st.bookingCatalog=origCatalog;st.bookingVenue=origVenue;gd.render();
  const form={elements:{day:{value:'2026-11-29'},party:{value:'4'},name:{value:'Cliente A'},voucher:{value:''}}};
  st.bookingDraft={day:'2026-11-28',party:2,name:'Cliente A',voucher:''};st.bookingSlots=[{starts_at:b.starts_at,label:'20:00'}];
  gd.invalidateBookingSlots(form);check(st.bookingSlots===null&&st.bookingDraft.party===4&&st.bookingDraft.day==='2026-11-29'&&app.innerHTML.includes('Vedi disponibilità'),'changed date and party clear stale slots');
