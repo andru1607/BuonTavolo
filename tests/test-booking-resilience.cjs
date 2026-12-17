@@ -124,13 +124,16 @@ async function run(source){
  check(slotStart>=0&&slotEnd>slotStart&&!!rome,'slot validation helpers available');
  const slotState={customerBookingEdit:{id:'b1',day:'2027-01-02',party:2,slots:[{starts_at:'2027-01-02T18:00:00Z'}]}};
  let renders=0;
- const helpers=new Function('state','render',rome+source.slice(slotStart,slotEnd)+'return {bookingFutureSlots,validBookingSelection,invalidateBookingEditSlots,romeDay};')(slotState,()=>renders++);
- const {bookingFutureSlots,validBookingSelection,invalidateBookingEditSlots,romeDay}=helpers;
+ const helpers=new Function('state','render',rome+source.slice(slotStart,slotEnd)+'return {bookingFutureSlots,validatedBookingSlots,validBookingSelection,invalidateBookingEditSlots,romeDay};')(slotState,()=>renders++);
+ const {bookingFutureSlots,validatedBookingSlots,validBookingSelection,invalidateBookingEditSlots,romeDay}=helpers;
  const now=Date.parse('2027-01-02T10:00:00Z'),day='2027-01-02';
  const slots=bookingFutureSlots([null,{}, {starts_at:'invalid'}, {starts_at:'2027-01-02T09:00:00Z'}, {starts_at:'2027-01-02T10:00:00Z'}, {starts_at:'2027-01-02T23:30:00Z'}, {starts_at:'2027-01-02T20:00:00Z'}, {starts_at:'2027-01-02T18:00:00Z'}, {starts_at:'2027-01-02T19:00:00+01:00'}],day,now);
  check(slots.length===2,'reject malformed, expired, wrong Rome day and duplicate slots');
  check(slots[0].starts_at==='2027-01-02T18:00:00Z'&&slots[1].starts_at==='2027-01-02T20:00:00Z','sort available slots chronologically');
- check(bookingFutureSlots(null,day,now).length===0,'missing slot list treated as empty');
+ check(bookingFutureSlots(null,day,now).length===0,'local slot filtering treats missing list as empty');
+ for(const malformed of [null,{},[null],[{starts_at:'invalid'}]]){let invalid=false;try{validatedBookingSlots(malformed,day,now);}catch(e){invalid=e.message.includes('Impossibile verificare');}check(invalid,'invalid server slot response cannot become a waitlist offer');}
+ check(validatedBookingSlots([],day,now).length===0,'valid empty server list remains empty');
+ check(validatedBookingSlots([{starts_at:'2027-01-02T18:00:00Z'}],day,now).length===1,'valid server slot accepted');
  check(bookingFutureSlots([{starts_at:'2027-07-02T22:15:00Z'}],'2027-07-03',Date.parse('2027-07-02T10:00:00Z')).length===1,'Rome summer midnight date handled');
  const today=romeDay(),tomorrow=romeDay(new Date(Date.now()+86400000));
  let accepted=true;try{validBookingSelection(today,1,8);validBookingSelection(tomorrow,8,8);validBookingSelection(tomorrow,9,30);}catch{accepted=false;}check(accepted,'valid parties including large group request accepted');
