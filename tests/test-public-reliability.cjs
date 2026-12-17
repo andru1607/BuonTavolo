@@ -166,6 +166,50 @@ async function run(source){
  covers.calls[1].resolve({data:{total:999,month:1,presumed:0}});covers.calls[2].resolve({data:{total:5,month:2,presumed:0}});await Promise.all([cRead3,cRead4]);check(c3.fields['#gd-covers-total'].textContent==='5','stale venue statistics never overwrite active dashboard');
  covers.window.navigator.onLine=false;await covers.invoke();check(covers.calls.length===3&&c3.fields['#gd-covers-status'].textContent.includes('non disponibili'),'offline dashboard does not start another read');
  covers.window.navigator.onLine=true;const stalledCovers=covers.invoke();covers.advance(61000);const replacementCovers=covers.invoke();check(covers.calls.length===5,'stalled dashboard read can be superseded');covers.calls[4].resolve({data:{total:8,month:4,presumed:1}});await replacementCovers;covers.calls[3].resolve({data:{total:999,month:1,presumed:0}});await stalledCovers;check(c3.fields['#gd-covers-total'].textContent==='8','older statistics cannot replace newer result on same dashboard');
+
+ {
+ const rejects=async f=>{try{await f();return false}catch{return true}};
+ const form=fields=>({elements:Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,typeof v==='boolean'?{checked:v}:{value:v}]))});
+ const authCode=extract('  function validatedAuthEmail(','  function ownedLocationTarget(');
+ const authHarness=new Function('code',`
+ const state={side:'customer',section:'pass',user:null,profile:null,applications:[],restaurants:[]},calls=[],messages=[],views=[];
+ let response={data:{session:null}},loaded=false,applications=0;
+ const registrationEnabled=true,pilotInviteOnly=true,captchaToken=()=>null,marketingEntry=()=>null,merchantReferralEntry=()=>null,authEmailReturnURL=()=> 'https://www.gooddiner.it/',authMessage=()=> 'Auth non disponibile';
+ const sb={auth:{signUp:async payload=>{calls.push(payload);return response}}},window={scrollTo(){},GoodDinerAuthUX:{emailConfirmed:u=>!!u?.email_confirmed_at}},sessionStorage={setItem(){}};
+ const refresh=async()=>loaded,toast=m=>messages.push(m),setView=v=>views.push(v),submitApplication=async()=>applications++;
+ const api=eval('(function(){'+code+';return {validatedAuthEmail,validateSignupPasswords,signupCustomer,signupMerchant};})()');
+ return {state,calls,messages,views,api,setResponse:r=>response=r,loaded:v=>loaded=v,applications:()=>applications};
+ `);
+ const auth=authHarness(authCode);
+ check(auth.api.validatedAuthEmail('  TEST@Example.com ')==='test@example.com','signup email normalized');
+ for(const email of ['','@example.com','a@@example.com','a b@example.com','a@example'])check(await rejects(()=>auth.api.validatedAuthEmail(email)),'invalid email rejected before signup');
+ check(await rejects(()=>auth.api.validateSignupPasswords('123456789','123456789'))&&await rejects(()=>auth.api.validateSignupPasswords('a'.repeat(129),'a'.repeat(129)))&&await rejects(()=>auth.api.validateSignupPasswords('1234567890','1234567891')),'password length and confirmation consistently enforced');
+ const customerForm=form({nickname:'Cliente',email:'TEST@example.com',password:'1234567890',confirmPassword:'1234567891',termsAck:true,privacyAck:true,pushWanted:true});
+ check(await rejects(()=>auth.api.signupCustomer(customerForm))&&auth.calls.length===0,'mismatched signup password never sends request');
+ customerForm.elements.confirmPassword.value='1234567890';await auth.api.signupCustomer(customerForm);check(auth.calls.length===1&&auth.views.at(-1)==='confirm','signup without session prompts email verification');
+ auth.setResponse({data:{session:{},user:{id:'u'}}});await auth.api.signupCustomer(customerForm);check(auth.messages.at(-1).includes('Riprova a caricare'),'account created but failed profile refresh is not presented as complete DinerPass');
+ const merchantForm=form({name:'Locale',city:'Garda',email:'test@example.com',password:'1234567890',confirmPassword:'1234567890',inviteCode:'a'.repeat(32),pilotAcknowledged:true});
+ auth.setResponse({data:{session:{},user:{id:'u',email_confirmed_at:'2026-01-01'}}});auth.loaded(true);auth.state.user={id:'u'};auth.state.applications=[{status:'pending'}];await auth.api.signupMerchant(merchantForm);check(auth.applications()===0,'existing application not submitted a second time during onboarding');
+ auth.state.applications=[];merchantForm.elements.city.value='x'.repeat(101);const beforeAuth=auth.calls.length;check(await rejects(()=>auth.api.signupMerchant(merchantForm))&&auth.calls.length===beforeAuth,'oversized merchant city blocked before registration');
+ const prefsCode=extract('  async function emailNewsPreference(','  function customerActivityDetail(');
+ const prefsState={user:{id:'u'},emailNewsPreference:{allowed:false}},prefCalls=[],prefMessages=[];
+ const prefFn=new Function('state','sb','render','toast','let accountLoadGeneration=1;'+prefsCode+'return emailNewsPreference;')(prefsState,{rpc:()=>new Promise(resolve=>prefCalls.push(resolve))},()=>{},m=>prefMessages.push(m));
+ const invalidPref=prefFn(true);prefCalls.shift()({data:{allowed:false}});check(await rejects(()=>invalidPref)&&prefsState.emailNewsPreference.allowed===false&&prefMessages.length===0,'mismatched email preference receipt does not claim success');
+ const validPref=prefFn(true);prefCalls.shift()({data:{allowed:true}});await validPref;check(prefsState.emailNewsPreference.allowed===true&&prefMessages.length===1,'confirmed email preference saved');
+ const invalidType=prefFn(null);prefCalls.shift()({data:{allowed:'false'}});check(await rejects(()=>invalidType)&&prefsState.emailNewsPreference.allowed===true,'malformed consent receipt preserves prior verified state');
+ const supportCode=extract('  async function supportRPC(','  function businessContactEntry(');
+ const supportState={user:{id:'u'}},supportCalls=[];
+ const supportFn=new Function('state','sb','let accountLoadGeneration=1;'+supportCode+'return supportRPC;')(supportState,{rpc:()=>new Promise(resolve=>supportCalls.push(resolve))});
+ for(const data of [null,[null],[{id:'a'},{id:'a'}]]){const pending=supportFn('list');supportCalls.shift()({data});check(await rejects(()=>pending),'invalid support history rejected instead of shown as empty');}
+ const emptySupport=supportFn('list');supportCalls.shift()({data:[]});check((await emptySupport).length===0,'verified empty support history remains valid');
+ const privacyCode=extract('  async function submitPrivacyRequest(','  async function createDispute(');
+ const privacyState={user:{id:'u'},privacyRequests:[]},privacyMessages=[];let receipt;
+ const privacyFn=new Function('state','sb','render','toast','let accountLoadGeneration=1;'+privacyCode+'return submitPrivacyRequest;')(privacyState,{auth:{getUser:async()=>({data:{user:{id:'u'}}})},from:()=>({insert:()=>({select:()=>({single:async()=>({data:receipt})})})})},()=>{},m=>privacyMessages.push(m));
+ const privacyForm=form({kind:'access',details:'Richiesta di accesso'});
+ receipt={id:'p1',requester_id:'u',request_kind:'erasure',status:'received',created_at:'2026-12-18T12:00Z'};check(await rejects(()=>privacyFn(privacyForm))&&privacyState.privacyRequests.length===0,'wrong privacy request type cannot be accepted as receipt');
+ receipt={...receipt,request_kind:'access',status:'received'};await privacyFn(privacyForm);check(privacyState.privacyRequests.length===1&&privacyMessages.length===1,'matching privacy receipt recorded');
+ check(await rejects(()=>privacyFn(privacyForm)),'duplicate open privacy request prevented');
+ }
  return passed;
 }
 module.exports=run;
