@@ -104,6 +104,19 @@ async function run(source){
  }
  const e=makeReview(),failed=e.invoke(form);e.requests[0].resolve({error:{message:'private SQL error'}});let msg='';try{await failed}catch(x){msg=x.message}check(msg.includes('Recensione non salvata')&&!msg.includes('SQL'),'review errors do not expose internal SQL');
  const structured=makeReview();structured.structured();const criteriaForm={elements:{courtesy:{value:'8'},punctuality:{value:'9'},behavior:{value:'7'},comment:{value:'Arrivo puntuale'}}};const pending=structured.invoke(criteriaForm);check(structured.requests[0].action==='publish_guest_review_criteria'&&structured.requests[0].payload.p_courtesy===8&&structured.requests[0].payload.p_punctuality===9&&structured.requests[0].payload.p_behavior===7&&!('p_rating' in structured.requests[0].payload),'structured RPC sends raw criteria, server computes rating');structured.requests[0].resolve({});await pending;const invalid=makeReview();invalid.structured();criteriaForm.elements.behavior.value='';let rejected=false;try{await invalid.invoke(criteriaForm)}catch{rejected=true}check(rejected&&!invalid.requests.length,'missing criterion cannot fall back to single rating');
+ const timerCode=extract('  function tickQr(', '  function setView(');
+ const timerHarness=new Function('code',`
+ let qrTimer=null,accountLoadGeneration=1,node={textContent:''},timers=[],clears=[],expires=0;
+ const state={user:{id:'u'},qr:{expires_at:new Date(Date.now()+60000).toISOString()}};
+ const document={getElementById:()=>node},setTimeout=f=>{timers.push(f);return timers.length},clearTimeout=id=>clears.push(id),render=()=>expires++;
+ const invoke=eval('(function(){'+code+';return tickQr;})()');
+ return {state,timers,clears,invoke,replaceNode:()=>{node={textContent:''}},bump:()=>accountLoadGeneration++,expires:()=>expires};
+ `);
+ const timer=timerHarness(timerCode);timer.invoke();check(timer.timers.length===1,'visible QR schedules exactly one countdown');
+ timer.replaceNode();timer.timers[0]();check(timer.timers.length===1,'detached countdown cannot reschedule');
+ const timer2=timerHarness(timerCode);timer2.invoke();timer2.bump();timer2.timers[0]();check(timer2.timers.length===1,'previous session countdown cannot reschedule');
+ const timer3=timerHarness(timerCode);timer3.invoke();timer3.state.qr={expires_at:new Date(Date.now()+60000).toISOString()};timer3.timers[0]();check(timer3.timers.length===1,'previous QR countdown cannot reschedule for replacement');
+ const timer4=timerHarness(timerCode);timer4.state.qr.expires_at=new Date(Date.now()-1000).toISOString();timer4.invoke();check(timer4.state.qr===null&&timer4.expires()===1&&timer4.timers.length===0,'expired QR cleared without another timer');
  return passed;
 }
 module.exports=run;
