@@ -513,13 +513,13 @@ const GD = (() => {
       safe(async()=>{if(mark){await scheduleRPC('notices_read');if(!current())return null;}return scheduleRPC('notices');})
     ]);
     if(!current())return;
-    const activityOK=validNoticeStream(activity),bookingsOK=validNoticeStream(bookings,true);
+    const activityOK=validNoticeStream(activity),bookingsOK=validNoticeStream(bookings,true),changed=(activityOK&&JSON.stringify(activity)!==JSON.stringify(state.activityNotices))||(bookingsOK&&JSON.stringify(bookings)!==JSON.stringify(state.bookingNotices))||state.noticePartial!==!(activityOK&&bookingsOK);
     if(activityOK)state.activityNotices=activity;
     if(bookingsOK)state.bookingNotices=bookings;
     const complete=activityOK&&bookingsOK;
     state.noticePartial=!complete;
     if(complete)state.noticeRefreshAt=Date.now();
-    updateNoticeBadge();if(!state.busy&&state.view==='booking-notices')render();return complete;
+    updateNoticeBadge();if(changed&&!state.busy&&state.view==='booking-notices')render();return complete;
   }
   function activityNoticeAction(kind){const m=state.side==='merchant',routes=m?{venue_review_received:['venue-merchant-reviews','Recensioni del locale'],presence_request:['merchant-checkins','Richieste di presenza'],merchant_application:['merchant','Stato del locale'],merchant_status:['merchant','Stato del locale'],support_reply:['help','Assistenza'],visit_confirmed:['visits','Presenze']}:{guest_review:['reviews','Recensioni ricevute'],visit_confirmed:['visits','Visite'],venue_review_published:['customer-written-reviews','Recensioni scritte'],venue_reply:['customer-written-reviews','Recensioni scritte'],pass_unlocked:['collection-open','Collezione'],reward_earned:['customer-wallet','I miei buoni'],dispute_resolved:['reviews','Recensioni ricevute'],support_reply:['help','Assistenza'],age_verified:['pass','DinerPass']};return Object.prototype.hasOwnProperty.call(routes,kind)?routes[kind]:null;}
   function activityNoticePanel(){const d=state.activityNotices,filter=state.noticeFilter||'all',rows=(Array.isArray(d?.items)?d.items:[]).filter(x=>x&&(filter==='all'||!x.read_at)).sort((a,b)=>Number(Boolean(a.read_at))-Number(Boolean(b.read_at))||(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));return `<section class="card stack"><div class="row between"><h2>Attività GoodDiner</h2><span class="pill">${Number(d?.unread)||0} non lette</span></div>${!d?notice('Aggiornamenti attività non ancora caricati.'):rows.length?rows.map(x=>{const dest=activityNoticeAction(x.kind);return `<article class="item gd-notice-item"><div class="item-main"><strong>${e(activityNoticeLabels[x.kind]||'Nuovo aggiornamento')}</strong><small>${e(date(x.created_at))}</small></div>${x.read_at?'':'<span class="pill pill-warm">Nuova</span>'}${dest?button(dest[1],dest[0],'btn-outline btn-small'):''}</article>`;}).join(''):empty('Nessun aggiornamento','Le recensioni, i premi e le altre attività compariranno qui.')}</section>`;}
@@ -762,7 +762,7 @@ const GD = (() => {
         state.discoveryDirectory=directory;state.bookingCatalog=state.bookingCatalogUnavailable?[]:catalog;
         state.bookingPartial=state.bookingPartial||state.discoveryDirectoryUnavailable||state.bookingCatalogUnavailable;
         state.onlineWait=Array.isArray(results[1].data)?results[1].data.filter(x=>x&&typeof x.id==='string'):[];
-        state.customerBookingEdit=null;state.bookingVenue=venueId?state.bookingCatalog.find(x=>x.id===venueId)||null:null;if(venueId||state.view!=='booking-customer')state.customerBookingTab='discover';state.bookingDraft=null;state.bookingSlots=null;state.section='visits';state.view='booking-customer';
+        if(state.bookingCity&&!discoveryCities().some(([key])=>key===state.bookingCity))state.bookingCity='';state.customerBookingEdit=null;state.bookingVenue=venueId?state.bookingCatalog.find(x=>x.id===venueId)||null:null;if(venueId||state.view!=='booking-customer')state.customerBookingTab='discover';state.bookingDraft=null;state.bookingSlots=null;state.section='visits';state.view='booking-customer';
       }
       render();if(previousView!==state.view||venueId)window.scrollTo({top:0,behavior:'instant'});
     }catch(error){if(current())throw error;}finally{if(current())busy(false);}
