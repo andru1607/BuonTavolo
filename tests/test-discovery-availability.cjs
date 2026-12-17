@@ -47,6 +47,12 @@ function run(source){
  click('a');check(clickState.bookingVenue===a&&clickState.bookingSlots===null&&clickState.bookingDraft===null&&events.at(-1)==='render','valid click opens fresh booking form');
  clickState.side='merchant';clickState.bookingVenue=null;const n=events.length;click('a');check(clickState.bookingVenue===null&&events.length===n,'merchant cannot open customer booking action');
  check(source.includes('state.bookingCatalogUnavailable=false;state.discoveryDirectory=[];state.discoveryDirectoryUnavailable=false;state.bookingOnly=false;'),'account reset clears discovery data and filter');
+ const mount=source.slice(source.indexOf('  function mountBookingSearch('),source.indexOf('  function bookingMoreButton('));
+ const searchState={bookingQuery:'Trattoria',bookingOnly:false,bookingFavoritesOnly:false,bookingCity:'',discoveryMapOpen:false};
+ const listeners={},input={value:'Trattoria',addEventListener:(k,f)=>listeners[k]=f},out={innerHTML:''};let rebuilds=0;
+ const mountSearch=new Function('state','document','discoverySearchText','disconnectDiscoveryCovers','clearDiscoveryMap','bookingCatalogRows','mountDiscoveryCovers','mountDiscoveryMap',mount+'return mountBookingSearch;')(searchState,{getElementById:id=>id==='gd-booking-search'?input:id==='gd-booking-results'?out:null},v=>foldSearch(v).replace(/[^a-z0-9]+/g,' ').trim(),()=>{},()=>{},()=>{rebuilds++;return 'results'},()=>{},()=>{});
+ mountSearch();input.value='TRATTORÍA  ';listeners.input();check(rebuilds===0&&searchState.bookingQuery===input.value,'equivalent search preserves DOM and stores typed text');
+ input.value='Trattoria Garda';listeners.input();check(rebuilds===1,'meaningful search updates results once');
  return passed;
 }
 module.exports=run;
