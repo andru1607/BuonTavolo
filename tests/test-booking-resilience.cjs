@@ -176,6 +176,12 @@ async function run(source){
  check(mk.marketingPendingRows({pending:[null]})===null&&mk.marketingPendingRows({pending:[{id:'a',nickname:'x',requested_at:'bad'}]})===null,'malformed presence list fails closed');
  const req={id:'a',nickname:'x',requested_at:'2026-12-17T10:00:00Z'};check(mk.marketingPendingRows({pending:[req,req]})===null,'duplicate presence requests fail closed');
  check(mk.marketingPending().includes('Richieste non disponibili')&&!mk.marketingPending().includes('Nessuna richiesta in attesa'),'unavailable presence list never shows misleading empty state');
+ const rangeStart=source.indexOf('  function validReportRange('),rangeEnd=source.indexOf('  function managerReportView(',rangeStart);
+ const validRange=new Function(source.slice(rangeStart,rangeEnd)+'return validReportRange;')();
+ check(validRange('2026-12-01','2026-12-17')&&!validRange('2026-12-17','2026-12-01')&&!validRange('2026-02-30','2026-03-01'),'report range rejects inverted and nonexistent dates');
+ const percentStart=source.indexOf('  function reportPercent('),percentEnd=source.indexOf('  function validReportRange(',percentStart),countStart=source.indexOf('  function marketingCount('),countEnd=source.indexOf('  function marketingResults(',countStart);
+ const percent=new Function(source.slice(countStart,countEnd)+source.slice(percentStart,percentEnd)+'return reportPercent;')();
+ check(percent(false,10)==='—'&&percent(' ',10)==='—'&&percent(11,10)==='—'&&percent(0,10)!=='—','report rates reject invalid values without mislabeling zero');
  const slotStart=source.indexOf('  function bookingFutureSlots('),slotEnd=source.indexOf('  function bookingDraftFrom(',slotStart);
  const rome=source.match(/const romeDay=.*?;\n/)?.[0];
  check(slotStart>=0&&slotEnd>slotStart&&!!rome,'slot validation helpers available');
