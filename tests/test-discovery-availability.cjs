@@ -28,7 +28,8 @@ function run(source){
  const start=source.indexOf("if(name==='booking-select'){if(state.side!=='customer'"),end=source.indexOf("if(name==='booking-no_show'",start);
  if(start<0||end<=start)throw Error('Missing guarded selection');
  const events=[],clickState={side:'customer',user:{id:'u'},bookingCatalog:[a],bookingCatalogUnavailable:true,bookingVenue:null,bookingSlots:['old'],bookingDraft:{party:2}};
- const select=new Function('state','el','toast','render','window','const name="booking-select";'+source.slice(start,end));
+ const validation=source.slice(source.indexOf('  function validDiscoveryRows('),source.indexOf('  function bookingCatalogRows('));
+ const select=new Function('state','el','toast','render','window',validation+'const name="booking-select";'+source.slice(start,end));
  const click=id=>select(clickState,{dataset:{id}},m=>events.push(m),()=>events.push('render'),{scrollTo(){}});
  click('a');check(clickState.bookingVenue===null&&events.length===1&&events[0].includes('Disponibilità non verificata'),'stale catalog click rejected');
  clickState.bookingCatalogUnavailable=false;click('b');check(clickState.bookingVenue===null&&events.length===2,'directory-only booking click rejected');
