@@ -191,6 +191,11 @@ async function run(source){
  gd.setMock({rpc:async(n,p)=>p.p_action==='list'&&p.p_payload.scope==='active'?{data:[b]}:p.p_action==='list'&&p.p_payload.scope==='history'?{data:{unexpected:true}}:{data:[]}});
  await gd.openBookings(false);
  check(st.bookings.length===1&&st.bookings[0].id===b.id&&st.bookingPartial&&!st.bookingPage&&!st.busy,'invalid optional history keeps active bookings with partial warning');
+ // Catalog transport success does not imply usable booking availability.
+ gd.setMock({rpc:async(n,p)=>p.p_action==='catalog'?{data:[venue,null]}:n==='marketing_directory'?{data:[venue,null]}:p.p_action==='list'&&p.p_payload.scope==='active'?{data:[b]}:{data:[]}});
+ await gd.openBookings(false,'v1');check(st.bookingCatalogUnavailable&&st.bookingCatalog.length===0&&st.bookingVenue===null&&st.bookingPartial&&st.discoveryDirectory.length===1,'invalid catalog blocks booking while valid public card survives');
+ gd.setMock({rpc:async(n,p)=>p.p_action==='catalog'?{data:[venue]}:n==='marketing_directory'?{data:[venue]}:p.p_action==='list'&&p.p_payload.scope==='active'?{data:[b]}:{data:[]}});
+ await gd.openBookings(false);check(!st.bookingCatalogUnavailable&&st.bookingCatalog.length===1&&!st.discoveryDirectoryUnavailable,'healthy catalog restores booking availability');
  // Drive the real customer modification submit handler; a successful write is not a failed save.
  gd.events();
  const futureSlot=new Date(Date.now()+3600000).toISOString(),futureDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(futureSlot));
