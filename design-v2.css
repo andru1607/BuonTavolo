@@ -1300,3 +1300,16 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-reception[data-reception-state=active]{border-inline-start:4px solid #5b8d71}
 .gooddiner-app .gd-reception[data-reception-state=paused],.gooddiner-app .gd-reception[data-reception-state=setup]{border-inline-start:4px solid #b88449}
 .gooddiner-app .gd-reception[data-reception-state=unknown],.gooddiner-app .gd-reception[data-reception-state=disabled]{border-inline-start:4px solid #9a8396}
+
+/* Service room: compact and legible, with a clear day-wide scope. */
+.gooddiner-app .gd-room-service,.gooddiner-app .gd-room-assignment{min-width:0;gap:14px}
+.gooddiner-app .gd-room-service>.row,.gooddiner-app #room-day-form{flex-wrap:wrap;gap:10px}
+.gooddiner-app #room-day-form label{flex:1 1 160px;min-width:0}
+.gooddiner-app #room-day-form input{min-width:0;max-width:100%;min-height:48px}
+.gooddiner-app .gd-room-service .room-table{min-height:76px;white-space:normal;overflow-wrap:anywhere}
+.gooddiner-app .gd-room-selected-booking{background:#faf7fc;border:1px solid var(--gd-depth-border);box-shadow:none}
+.gooddiner-app .gd-room-choice{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:1px solid #e1d5e0;border-radius:var(--gd-radius-control);overflow-wrap:anywhere}
+.gooddiner-app .gd-room-choice:has(input:checked){background:#e5d6ef;border-color:#79517e;color:var(--plum)}
+.gooddiner-app .gd-room-choice input{flex-shrink:0}
+.gooddiner-app .gd-room-choice:focus-within{outline:2px solid #79517e;outline-offset:2px}
+@media(max-width:380px){.gooddiner-app #room-day-form>.btn{flex:1 1 100%}}
