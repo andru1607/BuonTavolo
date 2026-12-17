@@ -117,6 +117,54 @@ async function run(source){
  const timer2=timerHarness(timerCode);timer2.invoke();timer2.bump();timer2.timers[0]();check(timer2.timers.length===1,'previous session countdown cannot reschedule');
  const timer3=timerHarness(timerCode);timer3.invoke();timer3.state.qr={expires_at:new Date(Date.now()+60000).toISOString()};timer3.timers[0]();check(timer3.timers.length===1,'previous QR countdown cannot reschedule for replacement');
  const timer4=timerHarness(timerCode);timer4.state.qr.expires_at=new Date(Date.now()-1000).toISOString();timer4.invoke();check(timer4.state.qr===null&&timer4.expires()===1&&timer4.timers.length===0,'expired QR cleared without another timer');
+
+ const bgCode=extract('  let backgroundNoticeAttempt=null;','  function activityNoticeAction(');
+ const bgHarness=new Function('code',`
+ let accountLoadGeneration=1,now=100000;
+ const state={user:{id:'u'},side:'customer',busy:false},sb={},document={hidden:false},window={navigator:{onLine:true}},Date={now:()=>now},calls=[];
+ const refreshNoticeCenter=()=>new Promise(resolve=>calls.push(resolve));
+ const invoke=eval('(function(){'+code+';return refreshBackgroundNotices;})()');
+ return {state,document,window,calls,invoke,bump:()=>accountLoadGeneration++,advance:ms=>now+=ms};
+ `);
+ const bg=bgHarness(bgCode),firstBg=bg.invoke();await bg.invoke();check(bg.calls.length===1,'overlapping automatic notification requests coalesced');
+ bg.calls[0](true);await firstBg;await bg.invoke();check(bg.calls.length===1,'rapid foreground events skip redundant notification read');
+ bg.window.navigator.onLine=false;bg.advance(20000);await bg.invoke(true);check(bg.calls.length===1,'offline background notification reads skipped');
+ bg.window.navigator.onLine=true;const recovered=bg.invoke(true);check(bg.calls.length===2,'reconnect resumes notification refresh');
+ bg.bump();const newSession=bg.invoke();check(bg.calls.length===3,'old pending refresh cannot block a new session');
+ bg.calls[1](true);await recovered;await bg.invoke();check(bg.calls.length===3,'old completion cannot release new request guard');
+ bg.advance(61000);const retryBg=bg.invoke();check(bg.calls.length===4,'stalled automatic read can be superseded');
+ bg.calls[2](true);bg.calls[3](true);await Promise.all([newSession,retryBg]);
+ bg.document.hidden=true;bg.advance(20000);await bg.invoke();check(bg.calls.length===4,'hidden app skips automatic notification read');
+ const artCode=extract('  function mountEditionArtwork(','  function render(');
+ const artHarness=new Function('code',`
+ let accountLoadGeneration=1,nodes=[];
+ const state={user:{id:'u'},side:'customer'},window={navigator:{onLine:true}},editionArtCache=new Map(),calls=[];
+ const document={querySelectorAll:s=>s==='[data-edition-revision]'?nodes:[]},sb={rpc:(action,payload)=>new Promise(resolve=>calls.push({action,payload,resolve}))};
+ const invoke=eval('(function(){'+code+';return mountEditionArtwork;})()');
+ return {state,window,calls,invoke,bump:()=>accountLoadGeneration++,setNodes:x=>nodes=x};
+ `);
+ const img=(code='original')=>({dataset:{editionCode:code,editionRevision:'same-revision'},isConnected:true,hidden:true,complete:false});
+ const art=artHarness(artCode),i1=img(),i2=img();art.setNodes([i1,i2]);art.invoke();art.invoke();check(art.calls.length===1,'same-session artwork requests share cache');
+ art.bump();const i3=img();art.setNodes([i3]);art.invoke();check(art.calls.length===2,'new session requests its own artwork');
+ art.calls[0].resolve({data:{jpeg:'AAAA'}});for(let i=0;i<5;i++)await Promise.resolve();check(!i1.src&&!i2.src&&!i3.src,'obsolete artwork response cannot populate image');
+ art.calls[1].resolve({data:{jpeg:'BBBB'}});for(let i=0;i<5;i++)await Promise.resolve();i3.onload();check(i3.src==='data:image/jpeg;base64,BBBB'&&!i3.hidden,'current authorized artwork displayed');
+ const i4=img('other');art.setNodes([i4]);art.window.navigator.onLine=false;art.invoke();check(art.calls.length===2,'offline artwork cache miss does not request server');
+ art.window.navigator.onLine=true;art.invoke();check(art.calls.length===3&&art.calls[2].payload.p_code==='other','artwork cache also scoped to edition code');
+ art.calls[2].resolve({data:{jpeg:'CCCC'}});for(let i=0;i<5;i++)await Promise.resolve();art.state.side='merchant';i4.onload();check(i4.hidden,'role change prevents delayed artwork reveal');
+ const coverCode=extract('  let merchantCoversRead=null;','  function merchantOverview(');
+ const coverHarness=new Function('code',`
+ let accountLoadGeneration=1,venue={id:'a'},node=null;
+ const state={user:{id:'u'},side:'merchant'},window={navigator:{onLine:true}},calls=[],document={getElementById:()=>node},verifiedRestaurant=()=>venue,metricNumber=String;
+ const sb={rpc:(action,payload)=>new Promise(resolve=>calls.push({payload,resolve}))};
+ const invoke=eval('(function(){'+code+';return mountMerchantCovers;})()');
+ return {state,window,calls,invoke,setNode:n=>node=n,switchVenue:id=>{venue={id};accountLoadGeneration++}};
+ `);
+ const coverNode=()=>{const fields={};return {isConnected:true,fields,querySelector:id=>fields[id]??(fields[id]={textContent:''})}};
+ const covers=coverHarness(coverCode),c1=coverNode(),c2=coverNode();covers.setNode(c1);const cRead=covers.invoke();c1.isConnected=false;covers.setNode(c2);const cRead2=covers.invoke();check(covers.calls.length===1,'dashboard redraw shares in-flight cover statistics');
+ covers.calls[0].resolve({data:{total:9,month:4,presumed:1}});await Promise.all([cRead,cRead2]);check(!c1.fields['#gd-covers-total']&&c2.fields['#gd-covers-total'].textContent==='9','cover statistics update only attached dashboard');
+ const cRead3=covers.invoke();covers.switchVenue('b');const c3=coverNode();c2.isConnected=false;covers.setNode(c3);const cRead4=covers.invoke();check(covers.calls.length===3&&covers.calls[2].payload.p_restaurant_id==='b','new restaurant does not reuse old cover request');
+ covers.calls[1].resolve({data:{total:999,month:1,presumed:0}});covers.calls[2].resolve({data:{total:5,month:2,presumed:0}});await Promise.all([cRead3,cRead4]);check(c3.fields['#gd-covers-total'].textContent==='5','stale venue statistics never overwrite active dashboard');
+ covers.window.navigator.onLine=false;await covers.invoke();check(covers.calls.length===3&&c3.fields['#gd-covers-status'].textContent.includes('non disponibili'),'offline dashboard does not start another read');
  return passed;
 }
 module.exports=run;
