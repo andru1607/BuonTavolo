@@ -22,6 +22,7 @@ function run(source){
  check(html.includes('data-action="venue-page-open"'),'public venue pages remain accessible during outage');
  state.bookingOnly=true;check(render('').includes('Impossibile caricare'),'bookable-only outage displays retry guidance');
  state.bookingOnly=false;state.bookingCatalogUnavailable=false;state.bookingCatalog=[{id:'c',name:'Locale C',city:'Affi'}];html=render('Affi');check(html.includes('data-action="booking-select"')&&!html.includes('data-action="venue-page-open"'),'catalog-only venue can be booked without fabricated public card');
+ state.bookingCatalog=[null,{id:'',name:'Invalid'},a];state.discoveryDirectory=[null,{},b];html=render('');check(html.includes('Trattoría A')&&html.includes('Locale B')&&!html.includes('Invalid'),'malformed catalog rows do not break discovery');
  state.bookingCatalog=[];state.discoveryDirectory=[];state.discoveryDirectoryUnavailable=true;check(render('').includes('Ricerca non disponibile'),'directory failure distinguished from empty results');
  state.discoveryDirectoryUnavailable=false;check(render('').includes('Nessun ristorante trovato'),'successful empty search remains distinct');
  const start=source.indexOf("if(name==='booking-select'){if(state.side!=='customer'"),end=source.indexOf("if(name==='booking-no_show'",start);
