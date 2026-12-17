@@ -1327,3 +1327,8 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-discovery-map-canvas{height:clamp(240px,45vh,420px);width:100%;border-radius:14px;overflow:hidden;isolation:isolate;background:#f4eef6;z-index:0}
 .gooddiner-app .gd-discovery-directions{min-height:44px;text-decoration:none}
 .gooddiner-app .gd-explore-card-actions{flex-wrap:wrap}
+
+/* Preserve a compact, stable card even when no editorial image is available. */
+.gooddiner-app .gd-explore-cover:has([data-gd-cover]){min-height:82px}
+.gooddiner-app .gd-explore-photo{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#f0e7f2}
+.gooddiner-app .gd-explore-card{content-visibility:auto;contain-intrinsic-size:auto 270px}
