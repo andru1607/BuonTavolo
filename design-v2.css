@@ -1278,3 +1278,17 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 @media(min-width:850px){.gooddiner-app .gd-venue-public .gd-venue-actions{position:sticky;top:calc(94px + env(safe-area-inset-top));z-index:2}}
 @media(max-width:380px){.gooddiner-app .gd-booking-screen .gd-explore-search{padding:14px}.gooddiner-app .gd-explore-card-body{padding:12px}.gooddiner-app .gd-service-record>.gd-booking-record-head{gap:6px 10px}.gooddiner-app .gd-service-time{font-size:1.15rem}}
 @media(prefers-reduced-motion:reduce){.gooddiner-app .gd-explore-card *{transition:none!important;animation:none!important}}
+
+/* Native date selection and calmer booking notifications. */
+.gooddiner-app .gd-booking-quick-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.gooddiner-app .gd-booking-quick-days .btn{min-height:44px;min-width:0;white-space:normal;box-shadow:none}
+.gooddiner-app .gd-booking-quick-days [aria-pressed=true]{background:#e5d6ef;border-color:#79517e;color:var(--plum);font-weight:750}
+.gooddiner-app .gd-booking-notice-screen{display:grid;gap:14px;min-width:0}
+.gooddiner-app .gd-booking-notice-screen .item{flex-wrap:wrap;gap:8px;min-width:0}
+.gooddiner-app .gd-booking-notice-screen .item-main{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
+.gooddiner-app .gd-booking-notice-screen .item .btn{min-height:44px;white-space:normal;max-width:100%}
+.gooddiner-app .gd-booking-notice-row[data-unread=true]{border-inline-start:3px solid #79517e;background:#faf7fc}
+.gooddiner-app .gd-booking-reminders{border-color:var(--gd-depth-border);background:#fff;box-shadow:none}
+.gooddiner-app .gd-home-collection{border-color:var(--gd-depth-border);background:#fff;gap:12px}
+.gooddiner-app .gd-home-collection-actions .btn{min-height:44px;white-space:normal}
+@media(max-width:380px){.gooddiner-app .gd-booking-notice-screen .item .btn{flex:1 1 100%}}
