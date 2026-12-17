@@ -1004,8 +1004,8 @@ const GD = (() => {
   }
   function setView(view){if(view!=='mfa-security')clearMfaFlow();if(view!=='shared-reputation')clearSharedReputation();clearToast();if(view!=='review-compose')state.reviewVisit=null;if(view!=='dispute-compose')state.disputeReview=null;if(view!=='void-compose')state.voidVisitId=null;resetScanner();state.view=view;render();window.scrollTo({top:0,behavior:'instant'});}
   function goSection(section){clearMfaFlow();clearSharedReputation();const allowed=state.side==='merchant'&&canAccessMerchant()?['merchant','visits','profile']:['pass','visits','reviews','profile'];if(!state.user||!allowed.includes(section))return;resetScanner();state.reviewVisit=null;state.disputeReview=null;state.voidVisitId=null;state.view='app';state.section=section;render();window.scrollTo({top:0,behavior:'instant'});}
-  async function loadAccount(){const generation=++accountLoadGeneration;if(!sb){render();return;}const {data,error}=await sb.auth.getUser();if(generation!==accountLoadGeneration)return;if(error&&error.name!=='AuthSessionMissingError'&&![401,403].includes(error.status)&&!['session_not_found','refresh_token_not_found','refresh_token_already_used','user_not_found','bad_jwt'].includes(error.code)){if(starting)startupError();else toast('Connessione non disponibile. Riprova.');return;}if(error||!data?.user){clearAccountState();if(!['signup','signup-customer','signup-merchant','signin','forgot','confirm','recovery-sent'].includes(state.view))state.view='landing';if(state.view==='landing'&&businessContactEntry())state.view='help';render();return;}
-    if(state.user&&state.user.id!==data.user.id)clearAccountState();state.user=data.user;const id=data.user.id;const profile=await sb.from('profiles').select('id,nickname,customer_code,role').eq('id',id).single();if(generation!==accountLoadGeneration)return;if(profile.error){state.error='Impossibile caricare il profilo: '+profile.error.message;state.profile=null;dom.app.innerHTML=layout(`<div class="container"><div class="interstitial"><h2>Profilo non disponibile.</h2><p>${e(state.error)}</p>${button('Riprova','retry','btn-dark')}</div></div>`);return;}state.profile=profile.data;
+  async function loadAccount(){const generation=++accountLoadGeneration;if(!sb){render();return;}const {data,error}=await sb.auth.getUser();if(generation!==accountLoadGeneration)return;if(error&&error.name!=='AuthSessionMissingError'&&![401,403].includes(error.status)&&!['session_not_found','refresh_token_not_found','refresh_token_already_used','user_not_found','bad_jwt'].includes(error.code)){if(starting)startupError();else toast('Connessione non disponibile. Riprova.');return false;}if(error||!data?.user){clearAccountState();if(!['signup','signup-customer','signup-merchant','signin','forgot','confirm','recovery-sent'].includes(state.view))state.view='landing';if(state.view==='landing'&&businessContactEntry())state.view='help';render();return;}
+    if(state.user&&state.user.id!==data.user.id)clearAccountState();state.user=data.user;const id=data.user.id;const profile=await sb.from('profiles').select('id,nickname,customer_code,role').eq('id',id).single();if(generation!==accountLoadGeneration)return;if(profile.error){state.error='Impossibile caricare il profilo: '+profile.error.message;state.profile=null;dom.app.innerHTML=layout(`<div class="container"><div class="interstitial"><h2>Profilo non disponibile.</h2><p>${e(state.error)}</p>${button('Riprova','retry','btn-dark')}</div></div>`);return false;}state.profile=profile.data;
     // Fetch each role independently. A busy restaurant must never push its
     // operator's personal DinerPass history out of a single 250-row query.
     const visitFields='id,customer_id,restaurant_id,guest_nickname,guest_code,visited_on,checked_in_at,status';
@@ -1086,6 +1086,7 @@ const GD = (() => {
         catch(error){sessionStorage.setItem(pendingKey,raw);toast('Richiesta del locale da completare: '+error.message);}
       }
     }
+    return failed.length===0&&!scopedVisits.error&&!scopedReviews.error;
   }
   async function refresh(){
     if(state.qr){
@@ -1094,7 +1095,7 @@ const GD = (() => {
       state.qr=null;
       if(state.side==='customer'&&state.section==='pass')render();
     }
-    busy(true);try{await loadAccount();return true;}catch(err){toast('Impossibile aggiornare i dati. Riprova.');return false;}finally{busy(false);}}
+    busy(true);try{return (await loadAccount())!==false;}catch(err){toast('Impossibile aggiornare i dati. Riprova.');return false;}finally{busy(false);}}
   function validateSignupPasswords(password,confirmation){
     if(password.length<10||password.length>128)throw Error('La password deve contenere da 10 a 128 caratteri.');
     if(password!==confirmation)throw Error('Le password non coincidono.');
@@ -1231,7 +1232,7 @@ const GD = (() => {
   async function signOut(){if(isAnon()&&!window.confirm('Il tuo profilo senza recapito potrebbe non essere più recuperabile dopo la disconnessione. Vuoi uscire comunque?'))return;await detachPushBeforeLogout();accountLoadGeneration++;const {error}=await sb.auth.signOut();if(error){await refresh();throw Error(authMessage(error));}clearAccountState();sessionStorage.removeItem('gd_merchant_pending');clearToast();state.view='landing';render();}
   async function startCamera(){
     const camera=document.getElementById('camera');
-    if(!camera||!scannerOpen||lockedScan)return;
+    if(!camera||!scannerOpen||lockedScan||state.busy)return;
     if(!navigator.mediaDevices?.getUserMedia)throw Error('Fotocamera non disponibile. Inserisci il codice QR manualmente.');
     const generation=++cameraGeneration;
     resetCameraStream();
@@ -1262,7 +1263,8 @@ const GD = (() => {
       lockedScan=false;
       const frame=async()=>{
         let scannedValue='';
-        if(!scannerOpen||generation!==cameraGeneration||!scanStream||lockedScan||document.hidden)return;
+        if(!scannerOpen||generation!==cameraGeneration||!scanStream||document.hidden)return;
+        if(lockedScan||state.busy){scanTimer=setTimeout(frame,300);return;}
         try{
           let codes=[];
           if(detector){codes=await detector.detect(video);}
@@ -1275,7 +1277,8 @@ const GD = (() => {
             const qr=jsDecoder(pixels.data,pixels.width,pixels.height,{inversionAttempts:'dontInvert'});
             if(qr?.data)codes=[{rawValue:qr.data}];
           }
-          if(!scannerOpen||generation!==cameraGeneration||!scanStream||lockedScan||document.hidden)return;
+          if(!scannerOpen||generation!==cameraGeneration||!scanStream||document.hidden)return;
+          if(lockedScan||state.busy){scanTimer=setTimeout(frame,300);return;}
           if(codes.length){
             const value=codes.map(x=>String(x?.rawValue||'').trim()).find(x=>x.startsWith('GD1:'))||'';scannedValue=value;
             if(value.startsWith('GD1:')&&!(value===rejectedScanToken&&Date.now()<rejectedScanUntil)){lockedScan=true;await claim(value);return;}
@@ -1348,7 +1351,7 @@ const GD = (() => {
         case 'link-email-form':{const email=form.elements.email.value.trim();const result=await sb.auth.updateUser({email},{emailRedirectTo:authEmailReturnURL()});if(result.error)throw Error(authMessage(result.error));toast('Controlla la posta per confermare l’email. Dopo la verifica imposta una password.');break;}case 'change-password-form':{const password=form.elements.password.value,confirmation=form.elements.confirmPassword.value;if(isAnon()||!state.user?.email_confirmed_at)throw Error('Prima conferma l’indirizzo email.');if(password.length<10||password.length>128)throw Error('Usa una password da 10 a 128 caratteri.');if(password!==confirmation)throw Error('Le password non coincidono.');const result=await sb.auth.updateUser({password});if(result.error)throw Error(result.error.message);form.reset();toast('Password salvata. Ora puoi accedere con email e password.');break;}
         case 'owned-location-form':await saveOwnedLocation(form);break;
         case 'application-form':{const extra=state.view==='venue-add',uid=state.user?.id;if(extra&&(state.side!=='merchant'||uid==='preview-only-user'))throw Error('Accesso ristoratore richiesto.');if(extra&&verifiedRestaurant()){await submitAdditionalVenue(form);break;}await submitApplication(form.elements.name.value.trim(),form.elements.city.value.trim(),false,form.elements.inviteCode?.value||'');if(extra&&uid===state.user?.id&&state.side==='merchant'){state.profilePanel='tools';goSection('profile');}break;}
-        case 'scan-form':await claim(form.elements.token.value.trim());break;
+        case 'scan-form':if(!scannerOpen||lockedScan)break;lockedScan=true;try{await claim(form.elements.token.value.trim());}finally{lockedScan=false;}break;
         case 'review-form':await publishReview(form);break;
         case 'dispute-form':await createDispute(form);break;
         case 'void-form':await voidVisit(form);break;
