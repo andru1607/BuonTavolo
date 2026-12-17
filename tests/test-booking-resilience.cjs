@@ -132,6 +132,8 @@ async function run(source){
  check(slots.length===2,'reject malformed, expired, wrong Rome day and duplicate slots');
  check(slots[0].starts_at==='2027-01-02T18:00:00Z'&&slots[1].starts_at==='2027-01-02T20:00:00Z','sort available slots chronologically');
  check(bookingFutureSlots(null,day,now).length===0,'local slot filtering treats missing list as empty');
+ check(bookingFutureSlots([{starts_at:'2027-01-02T10:14:59Z'},{starts_at:'2027-01-02T10:15:00Z'},{starts_at:'2027-01-02T10:30:00Z'}],day,now).length===2,'respect existing server 15-minute booking lead time');
+ check(bookingFutureSlots([{starts_at:'2027-04-04T18:00:00Z'}],'2027-04-04',now).length===0,'slot beyond server 90-day window excluded');
  for(const malformed of [null,{},[null],[{starts_at:'invalid'}]]){let invalid=false;try{validatedBookingSlots(malformed,day,now);}catch(e){invalid=e.message.includes('Impossibile verificare');}check(invalid,'invalid server slot response cannot become a waitlist offer');}
  check(validatedBookingSlots([],day,now).length===0,'valid empty server list remains empty');
  check(validatedBookingSlots([{starts_at:'2027-01-02T18:00:00Z'}],day,now).length===1,'valid server slot accepted');
@@ -208,6 +210,16 @@ async function run(source){
   check(writes===1&&loads===1&&st.customerBookingEdit===null&&st.customerBookingTab==='history'&&st.bookingPartial&&!st.busy,'successful '+status+' modification survives list refresh failure without resubmitting');
   check(toast.textContent.includes('Non ripetere la modifica')&&toast.textContent.includes(status==='pending'?'attendi conferma':'Prenotazione modificata'),'truthful '+status+' modification receipt');
  }
+ st.customerBookingEdit={id:b.id,day:futureDay,party:2,slots:[{starts_at:futureSlot}]};
+ gd.setMock({rpc:async()=>({error:{message:'BOOKING_SLOT_FULL'}})});
+ await handlers.submit({preventDefault(){},target:editForm,submitter:{value:''}});
+ check(st.customerBookingEdit.slots===null&&toast.textContent.includes('Orario senza coperti'),'server conflict clears stale modification slots');
+ Object.assign(st,{bookingVenue:venue,bookingDraft:{day:futureDay,party:2,name:'Vecchio nome',voucher:''},bookingSlots:[{starts_at:futureSlot}],customerBookingTab:'discover'});
+ const conflictForm={id:'booking-create-form',elements:{day:{value:futureDay},party:{value:'2'},name:{value:'Nome aggiornato'},voucher:{value:''},slot:{value:futureSlot}}};
+ gd.setMock({rpc:async()=>({error:{message:'BOOKING_SLOT_FULL'}})});
+ await handlers.submit({preventDefault(){},target:conflictForm,submitter:{value:''}});
+ check(st.bookingSlots===null&&st.bookingDraft.name==='Nome aggiornato'&&st.bookingVenue===venue&&toast.textContent.includes('Orario senza coperti'),'create conflict keeps customer draft and clears obsolete slots');
+ st.bookingVenue=null;st.customerBookingTab='history';
  st.customerBookingEdit={id:b.id,day:futureDay,party:2,slots:null};
  gd.setMock({rpc:async()=>({data:{unexpected:true}})});
  await handlers.submit({preventDefault(){},target:editForm,submitter:{value:'slots'}});
