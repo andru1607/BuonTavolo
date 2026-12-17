@@ -73,7 +73,7 @@ async function run(source){
  const b=q.invoke();q.requests[1].resolve({data:[good]});await b;
  q.requests[0].resolve({data:{...good,qr_token:'GD1:00000000-1111-4222-8333-555555555555'}});await a;
  check(q.state.qr.qr_token===token&&q.messages.length===1,'latest DinerPass response wins');
- for(const [label,data] of [['expired',{...good,expires_at:new Date(Date.now()-1000).toISOString()}],['bad date',{...good,expires_at:'invalid'}],['bad token',{...good,qr_token:'not-a-token'}]]){
+ for(const [label,data] of [['expired',{...good,expires_at:new Date(Date.now()-1000).toISOString()}],['bad date',{...good,expires_at:'invalid'}],['bad token',{...good,qr_token:'not-a-token'}],['ambiguous QR response',[good,good]]]){
   const p=q.invoke();q.requests.at(-1).resolve({data});let failed=false;try{await p}catch{failed=true}
   check(failed&&q.state.qr===null,label+' DinerPass rejected');
  }
