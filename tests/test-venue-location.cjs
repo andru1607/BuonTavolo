@@ -14,6 +14,7 @@ async function run(source){
  new Function('window','document','setTimeout','clearTimeout','fetch','navigator',h)(win,doc,()=>0,()=>{},(...args)=>fetcher(...args),nav);
  const gd=win.GD,st=gd.state,check=(v,msg)=>{if(!v)throw Error(msg);passed.push(msg)};
  Object.assign(st,{user:{id:'m1',email:'m1@example.invalid',email_confirmed_at:'2026-01-01'},profile:{id:'m1',nickname:'Gestore',customer_code:'GD-M'},side:'merchant',section:'merchant',view:'app',restaurants:[{id:'v1',name:'Locale demo',city:'Garda',owner_id:'m1',verified_at:'2026-01-01'}],merchantLicense:{is_usable:true},venueLocation:{}});
+ const coordsCode=source.slice(source.indexOf('  const validCoords='),source.indexOf('  function distanceKm('));const coords=new Function(coordsCode+'return validCoords;')();check(!coords({latitude:'',longitude:10})&&!coords({latitude:false,longitude:10})&&!coords({latitude:' ',longitude:' '})&&coords({latitude:'45.5',longitude:10.7}),'coordinates reject blank and boolean values');
  gd.events();gd.setMock({rpc:async(n,p)=>{calls.push({n,p});return {data:p.p_payload}}});
  check(!gd.merchantLocation().includes('name="latitude"')&&!gd.merchantLocation().includes('name="longitude"'),'No manual coordinate fields');
  check(gd.merchantLocation().includes('value="Garda"'),'Comune prefilled');
