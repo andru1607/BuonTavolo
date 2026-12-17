@@ -8,7 +8,7 @@ function run(source){
  const esc=x=>String(x??'').replace(/[<>&"']/g,'_');
  const foldSearch=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('it-IT').trim();
  const button=(label,action,cls,attrs)=>'<button data-action="'+action+'" '+attrs+'>'+label+'</button>';
- const render=new Function('state','e','foldSearch','button','notice','empty',source.slice(i,j)+'return bookingCatalogRows;')(state,esc,foldSearch,button,x=>x,(a,b)=>a+' '+b);
+ const render=new Function('state','e','foldSearch','button','notice','empty','svg','rewardsEnabled','venueImages',source.slice(i,j)+'return bookingCatalogRows;')(state,esc,foldSearch,button,x=>x,(a,b)=>a+' '+b,()=>'',false,()=>[]);
  const a={id:'a',name:'Trattoría A',city:'Garda',booking_available:true},b={id:'b',name:'Locale B',city:'Verona',booking_available:true};
  state.discoveryDirectory=[a,b];state.bookingCatalog=[a];
  let html=render('');
