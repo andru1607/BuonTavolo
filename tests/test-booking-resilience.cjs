@@ -15,10 +15,11 @@ async function run(source){
  await gd.openBookings(false,'v1');check(st.bookingVenue?.id==='v1','venue selection');
  check(app.innerHTML.includes('gd-reservation-progress')&&app.innerHTML.includes('aria-current="step"')&&app.innerHTML.includes('Data e persone'),'booking progress exposes active step');
  const origDir=st.discoveryDirectory,origCatalog=st.bookingCatalog,origVenue=st.bookingVenue;
- st.bookingVenue=null;st.discoveryDirectory=[{...venue,published:true,photos:['data:image/jpeg;base64,/9j/AAAA']},{id:'v2',name:'Locale <B>',city:'Garda',published:false,photos:['data:image/jpeg;base64,/9j/BBBB']},{id:'v3',name:'Locale C',city:'Affi',published:true,photos:['javascript:alert(1)']}];st.bookingCatalog=[venue];gd.render();
+ st.bookingVenue=null;st.discoveryDirectory=[{...venue,published:true,photos:['data:image/jpeg;base64,/9j/AAAA']},{id:'v2',name:'Locale <B>',city:'Garda',published:false,photos:['data:image/jpeg;base64,/9j/BBBB']},{id:'v3',name:'Locale <C>',city:'Affi',published:true,photos:['javascript:alert(1)']}];st.bookingCatalog=[venue];gd.render();
  check(app.innerHTML.includes('gd-explore-photo')&&app.innerHTML.includes('data:image/jpeg;base64,/9j/AAAA'),'published public directory cover is rendered');
- check(!app.innerHTML.includes('data:image/jpeg;base64,/9j/BBBB')&&!app.innerHTML.includes('javascript:alert(1)')&&app.innerHTML.includes('gd-explore-cover-empty'),'unpublished or invalid cover replaced by brand fallback');
- check(app.innerHTML.includes('Locale &lt;B&gt;')&&app.innerHTML.includes('aria-label="Salva nei preferiti Locale &lt;B&gt;"'),'venue and favorite accessible name safely escaped');
+ check(!app.innerHTML.includes('data:image/jpeg;base64,/9j/BBBB')&&!app.innerHTML.includes('javascript:alert(1)')&&app.innerHTML.includes('gd-explore-cover-empty'),'unpublished photo hidden and invalid cover replaced by brand fallback');
+ check(!app.innerHTML.includes('Locale &lt;B&gt;'),'explicitly unpublished venue is absent from public directory');
+ check(app.innerHTML.includes('Locale &lt;C&gt;')&&app.innerHTML.includes('aria-label="Salva nei preferiti Locale &lt;C&gt;"'),'venue and favorite accessible name safely escaped');
  check((app.innerHTML.match(/data-action="booking-select"/g)||[]).length===1,'only bookable locale receives reservation action');
  st.discoveryDirectory=origDir;st.bookingCatalog=origCatalog;st.bookingVenue=origVenue;gd.render();
  const form={elements:{day:{value:'2026-11-29'},party:{value:'4'},name:{value:'Cliente A'},voucher:{value:''}}};
