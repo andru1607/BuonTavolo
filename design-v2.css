@@ -1318,3 +1318,12 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-room-capacity{padding:10px 12px;border-radius:var(--gd-radius-control);background:#faf7fc;border:1px solid var(--gd-depth-border);font-weight:600;line-height:1.45;overflow-wrap:anywhere}
 .gooddiner-app .gd-visit-arrived{border-inline-start:3px solid #5b8d71;padding-inline-start:10px}
 .gooddiner-app .gd-room-assignment button:disabled{opacity:.55;cursor:not-allowed}
+
+/* Discovery geography, independent of the rewards map. */
+.gooddiner-app .gd-discovery-city{display:flex;flex-direction:column;gap:4px;flex:1 1 160px;min-width:0;font-size:.82rem}
+.gooddiner-app .gd-discovery-city select{min-height:44px;width:100%;max-width:100%}
+.gooddiner-app #gd-discovery-map-toggle[aria-pressed=true]{background:#e5d6ef;border-color:#79517e;color:#421c39}
+.gooddiner-app .gd-discovery-map{grid-column:1/-1;min-width:0}
+.gooddiner-app .gd-discovery-map-canvas{height:clamp(240px,45vh,420px);width:100%;border-radius:14px;overflow:hidden;isolation:isolate;background:#f4eef6;z-index:0}
+.gooddiner-app .gd-discovery-directions{min-height:44px;text-decoration:none}
+.gooddiner-app .gd-explore-card-actions{flex-wrap:wrap}
