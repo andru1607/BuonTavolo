@@ -26,7 +26,7 @@ async function run(source){
  const mark=n.invoke(true);check(n.requests[8].action==='read'&&n.requests[9].action==='notices_read','mark read uses existing RPCs');
  n.bump();n.requests[8].resolve({items:[]});n.requests[9].resolve({});await mark;
  check(n.requests.length===10&&n.state.activityNotices.items[0].key==='new','session change prevents follow-up notification RPC and update');
- n.state.view='booking-notices';const visible=n.invoke();n.requests[10].resolve({items:[]});n.requests[11].resolve({items:[]});await visible;check(n.renders.length===1,'open notification screen refreshes along with badge');n.state.busy=true;const busyRefresh=n.invoke();n.requests[12].resolve({items:[]});n.requests[13].resolve({items:[]});await busyRefresh;check(n.renders.length===1,'background refresh does not interrupt busy operation');
+ n.state.view='booking-notices';const visible=n.invoke();n.requests[10].resolve({items:[]});n.requests[11].resolve({items:[]});await visible;check(n.renders.length===1,'open notification screen refreshes along with badge');const unchanged=n.invoke();n.requests[12].resolve({items:[]});n.requests[13].resolve({items:[]});await unchanged;check(n.renders.length===1,'unchanged notifications do not replace the open screen');n.state.busy=true;const busyRefresh=n.invoke();n.requests[14].resolve({items:[{key:'busy'}]});n.requests[15].resolve({items:[]});await busyRefresh;check(n.renders.length===1,'background refresh does not interrupt busy operation');
  {
  const routes=extract('  function activityNoticeAction(','  function activityNoticePanel(');
  const routeState={side:'customer'},route=new Function('state',routes+'return activityNoticeAction;')(routeState);
