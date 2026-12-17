@@ -54,7 +54,7 @@ async function run(source){
  const b={id:'b1',restaurant_id:'v1',starts_at:new Date(Date.now()-172800000).toISOString()};
  const h=openHarness(open),p=h.invoke('b1');check(h.calls[0].payload.restaurant_id==='v1','booking lookup scoped to selected venue');h.calls[0].resolve([b]);await p;
  check(h.state.bookingAgendaPanel==='archive'&&h.state.bookings[0].id==='b1'&&h.focus[0]==='booking-card-b1','archived booking opens and receives focus');
- const f=openHarness(open),wrong=f.invoke('b1');f.calls[0].resolve([{...b,restaurant_id:'v2'}]);await wrong;check(f.state.view==='booking-notices'&&!f.state.bookings.length&&f.messages.length===1,'wrong venue booking rejected');
+ const f=openHarness(open),wrong=f.invoke('b1');f.calls[0].resolve([null,{...b,restaurant_id:'v2'}]);await wrong;check(f.state.view==='booking-notices'&&!f.state.bookings.length&&f.messages.length===1,'wrong venue booking rejected');
  const z=openHarness(open),stale=z.invoke('b1');z.venue('v2');z.calls[0].resolve([b]);await stale;check(!z.state.bookings.length&&!z.focus.length,'venue change suppresses pending navigation');
  const g=openHarness(open),switched=g.invoke('b1');g.bump();g.calls[0].resolve([b]);await switched;check(!g.state.bookings.length&&!g.focus.length,'session change suppresses pending navigation');
  const o=openHarness(open);o.fail();const offline=o.invoke('b1');o.calls[0].resolve([b]);try{await offline}catch{}check(o.state.bookingAgendaPanel==='service'&&o.state.bookingAgendaStatus==='confirmed'&&o.state.bookingAgendaSearch==='old','failed agenda load preserves filters');
