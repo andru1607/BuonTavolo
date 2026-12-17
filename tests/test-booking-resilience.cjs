@@ -54,7 +54,7 @@ async function run(source){
  // Exercise the real status mutation controller with deterministic deferred RPCs.
  const statusCode=source.slice(source.indexOf('  async function runBookingStatusChange('),source.indexOf('  async function bookingRPC('));
  const setup=new Function('source',`
- let accountLoadGeneration=1,venue={id:'v1'},resolve,reject,releaseReload;
+ let accountLoadGeneration=1,venueScopeGeneration=1,venue={id:'v1'},resolve,reject,releaseReload;
  const state={user:{id:'m1'},side:'merchant',bookingPageRequest:0,busy:false};
  const notices=[],calls=[],reloads=[];
  const verifiedRestaurant=()=>venue,busy=flag=>{state.busy=flag},toast=x=>notices.push(x);
@@ -62,14 +62,15 @@ async function run(source){
  const bookingRPC=rpc,roomRPC=rpc;
  const openBookings=async merchant=>{state.bookingPageRequest++;reloads.push(merchant);if(releaseReload)await releaseReload;};
  const invoke=eval('(function(){'+source+';return runBookingStatusChange;})()');
- return {state,invoke,notices,calls,reloads,resolve:x=>resolve(x),reject:e=>reject(e),venue:id=>{venue={id}},bump:()=>{accountLoadGeneration++},deferReload:p=>{releaseReload=p}};
+ return {state,invoke,notices,calls,reloads,resolve:x=>resolve(x),reject:e=>reject(e),venue:id=>{venue={id}},bump:()=>{accountLoadGeneration++},deferReload:p=>{releaseReload=p},bumpScope:()=>venueScopeGeneration++};
  `);
- for(const transition of ['account','venue','generation','role','newer-load']){
+ for(const transition of ['account','venue','generation','role','scope','newer-load']){
   const t=setup(statusCode),pending=t.invoke('cancel','b1');
   if(transition==='account')t.state.user={id:'m2'};
   if(transition==='venue')t.venue('v2');
   if(transition==='generation')t.bump();
   if(transition==='role')t.state.side='customer';
+  if(transition==='scope')t.bumpScope();
   if(transition==='newer-load')t.state.bookingPageRequest++;
   t.resolve({});await pending;
   check(!t.notices.length&&!t.reloads.length&&t.state.busy,'stale mutation ignored: '+transition);
@@ -79,6 +80,7 @@ async function run(source){
  await t.invoke('confirm','b1');check(t.calls.length===1,'customer cannot invoke merchant status operation');
  const m=setup(statusCode);const arrive=m.invoke('arrive','b1');m.resolve({});await arrive;
  check(m.calls[0].payload.booking_id==='b1'&&m.reloads[0]===true&&m.notices[0]==='Arrivo registrato.','merchant arrival confirmation');
+ const redeem=setup(statusCode),redeeming=redeem.invoke('redeem','b1');redeem.resolve({});await redeeming;check(redeem.notices[0].includes('da verificare')&&!redeem.notices[0].includes('undefined'),'unknown discount receipt never instructs cashier to apply discount');
  const n=setup(statusCode);const noShow=n.invoke('no_show','b1',true);n.resolve({});await noShow;
  check(n.calls[0].payload.without_notice===true&&n.notices[0].includes('Assenza registrata'),'preserve absence consent-dependent action payload');
  const stale=setup(statusCode),staleFailure=stale.invoke('cancel','b1');stale.venue('v2');stale.reject(Error('old error'));await staleFailure;
@@ -189,7 +191,7 @@ async function run(source){
  check(percent(false,10)==='—'&&percent(' ',10)==='—'&&percent(11,10)==='—'&&percent(0,10)!=='—','report rates reject invalid values without mislabeling zero');
  const claimStart=source.indexOf('  function validateDinerPassToken('),claimEnd=source.indexOf('  async function voidVisit(',claimStart);
  const setupClaim=new Function('code',`
- let accountLoadGeneration=1,reputationSharingEnabled=true,reputationTimer;
+ let accountLoadGeneration=1,venueScopeGeneration=1,reputationSharingEnabled=true,reputationTimer;
  const state={user:{id:'m1'},side:'merchant',merchantLicense:{is_usable:true}},notices=[],calls=[];
  const document={hidden:false},verifiedRestaurant=()=>({id:'v1'}),clearSharedReputation=()=>{},resetScanner=()=>{},refresh=async()=>{accountLoadGeneration++;return false;},toast=x=>notices.push(x),render=()=>{},setTimeout=()=>0;
  const sb={rpc:async(n)=>{calls.push(n);return {data:[{guest_nickname:'QA',visit_id:'v'}]}}};
@@ -315,6 +317,7 @@ async function run(source){
  gd.setMock({rpc:async()=>({error:{message:'BOOKING_SLOT_FULL'}})});
  await handlers.submit({preventDefault(){},target:conflictForm,submitter:{value:''}});
  check(st.bookingSlots===null&&st.bookingDraft.name==='Nome aggiornato'&&st.bookingVenue===venue&&toast.textContent.includes('Orario senza coperti'),'create conflict keeps customer draft and clears obsolete slots');
+ for(const response of [null,[],[{id:'w1',restaurant_id:venue.id,desired_day:futureDay,status:'waiting'}]]){Object.assign(st,{bookingVenue:venue,bookingDraft:{day:futureDay,party:2,name:'Nome aggiornato',voucher:''},bookingSlots:[],customerBookingTab:'discover'});gd.setMock({rpc:async()=>({data:response})});await handlers.submit({preventDefault(){},target:conflictForm,submitter:{value:'wait'}});check(st.bookingVenue===null&&st.customerBookingTab==='wait'&&toast.textContent.includes(response?.length?'Sei in lista':'Esito non verificato'),'waitlist join receipt verified before success');}
  st.bookingVenue=null;st.customerBookingTab='history';
  st.customerBookingEdit={id:b.id,day:futureDay,party:2,slots:null};
  gd.setMock({rpc:async()=>({data:{unexpected:true}})});
