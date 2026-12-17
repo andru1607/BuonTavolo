@@ -17,7 +17,7 @@ BEGIN
  IF jsonb_array_length(result)<>100 THEN RAISE EXCEPTION 'Limit changed'; END IF;
  IF EXISTS(SELECT 1 FROM jsonb_array_elements(result) x WHERE x->>'name' IN ('QA locale 002','QA locale 003','QA locale 004')) THEN RAISE EXCEPTION 'Unpublished suspended or unverified locale leaked'; END IF;
  SELECT x INTO rec FROM jsonb_array_elements(result) x WHERE x->>'name'='QA locale 001';
- IF rec IS NULL OR rec->>'published'<>'true' OR rec->>'booking_available'<>'true' OR rec->>'latitude'<>'45.5' OR rec->>'longitude'<>'10.7' THEN RAISE EXCEPTION 'Public coordinates or booking status incorrect'; END IF;
+ IF rec IS NULL OR rec->>'published' IS DISTINCT FROM 'true' OR rec->>'booking_available' IS DISTINCT FROM 'true' OR rec->>'latitude' IS DISTINCT FROM '45.5' OR rec->>'longitude' IS DISTINCT FROM '10.7' THEN RAISE EXCEPTION 'Public coordinates or booking status incorrect'; END IF;
  IF EXISTS(SELECT 1 FROM jsonb_array_elements(result) x WHERE x ? 'address' OR x ? 'owner_id') THEN RAISE EXCEPTION 'Private data added'; END IF;
  IF (SELECT count(*) FROM jsonb_array_elements(result) x WHERE x->>'name' IN ('QA locale 005','QA locale 006','QA locale 007','QA locale 008','QA locale 009') AND x->'latitude'='null'::jsonb AND x->'longitude'='null'::jsonb)<>5 THEN RAISE EXCEPTION 'Invalid or missing location not suppressed'; END IF;
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result) x WHERE x->>'name'='QA locale 010' AND x->>'booking_available'='false' AND x->>'latitude'='45.5') THEN RAISE EXCEPTION 'Non-bookable public venue omitted'; END IF;
