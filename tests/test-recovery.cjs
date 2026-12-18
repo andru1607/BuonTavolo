@@ -24,7 +24,7 @@ async function testRecovery() {
   const context = {
     sdk: {createClient: () => ({
       auth: {
-        onAuthStateChange(fn) { fn('PASSWORD_RECOVERY'); },
+        onAuthStateChange(fn) { fn('PASSWORD_RECOVERY',{user}); },
         getUser: async () => ({data: {user}}),
         resetPasswordForEmail: async (email,options) => { recoveryEmails.push({email,redirectTo:options.redirectTo}); return {error:null}; },
         resend: async payload=>{resent.push(payload);return {error:null};},
