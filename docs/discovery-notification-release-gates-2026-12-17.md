@@ -29,3 +29,17 @@ Stato iniziale: NON ESEGUITO per tutte e tre le sedi. Nessun account o destinata
 | Isolamento e assistenza | Cambio sede/account non mostra dati altrui; richiesta privacy/assistenza tracciata | Prove negative con due identità di test |
 
 Non promuovere in produzione se fallisce una prova di sicurezza, privacy, concorrenza o recapito necessario; applicare anche i gate di compliance e mappa già elencati.
+
+## Gate account e deleghe (18 dicembre 2026)
+
+Nessuna delega viene abilitata dal frontend finché il contratto di autorizzazione server non è verificato. La selezione corrente è limitata alle sedi di proprietà verificate e non sospese. La ricerca nel repository predefinito non ha restituito risultati per restaurant_staff, restaurant_members, delegate o responsabile sala; non costituisce prova di assenza nel database live.
+
+| Scenario | Risultato richiesto prima del rilascio |
+| --- | --- |
+| Proprietario A/B | Nessuna lettura o scrittura su sede altrui, anche alterando payload e ID |
+| Responsabile sala | Accesso esplicito solo alla sede assegnata e alle operazioni agenda/sala/presenze autorizzate; niente ruoli proprietario, fatturazione, esportazioni o gestione deleghe |
+| Revoca / sospensione | Accesso negato dal server anche con sessione precedente; dati della sede non più visibili |
+| Cambio account / logout | Dati e QR precedenti rimossi subito; risposte tardive non ripristinano l'identità precedente |
+| Recupero password e MFA | Link reale di recupero su account sintetico, scaduto/riutilizzato/identità diversa respinti; MFA e recupero verificati su dispositivo reale |
+
+Stato: verifiche frontend simulate, prove server e dispositivi reali BLOCCATE/non eseguite. Non attivare deleghe, modificare grant o migrare dati live sulla base della sola UI. Verificare anche la PR compliance #119 prima di integrare il pacchetto.
