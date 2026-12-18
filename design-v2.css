@@ -1383,3 +1383,10 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-visit-actions .btn{min-height:44px;white-space:normal}
 .gooddiner-app .gd-explore-card{scroll-margin-block:96px 90px}
 @media(max-width:380px){.gooddiner-app .gd-visit-record{flex-wrap:wrap}.gooddiner-app .gd-visit-actions{max-width:100%;flex-wrap:wrap}.gooddiner-app .gd-explore-filters .btn{flex:1 1 130px}}
+
+/* Keep print and social previews readable without altering the exported artwork. */
+.gooddiner-app .gd-kit-preview{width:100%;max-width:280px;margin-inline:auto;min-width:0;display:grid;place-items:center}
+.gooddiner-app .gd-kit-preview>svg{display:block;width:100%;height:auto;max-width:100%;border-radius:8px}
+.gooddiner-app .gd-kit-material h2,.gooddiner-app .gd-marketing-venue,.gooddiner-app .gd-kit-identity label{overflow-wrap:anywhere;min-width:0}
+.gooddiner-app .gd-kit-material .btn{width:100%;margin-inline:0}
+@media(max-width:380px){.gooddiner-app .gd-kit-preview{max-width:240px}.gooddiner-app .gd-marketing-checkins .item-main{flex:1 0 100%}}
