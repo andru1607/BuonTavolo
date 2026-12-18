@@ -232,7 +232,7 @@ async function run(source){
  const good=api.loadVenueMine();calls[3].resolve({data:[{visit_id:'v1'}]});await good;check(state.venueReviewsMine[0].visit_id==='v1','valid own review history accepted');
  const mfaCode=extract('  let mfaFlow=null,mfaEpoch=0;','  function clearToast()');
  const mfaTest=new Function('code',`
- const state={user:{id:'u',email_confirmed_at:'2026-01-01'},view:'app'},document={getElementById:()=>null},mfaSetupEnabled=true,isAnon=()=>false;
+ const state={user:{id:'u',email_confirmed_at:'2026-01-01'},view:'app'},document={getElementById:()=>null},mfaSetupEnabled=true,isAnon=()=>false,readWithDeadline=task=>task();
  let accountLoadGeneration=1,factors={data:{totp:[]}},level={data:{currentLevel:'aal1'}},enrolled=0,html='';
  const sb={auth:{getUser:async()=>({data:{user:state.user}}),mfa:{listFactors:async()=>factors,getAuthenticatorAssuranceLevel:async()=>level,enroll:async()=>{enrolled++;return {data:{id:'x',totp:{secret:''}}}}}}};
  const notice=String,button=String,e=String,setView=v=>state.view=v,toast=()=>{};let api;const render=()=>html=api.mfaSecurityView();
@@ -242,6 +242,7 @@ async function run(source){
  await mfa.api.enrollMfa();check(mfa.enrolled()===0,'unknown factor state blocks enrollment');
  mfa.setFactors({data:{totp:[]}});mfa.setLevel({data:{currentLevel:'unknown'}});check(await rejected(()=>mfa.api.openMfaSecurity())&&mfa.html().includes('Ricarica stato'),'unknown assurance level not treated as verified');
  mfa.setLevel({data:{currentLevel:'aal1'}});await mfa.api.openMfaSecurity();check(await rejected(()=>mfa.api.enrollMfa())&&mfa.html().includes('Ricarica stato'),'invalid enrollment receipt offers reload');
+ await mfa.api.enrollMfa();check(mfa.enrolled()===1,'failed enrollment cannot be repeated without reloading state');
  }
 
  {
