@@ -221,7 +221,7 @@ async function run(source){
  const code=extract('  async function venueReviewRPC(','  function reviewScore(');
  const state={user:{id:'u'},side:'merchant',venueReviewsMine:[{visit_id:'old'}]},calls=[];
  let generation=1,scope=1,venue={id:'a'};
- const deps={state,sb:{rpc:(action,payload)=>new Promise(resolve=>calls.push({payload,resolve}))},verifiedRestaurant:()=>venue};
+ const deps={state,sb:{rpc:(action,payload)=>new Promise(resolve=>calls.push({payload,resolve}))},verifiedRestaurant:()=>venue,readWithDeadline:task=>task()};
  Object.defineProperties(deps,{accountLoadGeneration:{get:()=>generation},venueScopeGeneration:{get:()=>scope}});
  const api=Function('deps','with(deps){'+code+';return {venueReviewRPC,loadVenueMine}}')(deps);
  const rejected=async f=>{try{await f();return false}catch{return true}};
@@ -435,6 +435,20 @@ async function run(source){
  check(results[0].error&&results[2].error&&api.countPayload(results[1],keys)===good,'independent read failures preserve successful aggregate');
  const expired=Function('readWithDeadline',code+'return accountRead;')(()=>Promise.reject(Error('deadline')));
  check((await expired(()=>good)).error,'expired account read resolves as unavailable rather than breaking all reads');
+ }
+
+ {
+ const code=extract('  const countPayload=','  async function loadMoreHistory(');
+ const api=Function('readWithDeadline',code+'return {accountRead,accountRows};')(task=>task());
+ const good={data:[{id:'one'}],error:null};
+ check(await api.accountRows(()=>good)===good,'valid account rows preserved');
+ for(const bad of [null,undefined,{data:{}},{data:[null]},{data:[{id:''}]},{data:[{id:2}]},{data:[{id:'x'}],error:{message:'offline'}}]){
+  const result=await api.accountRows(()=>bad);check(result.error&&result.data.length===0,'unverified account list cannot populate session');
+ }
+ const results=await Promise.all([api.accountRows(()=>Promise.reject(Error('offline'))),api.accountRows(()=>good)]);
+ check(results[0].error&&results[1]===good,'failed startup list does not suppress successful sibling list');
+ const expired=Function('readWithDeadline',code+'return accountRows;')(()=>Promise.reject(Error('deadline')));
+ check((await expired(()=>good)).error,'slow account list fails closed');
  }
  return passed;
 }
