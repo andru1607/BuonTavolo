@@ -1404,3 +1404,6 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-partial-recovery{min-width:0;gap:8px;box-shadow:none;border:1px solid var(--gd-depth-border)}
 .gooddiner-app .gd-partial-recovery .notice{margin:0;overflow-wrap:anywhere}
 .gooddiner-app .gd-partial-recovery .btn{min-height:44px;white-space:normal}
+
+.gooddiner-app .gd-venue-booking .btn{min-height:44px;white-space:normal}
+.gooddiner-app .gd-venue-booking p{overflow-wrap:anywhere}
