@@ -58,3 +58,31 @@ async function delayedCheckinRegression(source){
 }
 
 delayedCheckinRegression(src).then(n=>console.log('PASS: '+n+' delayed QR response isolation scenarios')).catch(e=>{console.error(e);process.exitCode=1;});
+
+async function cameraLifecycleRegression(source){
+ const a=source.indexOf('  async function startCamera()'),b=source.indexOf('  function openScanner()',a);
+ if(a<0||b<=a)throw Error('camera lifecycle anchors changed');
+ const code=source.slice(a,b);
+ const setup=Function('code',`
+ let scannerOpen=true,lockedScan=false,cameraGeneration=1,scanStream=null,scanTimer=null,detector=null,rejectedScanToken='',rejectedScanUntil=0,resolve,stopped=0,claims=0;
+ const state={busy:false},video={play:async()=>{}},camera={innerHTML:'',querySelector:()=>video},other={innerHTML:'',querySelector:()=>video};
+ let active=camera;
+ const document={hidden:false,getElementById:id=>id==='camera'?active:null};
+ const window={BarcodeDetector:class{async detect(){return []}}};
+ const navigator={mediaDevices:{getUserMedia:()=>new Promise(r=>resolve=r)}};
+ const setTimeout=()=>1,clearTimeout=()=>{},toast=()=>{},claim=()=>claims++;
+ const stream={getTracks:()=>[{stop(){stopped++}}]};
+ const invoke=eval('(function(){'+code+';return startCamera;})()');
+ return {invoke,detach:()=>active=other,close:()=>{scannerOpen=false;cameraGeneration++;},hide:()=>document.hidden=true,resolve:()=>resolve(stream),stopped:()=>stopped,claims:()=>claims,camera,other};
+ `);
+ for(const kind of ['detached','closed','hidden']){
+  const t=setup(code),p=t.invoke();
+  if(kind==='detached')t.detach();else if(kind==='closed')t.close();else t.hide();
+  t.resolve();await p;
+  if(t.stopped()!==1||t.claims()!==0||t.camera.innerHTML||t.other.innerHTML)throw Error('camera not safely released: '+kind);
+ }
+ if(!source.includes("window.addEventListener?.('pagehide',resetScanner)"))throw Error('pagehide scanner cleanup missing');
+ return 4;
+}
+
+cameraLifecycleRegression(src).then(n=>console.log('PASS: '+n+' camera lifecycle scenarios')).catch(e=>{console.error(e);process.exitCode=1;});
