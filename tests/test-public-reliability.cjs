@@ -403,6 +403,22 @@ async function run(source){
  authUser={id:'c'};check(await api.passwordIdentity('c',4)&&!await api.passwordIdentity('c',3),'password identity requires current generation');
  api.handleAuthEvent('PASSWORD_RECOVERY',null);check(!flow&&state.view==='signin','missing recovery session cannot enter reset view');
  }
+
+ {
+ const sourceCode=extract("        case 'reset-form':","        case 'profile-form':");
+ const changeCode=extract("case 'change-password-form':","        case 'owned-location-form':");
+ let accountLoadGeneration=1,recoverySession={uid:'a'},authUser='a',release,updates=0;
+ const state={view:'reset',user:{id:'a',email_confirmed_at:'2026-01-01'}},messages=[];
+ const form={elements:{password:{value:'valid-password'},confirmPassword:{value:'valid-password'}},reset(){}};
+ const deps={state,form,validateSignupPasswords:()=>{},passwordIdentity:async(uid,g)=>uid===authUser&&g===accountLoadGeneration,sb:{auth:{updateUser:()=>{updates++;return new Promise(r=>release=r);}}},authMessage:()=> 'generic',refresh:async()=>{accountLoadGeneration++;return true;},toast:m=>messages.push(m),isAnon:()=>false};
+ Object.defineProperties(deps,{accountLoadGeneration:{get:()=>accountLoadGeneration,set:v=>accountLoadGeneration=v},recoverySession:{get:()=>recoverySession,set:v=>recoverySession=v}});
+ const run=Function('deps','with(deps){return async function(kind){switch(kind){'+sourceCode+changeCode+'}}}')(deps);
+ recoverySession=null;let denied=false;try{await run('reset-form')}catch{denied=true;}check(denied&&updates===0,'direct reset form cannot write without recovery event');
+ recoverySession={uid:'a'};authUser='b';denied=false;try{await run('reset-form')}catch{denied=true;}check(denied&&updates===0,'recovery mismatch prevents password write');
+ authUser='a';const pending=run('reset-form');await Promise.resolve();check(updates===1,'verified recovery invokes one password write');accountLoadGeneration++;recoverySession=null;state.user={id:'b'};state.view='app';release({error:null});await pending;check(messages.length===0&&state.user.id==='b','stale reset response cannot claim password change in new session');
+ recoverySession={uid:'b'};authUser='b';state.view='reset';const valid=run('reset-form');await Promise.resolve();release({error:null});await valid;check(messages[0]==='Password aggiornata.'&&!recoverySession&&form.elements.password.value==='','verified reset clears password fields and recovery session');
+ authUser='a';denied=false;try{await run('change-password-form')}catch{denied=true;}check(denied&&updates===2,'profile password change refuses different server identity');
+ }
  return passed;
 }
 module.exports=run;
