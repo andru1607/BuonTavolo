@@ -156,6 +156,7 @@ async function run(source){
  const discoveryPublicIndex=rows=>new Map(rows.map(x=>[x.id,x]));
  const discoveryCoverFromPage=(page,id)=>page?.id===id&&page.published===true?page.photos[0]:'';
  const venuePageRPC=(id,action)=>new Promise(resolve=>calls.push({id,action,resolve}));
+ const readWithDeadline=task=>task();
  const api=eval('(function(){'+code+';return {mountDiscoveryCovers,resetDiscoveryCovers};})()');
  return {state,calls,observers,painted,out,api,bump:()=>accountLoadGeneration++};
  `)(source.slice(coverStart,coverEnd));
