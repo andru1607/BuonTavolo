@@ -1,4 +1,5 @@
 """Offline Chromium checks for the DinerPass PNG share and download paths."""
+from base64 import b64encode
 import os
 from pathlib import Path
 
@@ -29,11 +30,13 @@ run_case = """async ([source, mode]) => {
             if (mode === 'switch' || mode === 'declined') throw new Error('File sharing unavailable');
         }
     };
-    HTMLAnchorElement.prototype.click = function () {
-        if (!this.isConnected || !this.href.startsWith('data:image/png;base64,'))
+    document.addEventListener('click', event => {
+        const link = event.target.closest('a[download]');
+        if (!link) return;
+        if (!link.isConnected || !link.href.startsWith('data:image/png;base64,'))
             throw new Error('Invalid download');
-        downloads.push(this.download);
-    };
+        downloads.push(link.download);
+    });
     const exportStory = new Function('state','navigator','toast','passTheme','accountLoadGeneration',
         source + 'return exportDinerpassStory;')(state,shareAPI,m => messages.push(m),()=>'explorer',1);
     await exportStory('explorer');
@@ -56,7 +59,22 @@ if __name__ == "__main__":
         for mode, outcome in expected.items():
             page = browser.new_page(service_workers="block")
             page.route("**/*", lambda route: route.abort())
-            actual = page.evaluate(run_case, [story, mode])
+            if outcome[1]:
+                with page.expect_download(timeout=5000) as pending:
+                    actual = page.evaluate(run_case, [story, mode])
+                download = pending.value
+                assert download.suggested_filename == png[0]
+                data = download.path().read_bytes()
+                assert data.startswith(b"\x89PNG\r\n\x1a\n")
+                dimensions = page.evaluate("""async encoded => {
+                    const image = new Image();
+                    image.src = 'data:image/png;base64,' + encoded;
+                    await image.decode();
+                    return [image.naturalWidth, image.naturalHeight];
+                }""", b64encode(data).decode("ascii"))
+                assert dimensions == [1080, 1920], (mode, dimensions)
+            else:
+                actual = page.evaluate(run_case, [story, mode])
             assert actual == outcome, (mode, actual)
             print("PASS", mode)
             page.close()
