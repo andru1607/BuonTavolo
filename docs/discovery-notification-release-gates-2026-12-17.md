@@ -64,3 +64,16 @@ Decisione tecnica: NO-GO per il rilascio integrale finché restano gate non veri
 | Legale | Titolare, consulente e decisioni nel dossier legale: trattamento reputazionale, DPIA, retention, no-show, premi pregressi, mappa e modello commerciale. Mancata approvazione rimane blocco. |
 
 Riferimenti advisor: https://supabase.com/docs/guides/database/database-advisors e https://supabase.com/docs/guides/auth/password-security . Nessuna scrittura live, nuova branch a pagamento, invio, promozione o cancellazione in questo riesame.
+
+## Collaudo fisico mirato e accettazione punti 3/5/7
+Usare preview verificata su schema QA, tre sedi A/B/C sintetiche, due account cliente, proprietario A/B e altro proprietario C; niente dati reali, nessuna email o push a destinatari non autorizzati. Per ogni prova annotare commit, ambiente, modello/OS/browser, ora, risultato PASS/FAIL/BLOCCATO e prova redatta senza token, QR attivi, dati personali o segreti.
+
+| Caso | Accettazione |
+| --- | --- |
+| Prenotazioni 1/8/9, modifica, annullamento, ultimo coperto | Stato cliente e agenda sede coerenti dopo ricarica; seconda richiesta concorrente non supera disponibilità |
+| QR iOS Safari/PWA e Android Chrome/PWA | Permesso concesso/negato, lettura valida e scaduta, stesso codice ripetuto, cambio sede, schermo bloccato, ritorno in primo piano e codice manuale; fotocamera spenta quando non usata; una sola presenza confermata |
+| Notifiche | Permessi e installazione iOS, attivazione, test in coda, consegna visibile, apertura campanella; off dispositivo e off tutti verificati anche server-side; logout/cambio account senza notifiche del precedente account |
+| MFA | Operatore sintetico: enrollment, errore codice, verifica concorrente, risposta persa, AAL1/AAL2, riapertura, logout e recupero autorizzato; non condividere segreto o OTP, non forzare enforcement prima del recupero |
+| Privacy | Informative coerenti con feature flag; accesso/rettifica/revoca/contestazione; chiusura ticket distinta da cancellazione; nessuna condivisione reputazione tra sedi e nessun dato sulla lockscreen |
+
+Stato: prove automatiche e revisione software, non collaudo fisico né approvazione legale. Le prove reali restano da eseguire su dispositivi/account autorizzati e ambiente isolato. Non far partire scritture live, MFA enforcement, SMTP o nuovi costi per completare il protocollo.
