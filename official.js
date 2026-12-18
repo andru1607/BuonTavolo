@@ -1579,7 +1579,7 @@ const GD = (() => {
   }
   function handleAuthEvent(event,session){
     const uid=session?.user?.id;
-    const recovery=event==='PASSWORD_RECOVERY',signedOut=event==='SIGNED_OUT',changed=!!uid&&!!state.user?.id&&uid!==state.user.id;
+    const recovery=event==='PASSWORD_RECOVERY',signedOut=event==='SIGNED_OUT',changed=!!uid&&((!!state.user?.id&&uid!==state.user.id)||(!!recoverySession&&uid!==recoverySession.uid));
     if(signedOut||recovery||changed){
       accountLoadGeneration++;
       clearAccountState();clearToast();busy(false);
