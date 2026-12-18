@@ -53,6 +53,11 @@ function run(source){
  const mountSearch=new Function('state','document','discoverySearchText','disconnectDiscoveryCovers','clearDiscoveryMap','bookingCatalogRows','mountDiscoveryCovers','mountDiscoveryMap',mount+'return mountBookingSearch;')(searchState,{getElementById:id=>id==='gd-booking-search'?input:id==='gd-booking-results'?out:null},v=>foldSearch(v).replace(/[^a-z0-9]+/g,' ').trim(),()=>{},()=>{},()=>{rebuilds++;return 'results'},()=>{},()=>{});
  mountSearch();input.value='TRATTORÍA  ';listeners.input();check(rebuilds===0&&searchState.bookingQuery===input.value,'equivalent search preserves DOM and stores typed text');
  input.value='Trattoria Garda';listeners.input();check(rebuilds===1,'meaningful search updates results once');
+ input.value='Trattoria Verona';listeners.input({isComposing:true});check(rebuilds===1&&searchState.bookingQuery==='Trattoria Garda','composing text does not rebuild results prematurely');
+ listeners.compositionend();check(rebuilds===2&&searchState.bookingQuery==='Trattoria Verona','completed composition updates results once');
+ listeners.input();check(rebuilds===2,'following equivalent input does not redraw');
+ input.isConnected=false;input.value='Detached';listeners.input();check(rebuilds===2&&searchState.bookingQuery==='Trattoria Verona','detached search cannot mutate active filters');input.isConnected=true;
+
  const status={textContent:''},focusCalls=[],search={value:'Garda',addEventListener:(k,f)=>listeners[k]=f,focus:o=>focusCalls.push(['search',o])},countNode={textContent:'2 ristoranti'},resultList={innerHTML:'',querySelector:()=>countNode};let card={querySelector:()=>({focus:o=>focusCalls.push(['favorite',o])})};
  const doc={getElementById:id=>({'gd-booking-search':search,'gd-booking-results':resultList,'gd-discovery-announcement':status,'gd-discovery-place-a':card})[id]||null};
  const bindMount=new Function('state','document','discoverySearchText','disconnectDiscoveryCovers','clearDiscoveryMap','bookingCatalogRows','mountDiscoveryCovers','mountDiscoveryMap',mount+'return mountBookingSearch;')(searchState,doc,v=>foldSearch(v),()=>{},()=>{},()=>{countNode.textContent='1 ristorante';return 'filtered'},()=>{},()=>{});
