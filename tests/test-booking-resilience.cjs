@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 async function run(source){
  const anchor="return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0'};";
  if(!source.includes(anchor))throw Error('Controller export changed');
- const h=source.replace(anchor,"return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0',openBookings,invalidateBookingSlots,events,changeAgendaSelection,agendaFilteredRows,loadBookingPage,merchantBookingView,openRoom,roomAssignmentCapacity,setMock:x=>{sb=x},bump:()=>{accountLoadGeneration++}};").replace(/GD\.init\(\);\s*$/,'');
+ const h=source.replace(anchor,"return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0',openBookings,refreshBookingDraft,invalidateBookingSlots,events,changeAgendaSelection,agendaFilteredRows,loadBookingPage,merchantBookingView,openRoom,roomAssignmentCapacity,setMock:x=>{sb=x},bump:()=>{accountLoadGeneration++}};").replace(/GD\.init\(\);\s*$/,'');
  const app={innerHTML:'',classList:{toggle(){}}},toast={textContent:''},handlers={},doc={getElementById:id=>id==='app'?app:id==='toast'?toast:null,addEventListener:(n,fn)=>handlers[n]=fn};
  const win={location:{search:'',origin:'https://buontavolo.vercel.app'},GOODDINER_PUBLIC_CONFIG:{personalReviewsEnabled:true},GoodDinerAuthUX:{emailConfirmed:()=>true},scrollTo(){}};
  new Function('window','document','setTimeout','clearTimeout',h)(win,doc,()=>0,()=>{});
@@ -13,6 +13,18 @@ async function run(source){
  gd.setMock({rpc:async(n,p)=>p.p_action==='list'?{data:[b]}:p.p_action==='catalog'?{data:[venue]}:{error:{message:'OFFLINE'}}});
  await gd.openBookings();check(st.bookings.length===1&&st.bookingPartial&&app.innerHTML.includes('Alcune informazioni non sono disponibili'),'customer history survives waitlist failure');
  await gd.openBookings(false,'v1');check(st.bookingVenue?.id==='v1','venue selection');
+ const recoveryDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+86400000));
+ const recoveryDraft={day:recoveryDay,party:4,name:'Cliente QA',voucher:'old-voucher'};
+ st.bookingDraft=recoveryDraft;st.bookingSlots=[{starts_at:b.starts_at}];
+ await gd.refreshBookingDraft();check(st.bookingVenue?.id==='v1'&&st.bookingDraft.day===recoveryDay&&st.bookingDraft.party===4&&st.bookingDraft.name==='Cliente QA'&&st.bookingDraft.voucher===''&&st.bookingSlots===null,'refresh keeps draft but clears old slot and voucher');
+ let callsRecovery=0;gd.setMock({rpc:async(n,p)=>{callsRecovery++;return p.p_action==='list'?{data:[b]}:p.p_action==='catalog'?{error:{message:'OFFLINE'}}:{data:[]}}});
+ await gd.refreshBookingDraft();check(st.bookingVenue?.bookingRefreshBlocked===true&&st.bookingDraft.party===4&&st.bookingSlots===null&&app.innerHTML.includes('La bozza resta disponibile')&&!app.innerHTML.includes('id="booking-create-form"'),'catalog failure preserves blocked draft without submit form');
+ gd.events();const beforeRecovery=callsRecovery;await handlers.submit({preventDefault(){},target:{id:'booking-create-form',elements:{}},submitter:{value:'slots'}});check(callsRecovery===beforeRecovery&&toast.textContent.includes('Disponibilità del locale non verificata'),'blocked draft cannot submit forged form');
+ gd.setMock({rpc:async(n,p)=>p.p_action==='list'?{data:[b]}:p.p_action==='catalog'?{data:[{...venue,max_party:2}]}:{data:[]}});
+ await gd.refreshBookingDraft();check(st.bookingVenue?.id==='v1'&&!st.bookingVenue.bookingRefreshBlocked&&st.bookingDraft.party===2&&st.bookingDraft.day===recoveryDay&&st.bookingSlots===null,'restored catalog revalidates party and requires fresh slots');
+ gd.setMock({rpc:async(n,p)=>p.p_action==='list'?{data:[b]}:p.p_action==='catalog'?{data:[venue]}:{error:{message:'OFFLINE'}}});
+ await gd.openBookings(false,'v1');
+
  check(app.innerHTML.includes('gd-reservation-progress')&&app.innerHTML.includes('aria-current="step"')&&app.innerHTML.includes('Data e persone'),'booking progress exposes active step');
  const origDir=st.discoveryDirectory,origCatalog=st.bookingCatalog,origVenue=st.bookingVenue;
  st.bookingVenue=null;st.discoveryDirectory=[{...venue,published:true,photos:['data:image/jpeg;base64,/9j/AAAA']},{id:'v2',name:'Locale <B>',city:'Garda',published:false,photos:['data:image/jpeg;base64,/9j/BBBB']},{id:'v3',name:'Locale <C>',city:'Affi',published:true,photos:['javascript:alert(1)']}];st.bookingCatalog=[venue];gd.render();
