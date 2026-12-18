@@ -451,6 +451,20 @@ async function run(source){
  const expired=Function('readWithDeadline',code+'return accountRows;')(()=>Promise.reject(Error('deadline')));
  check((await expired(()=>good)).error,'slow account list fails closed');
  }
+
+ {
+ const code=extract('  async function changeBookingControl(','  function roomPreference(');
+ const state={user:{id:'m'},side:'merchant',merchantLicense:{is_usable:true},bookingSettings:{enabled:true,online_paused:false,room_enabled:true,max_party:8},bookingSchedule:{},bookingAgendaPanel:'room',roomData:{},registerData:{auto_confirm:true}},calls=[],toasts=[],busyCalls=[];
+ let scope=1,accountLoadGeneration=1;
+ const deps={state,verifiedRestaurant:()=>({id:'v'}),scheduleReadiness:()=> 'active',window:{confirm:()=>true},busy:v=>busyCalls.push(v),render:()=>{},toast:x=>toasts.push(x),bookingRPC:(action,payload)=>new Promise(resolve=>calls.push({action,payload,resolve}))};
+ Object.defineProperties(deps,{accountLoadGeneration:{get:()=>accountLoadGeneration},venueScopeGeneration:{get:()=>scope}});
+ const invoke=Function('deps','with(deps){'+code+'return changeBookingControl;}')(deps);
+ await invoke('invalid');check(calls.length===0,'unknown booking control cannot mutate');
+ state.merchantLicense.is_usable=false;await invoke('pause');check(calls.length===0,'unlicensed merchant cannot toggle reception');state.merchantLicense.is_usable=true;
+ const missing=invoke('pause');calls[0].resolve({online_paused:true});let denied=false;try{await missing}catch{denied=true;}check(denied&&!state.bookingSettings.online_paused&&!toasts.length,'incomplete control receipt cannot claim success');
+ const stale=invoke('pause');scope++;calls[1].resolve({...state.bookingSettings,online_paused:true});await stale;check(!state.bookingSettings.online_paused&&!toasts.length,'stale venue control cannot overwrite current settings');
+ const ok=invoke('room');calls[2].resolve({...state.bookingSettings,room_enabled:false});await ok;check(!state.bookingSettings.room_enabled&&state.bookingAgendaPanel==='service'&&!state.registerData.auto_confirm&&state.roomData===null,'verified room disable clears table and auto confirm state');
+ }
  return passed;
 }
 module.exports=run;
