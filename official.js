@@ -57,7 +57,7 @@ const GD = (() => {
   function mfaCurrent(f){return !!f&&mfaFlow===f&&f.epoch===mfaEpoch&&f.uid===state.user?.id&&f.generation===accountLoadGeneration&&state.view==='mfa-security'&&mfaAvailable();}
   async function mfaIdentity(f){
     if(!mfaCurrent(f))return false;
-    const r=await sb.auth.getUser();
+    const r=await readWithDeadline(()=>sb.auth.getUser());
     return mfaCurrent(f)&&!r.error&&r.data?.user?.id===f.uid&&!r.data.user.is_anonymous&&!!r.data.user.email_confirmed_at;
   }
   function mfaSecurityView(){
@@ -74,26 +74,27 @@ const GD = (() => {
     const f=mfaFlow={epoch:mfaEpoch,uid:state.user.id,generation:accountLoadGeneration,loaded:false,factorId:null,secret:null,aal:null};
     render();
     try{if(!await mfaIdentity(f))throw Error('Sessione non verificata.');
-    const factors=await sb.auth.mfa.listFactors();
+    const factors=await readWithDeadline(()=>sb.auth.mfa.listFactors());
     if(!mfaCurrent(f))return;
     if(factors.error||!Array.isArray(factors.data?.totp)||factors.data.totp.some(x=>!x||typeof x.id!=='string'||!x.id.trim()||x.status!=='verified'))throw Error('Impossibile verificare lo stato del secondo fattore.');
     const verified=factors.data.totp[0];
-    const assurance=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    const assurance=await readWithDeadline(()=>sb.auth.mfa.getAuthenticatorAssuranceLevel());
     if(!mfaCurrent(f))return;
     if(assurance.error||!['aal1','aal2'].includes(assurance.data?.currentLevel))throw Error('Impossibile verificare la sessione.');
     f.factorId=verified?.id||null;f.aal=assurance.data.currentLevel;f.loaded=true;render();}catch(error){if(mfaCurrent(f)){f.failed=true;render();throw error;}}
   }
   async function enrollMfa(){
-    const f=mfaFlow;if(!mfaCurrent(f)||!f.loaded||f.factorId)return;
-    if(!await mfaIdentity(f))return;
-    const r=await sb.auth.mfa.enroll({factorType:'totp'});
+    const f=mfaFlow;if(!mfaCurrent(f)||!f.loaded||f.failed||f.factorId||f.enrolling)return;
+    if(!await mfaIdentity(f)||!mfaCurrent(f)||f.enrolling||f.failed||f.factorId)return;
+    f.enrolling=true;let r;
+    try{r=await sb.auth.mfa.enroll({factorType:'totp'});}catch{if(mfaCurrent(f)){f.failed=true;render();throw Error('Esito della configurazione non verificato. Ricarica lo stato prima di riprovare.');}return;}finally{f.enrolling=false;}
     if(!mfaCurrent(f))return;
     if(r.error||typeof r.data?.id!=='string'||!r.data.id.trim()||typeof r.data?.totp?.secret!=='string'||!r.data.totp.secret.trim()){f.failed=true;render();throw Error('Configurazione non verificata. Ricarica lo stato o contatta l’assistenza.');}
     f.factorId=r.data.id;f.secret=r.data.totp.secret;render();
   }
   async function verifyMfa(form){
     const f=mfaFlow,code=String(form.elements.code.value||'').trim();form.elements.code.value='';
-    if(!mfaCurrent(f)||!f.factorId)return;
+    if(!mfaCurrent(f)||f.failed||!f.factorId)return;
     if(!/^[0-9]{6}$/.test(code))throw Error('Inserisci il codice di sei cifre.');
     if(!await mfaIdentity(f))return;
     const challenge=await sb.auth.mfa.challenge({factorId:f.factorId});
@@ -104,10 +105,11 @@ const GD = (() => {
     if(!mfaCurrent(f))return;
     if(result.error)throw Error('Codice non valido o scaduto. Riprova.');
     f.secret=null;document.getElementById('gd-mfa-secret')?.remove?.();
-    const assurance=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    let assurance=null;try{assurance=await readWithDeadline(()=>sb.auth.mfa.getAuthenticatorAssuranceLevel());}catch{}
     if(!mfaCurrent(f))return;
-    f.aal=!assurance.error&&assurance.data?.currentLevel==='aal2'?'aal2':null;
-    render();toast(f.aal==='aal2'?'Secondo fattore verificato.':'Secondo fattore registrato. Verifica nuovamente la sessione.');
+    f.aal=assurance&&!assurance.error&&assurance.data?.currentLevel==='aal2'?'aal2':null;
+    if(!f.aal)f.failed=true;
+    render();toast(f.aal==='aal2'?'Secondo fattore verificato.':'Esito della sessione non verificato. Ricarica lo stato prima di ripetere la verifica.');
   }
 
 
