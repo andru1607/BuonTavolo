@@ -182,7 +182,11 @@ const GD = (() => {
       const filename='gooddiner-dinerpass-'+card.code+'.png';
       let file=null;try{const bytes=Uint8Array.from(atob(data.split(',')[1]),ch=>ch.charCodeAt(0));file=new File([bytes],filename,{type:'image/png'});}catch{}
       if(!current())return;
-      if(file&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]})){
+      let canShareFile=false;
+      if(file&&typeof navigator.share==='function'){
+        try{canShareFile=navigator.canShare?.({files:[file]})===true;}catch{}
+      }
+      if(canShareFile){
         try{await navigator.share({files:[file],title:'GoodDiner · DinerPass'});return;}catch(error){if(error?.name==='AbortError'||!current())return;}
       }
       if(!current())return;

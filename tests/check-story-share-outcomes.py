@@ -13,7 +13,10 @@ run_case = """async ([source, mode]) => {
     const card = {code:'explorer', name:'Edizione di prova', unlocked:mode !== 'locked'};
     const state = {side:'customer', user:{id:'fixture'}, dinerpassCollection:{cards:[card]}};
     const shareAPI = {
-        canShare: () => mode !== 'unsupported',
+        canShare: () => {
+            if (mode === 'probe-error') throw new Error('Sharing capability unavailable');
+            return mode !== 'unsupported';
+        },
         share: async ({files}) => {
             const file = files[0];
             const bitmap = await createImageBitmap(file);
@@ -43,6 +46,7 @@ if __name__ == "__main__":
         "success": [png, [], 0, 0],
         "cancel": [png, [], 0, 0],
         "unsupported": [[], png, 1, 0],
+        "probe-error": [[], png, 1, 0],
         "declined": [png, png, 1, 0],
         "switch": [png, [], 0, 0],
         "locked": [[], [], 0, 0],
