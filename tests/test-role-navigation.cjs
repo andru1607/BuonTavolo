@@ -18,6 +18,8 @@ async function checkManagerContext(source){
   p=api.rewardsLedgerRPC().then(()=>false,()=>true);api.bumpAccount();pending.shift()({data:{ledger:[]}});check(await p,'ledger response rejected after account change');
   state.side='customer';state.view='booking-customer';state.section='visits';
   check(api.activeOnlineWait('w',false,true,now)===row&&api.activeOnlineWait('w',false,true,now+7200000)===null&&api.activeOnlineWait('w',true)===null,'only unexpired customer offer can be accepted');
+  state.onlineWait=[{...row,offered_at:'2026-12-18T11:00Z'}];check(api.activeOnlineWait('w',false,true,now)===null,'past proposed time cannot be accepted even before offer expiry');
+  state.onlineWait=[{...row,offer_expires_at:'invalid'}];check(api.activeOnlineWait('w',false,true,now)===null,'malformed expiry cannot be accepted');state.onlineWait=[row];
   const first=api.openPartnerDirectory('old'),second=api.openPartnerDirectory('new');pending.pop()({data:[{id:'v',name:'New'},{id:'x',name:'Hidden',published:false}]});await second;pending.shift()({data:[{id:'o',name:'Old'}]});await first;check(state.partnerDirectory.length===1&&state.partnerDirectory[0].id==='v'&&state.partnerQuery==='new','latest directory search wins and hidden row excluded');
   p=api.openPartnerDirectory('duplicate').then(()=>false,()=>true);pending.shift()({data:[{id:'v',name:'V'},{id:'v',name:'V'}]});check(await p&&state.partnerQuery==='new','duplicate directory response rejected');
   p=api.openPartnerDirectory('leave');state.view='app';pending.shift()({data:[{id:'v',name:'V'}]});await p;check(state.view==='app'&&state.partnerQuery==='new','directory response cannot reopen after navigation');
