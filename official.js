@@ -276,7 +276,8 @@ const GD = (() => {
   function locationCandidates(data){return (Array.isArray(data?.features)?data.features:[]).flatMap(f=>{const p=f.properties||{},c=f.geometry?.coordinates;if(f.geometry?.type!=='Point'||!Array.isArray(c)||typeof c[0]!=='number'||typeof c[1]!=='number'||String(p.countrycode||'').toUpperCase()!=='IT')return [];const candidate={latitude:c[1],longitude:c[0],label:[p.street||p.name,p.housenumber,p.postcode,p.city||p.town||p.village||p.county,p.state].filter(Boolean).join(', ')};return validCoords(candidate)&&candidate.label?[candidate]:[];}).slice(0,5);}
   async function searchVenueLocation(form){
     if(state.side!=='merchant'||!verifiedRestaurant())return;
-    const draft=locationFormDraft(form),current=locationContext(),request=(state.locationRequest||0)+1;
+    const draft=locationFormDraft(form),context=locationContext(),view=state.view,section=state.section,panel=state.profilePanel,request=(state.locationRequest||0)+1;
+    const current=()=>context()&&view===state.view&&section===state.section&&panel===state.profilePanel;
     state.locationRequest=request;state.locationDraft=draft;state.locationResults=[];state.locationSelected=null;render();
     try{
       const url='https://photon.komoot.io/api/?q='+encodeURIComponent(locationAddress(draft)+', Italia')+'&limit=5&lang=default';
@@ -289,23 +290,26 @@ const GD = (() => {
     }catch{if(current()&&state.locationRequest===request)toast('Ricerca indirizzo non disponibile. Riprova oppure usa il GPS nel locale.');}
   }
   function locateRewardUser(merchant=false){
-    const uid=state.user?.id;
+    const uid=state.user?.id,g=accountLoadGeneration,view=state.view,section=state.section,panel=state.profilePanel,side=state.side;
+    if(!uid||!merchant&&(side!=='customer'||view!=='reward-map'))return;
     if(!navigator.geolocation){toast('Posizione non disponibile: usa la ricerca per indirizzo.');return;}
-    let current=()=>uid===state.user?.id,request=0;
+    const sameView=()=>uid===state.user?.id&&g===accountLoadGeneration&&side===state.side&&view===state.view&&section===state.section&&panel===state.profilePanel;
+    let current=sameView,request=0;
     if(merchant){
       if(state.side!=='merchant'||!verifiedRestaurant())return;
       const form=document.getElementById('reward-location-form');if(!form)return;
       let draft;try{draft=locationFormDraft(form);}catch(error){toast(error.message);return;}
       if(!window.confirm('Sei fisicamente nel ristorante? La posizione scelta sarà pubblicata come indirizzo del locale.'))return;
-      current=locationContext();request=(state.locationRequest||0)+1;state.locationRequest=request;state.locationDraft=draft;state.locationSelected=null;state.locationResults=[];render();
-    }
+      const venueCurrent=locationContext();current=()=>sameView()&&venueCurrent();request=(state.locationRequest||0)+1;state.locationRequest=request;state.locationDraft=draft;state.locationSelected=null;state.locationResults=[];render();
+    }else{request=(state.mapPositionRequest||0)+1;state.mapPositionRequest=request;}
+    const latest=()=>current()&&(merchant?state.locationRequest:state.mapPositionRequest)===request;
     navigator.geolocation.getCurrentPosition(pos=>{
-      if(!current()||merchant&&state.locationRequest!==request)return;
+      if(!latest())return;
       const point={latitude:pos.coords.latitude,longitude:pos.coords.longitude};
       if(!validCoords(point)){toast('Posizione non valida. Riprova.');return;}
       if(merchant){state.locationSelected={...point,label:'Posizione rilevata sul posto',source:'gps'};render();toast('Posizione rilevata. Verifica sulla mappa e salva.');}
       else if(state.view==='reward-map'){state.mapPosition=point;render();}
-    },()=>{if(current())toast('Posizione non disponibile: usa la ricerca per indirizzo.');},{enableHighAccuracy:merchant,timeout:12000,maximumAge:merchant?0:60000});
+    },()=>{if(latest())toast('Posizione non disponibile: usa la ricerca per indirizzo.');},{enableHighAccuracy:merchant,timeout:12000,maximumAge:merchant?0:60000});
   }
   function merchantLocation(){
     const loc=state.venueLocation,draft=publicLocationDraft(),selected=state.locationSelected,results=state.locationResults||[];
@@ -531,14 +535,15 @@ const GD = (() => {
   function activityNoticeAction(kind){const m=state.side==='merchant',routes=m?{venue_review_received:['venue-merchant-reviews','Recensioni del locale'],presence_request:['merchant-checkins','Richieste di presenza'],merchant_application:['merchant','Stato del locale'],merchant_status:['merchant','Stato del locale'],support_reply:['help','Assistenza'],visit_confirmed:['visits','Presenze']}:{guest_review:['reviews','Recensioni ricevute'],visit_confirmed:['visits','Visite'],venue_review_published:['customer-written-reviews','Recensioni scritte'],venue_reply:['customer-written-reviews','Recensioni scritte'],pass_unlocked:['collection-open','Collezione'],reward_earned:['customer-wallet','I miei buoni'],dispute_resolved:['reviews','Recensioni ricevute'],support_reply:['help','Assistenza'],age_verified:['pass','DinerPass']};return Object.prototype.hasOwnProperty.call(routes,kind)?routes[kind]:null;}
   function activityNoticePanel(){const d=state.activityNotices,filter=state.noticeFilter||'all',rows=(Array.isArray(d?.items)?d.items:[]).filter(x=>x&&(filter==='all'||!x.read_at)).sort((a,b)=>Number(Boolean(a.read_at))-Number(Boolean(b.read_at))||(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));return `<section class="card stack"><div class="row between"><h2>Attività GoodDiner</h2><span class="pill">${Number(d?.unread)||0} non lette</span></div>${!d?notice('Aggiornamenti attività non ancora caricati.'):rows.length?rows.map(x=>{const dest=activityNoticeAction(x.kind);return `<article class="item gd-notice-item"><div class="item-main"><strong>${e(activityNoticeLabels[x.kind]||'Nuovo aggiornamento')}</strong><small>${e(date(x.created_at))}</small></div>${x.read_at?'':'<span class="pill pill-warm">Nuova</span>'}${dest?button(dest[1],dest[0],'btn-outline btn-small'):''}</article>`;}).join(''):empty('Nessun aggiornamento','Le recensioni, i premi e le altre attività compariranno qui.')}</section>`;}
   async function openNoticeBooking(id){
-    const uid=state.user?.id,g=accountLoadGeneration,merchant=state.side==='merchant',venue=merchant?verifiedRestaurant()?.id:null;
+    const uid=state.user?.id,g=accountLoadGeneration,merchant=state.side==='merchant',venue=merchant?verifiedRestaurant()?.id:null,scope=venueScopeGeneration;
     if(!uid||state.view!=='booking-notices'||!id||merchant&&!venue)return;
-    const current=()=>uid===state.user?.id&&g===accountLoadGeneration&&merchant===(state.side==='merchant')&&(!merchant||verifiedRestaurant()?.id===venue);
+    const request=(state.noticeBookingRequest||0)+1;state.noticeBookingRequest=request;
+    const current=()=>request===state.noticeBookingRequest&&uid===state.user?.id&&g===accountLoadGeneration&&merchant===(state.side==='merchant')&&(!merchant||scope===venueScopeGeneration&&verifiedRestaurant()?.id===venue);
     busy(true);
     try{
       const matches=await bookingRPC('list',{mode:merchant?'merchant':'customer',...(merchant?{restaurant_id:venue}:{}),booking_id:id});
       if(!current()||state.view!=='booking-notices')return;
-      const b=Array.isArray(matches)?matches.find(x=>x&&x.id===id&&(!merchant||x.restaurant_id===venue)):null;
+      const b=Array.isArray(matches)&&matches.length===1&&matches[0]?.id===id&&(!merchant||matches[0].restaurant_id===venue)?matches[0]:null;
       if(!b||!Number.isFinite(Date.parse(b.starts_at))){toast('Prenotazione non disponibile per questo account o locale.');return;}
       const previous={bookingAgendaStatus:state.bookingAgendaStatus,bookingAgendaSearch:state.bookingAgendaSearch,bookingAgendaPanel:state.bookingAgendaPanel};
       if(merchant){state.bookingAgendaStatus='all';state.bookingAgendaSearch='';state.bookingAgendaPanel=bookingArchived(b)?'archive':'service';}
@@ -736,7 +741,7 @@ const GD = (() => {
   function toggleAgendaSound(){if(!state.user||state.side!=='merchant'||state.view!=='app'||state.section!=='profile'||(state.profilePanel||'account')!=='account')return;const wanted=!agendaSoundWanted();setAgendaSoundWanted(wanted);if(!wanted)stopAgendaSound();else void unlockAgendaSound();render();}
   function newlyVisibleOnlineBookings(previous,next){const ids=new Set(previous.map(b=>b.id));return next.filter(b=>!ids.has(b.id)&&b.source==='online'&&['pending','confirmed'].includes(b.status));}
 
-  function agendaPollEligible(){return Boolean(sb&&state.user?.id&&state.side==='merchant'&&verifiedRestaurant()?.id&&state.view==='booking-merchant'&&state.bookingAgendaPanel==='service'&&!document.hidden&&!state.busy&&!state.registerForm&&!state.registerEdit&&state.bookingPage?.params&&state.bookings.length<=BOOKING_PAGE_SIZE&&!document.activeElement?.closest?.('form,.gd-booking-list')&&!document.querySelector?.('.gd-booking-manager details[open]'));}
+  function agendaPollEligible(){return Boolean((typeof navigator==='undefined'||navigator.onLine!==false)&&sb&&state.user?.id&&state.side==='merchant'&&verifiedRestaurant()?.id&&state.view==='booking-merchant'&&state.bookingAgendaPanel==='service'&&!document.hidden&&!state.busy&&!state.registerForm&&!state.registerEdit&&state.bookingPage?.params&&state.bookings.length<=BOOKING_PAGE_SIZE&&!document.activeElement?.closest?.('form,.gd-booking-list')&&!document.querySelector?.('.gd-booking-manager details[open]'));}
   function agendaPollStatus(message){const node=document.getElementById('gd-agenda-live-status');if(node)node.textContent=message;}
   async function refreshLiveAgenda(){
     if(!agendaPollEligible())return;
