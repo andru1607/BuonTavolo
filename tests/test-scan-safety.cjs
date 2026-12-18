@@ -29,11 +29,11 @@ async function delayedCheckinRegression(source){
  const setup=new Function('source',`
  let accountLoadGeneration=1,venueScopeGeneration=1,reputationSharingEnabled=true,reputationTimer;
  const state={user:{id:'m1'},side:'merchant',merchantLicense:{is_usable:true}};
- let venue={id:'v1'},resolve,refreshes=0,scans=0,notices=[],calls=[];
+ let venue={id:'v1'},resolve,reject,refreshes=0,scans=0,notices=[],calls=[];
  const document={hidden:false},verifiedRestaurant=()=>venue,clearSharedReputation=()=>{},resetScanner=()=>{scans++},refresh=async()=>{refreshes++;accountLoadGeneration++},toast=x=>notices.push(x),render=()=>{},setTimeout=()=>0;
- const sb={rpc:(n,p)=>{calls.push(n);return new Promise(r=>resolve=r)}};
+ const sb={rpc:(n,p)=>{calls.push(n);return new Promise((r,j)=>{resolve=r;reject=j})}};
  const invoke=eval('(function(){'+source+';return claim;})()');
- return {state,claim:invoke,notices,calls,changeVenue:()=>{venue={id:'v2'}},bumpScope:()=>venueScopeGeneration++,bump:()=>{accountLoadGeneration++},resolve:x=>resolve(x),counts:()=>[refreshes,scans]};
+ return {state,claim:invoke,notices,calls,changeVenue:()=>{venue={id:'v2'}},bumpScope:()=>venueScopeGeneration++,bump:()=>{accountLoadGeneration++},resolve:x=>resolve(x),reject:x=>reject(x),counts:()=>[refreshes,scans]};
  `);
  const code=source.slice(start,end),token='GD1:00000000-1111-4222-8333-444444444444';
  function check(ok,label){if(!ok)throw Error(label);}
@@ -53,7 +53,8 @@ async function delayedCheckinRegression(source){
  t.changeVenue();t.resolve({data:{available:true,reviews:[{rating:9}]}});await p;
  check(t.notices.length===1&&t.notices[0].includes('Cliente QA')&&!t.state.sharedReputation,'venue changed while loading shared history');
  for(const data of [null,[],[{visit_id:'v'},{visit_id:'w'}]]){const invalid=setup(code),pending=invalid.claim(token);invalid.resolve({data});await pending;check(invalid.calls.length===1&&invalid.notices[0].includes('non verificato')&&invalid.counts()[1]===1,'ambiguous check-in closes scanner and directs to register');}
- return 9;
+ for(const kind of ['network','unknown-server','known-rejection']){const c=setup(code),p=c.claim(token);if(kind==='network')c.reject(Error('connection interrupted'));else c.resolve({error:{message:kind==='known-rejection'?'QR_SCADUTO_O_UTILIZZATO':'unexpected server fault'}});let rejected=false;try{await p}catch(e){rejected=/scaduto/.test(e.message);}check(kind==='known-rejection'?rejected&&c.counts()[1]===0:!rejected&&c.notices[0]?.includes('non verificato')&&c.counts()[1]===1,'check-in error classified safely: '+kind);}
+ return 12;
 }
 
 delayedCheckinRegression(src).then(n=>console.log('PASS: '+n+' delayed QR response isolation scenarios')).catch(e=>{console.error(e);process.exitCode=1;});
