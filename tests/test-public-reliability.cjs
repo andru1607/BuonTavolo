@@ -246,9 +246,12 @@ async function run(source){
  const deps={state,verifiedRestaurant:()=>venue,partnerRPC:()=>read('partner'),bookingRPC:()=>read('booking'),scheduleRPC:()=>read('schedule'),marketingCount:v=>Number.isSafeInteger(v)&&v>=0?v:null,render:()=>renders.push(true)};
  Object.defineProperties(deps,{accountLoadGeneration:{get:()=>generation},venueScopeGeneration:{get:()=>scope}});
  const invoke=Function('deps','with(deps){'+launchCode+';return refreshLaunchStatus;}')(deps);
- const complete=(offset,published,enabled)=>{calls[offset].resolve({published});calls[offset+1].resolve({enabled,online_paused:false});calls[offset+2].resolve({capacity:20,windows:[{}]});};
+ const validSchedule={capacity:20,duration:90,windows:[{day:1,from:'12:00',to:'14:30'}]};
+ const complete=(offset,published,enabled,schedule=validSchedule,paused=false)=>{calls[offset].resolve({published});calls[offset+1].resolve({enabled,online_paused:paused});calls[offset+2].resolve(schedule);};
  const older=invoke(),newer=invoke();complete(3,true,true);await newer;complete(0,false,false);await older;check(state.launchStatus.published===true&&state.launchStatus.online==='active'&&renders.length===1,'latest launch readiness response wins');
  const stale=invoke();scope++;complete(6,false,false);await stale;check(state.launchStatus.published===true&&renders.length===1,'old venue scope cannot replace readiness state');
+ for(const [schedule,expected,label] of [[{capacity:20,duration:90,windows:[{}]},null,'malformed interval never active'],[{capacity:501,duration:90,windows:validSchedule.windows},null,'out-of-range capacity never active'],[{...validSchedule,windows:[{day:1,from:'12:00',to:'12:30'}]},null,'too-short service never active'],[{...validSchedule,windows:[...validSchedule.windows,{day:1,from:'13:00',to:'15:00'}]},null,'overlapping windows never active'],[{capacity:20,windows:[]},'setup','all closed week needs setup']]){const offset=calls.length,p=invoke();complete(offset,true,true,schedule);await p;check(state.launchStatus.online===expected,label);}
+ const offset=calls.length,p=invoke();complete(offset,true,true,null,true);await p;check(state.launchStatus.online==='paused','known pause remains visible even if schedule read unavailable');
  }
 
  {
