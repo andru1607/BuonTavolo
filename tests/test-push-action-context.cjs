@@ -36,6 +36,12 @@ async function run(source){
  h=setup(source.slice(i,j));p=h.invoke('push-on');h.bump();h.resolvePermission('granted');await p;check(!h.calls.length&&!h.opts.length,'permission result from old session ignored');
  h=setup(source.slice(i,j));p=h.invoke('push-off-all');h.state.user={id:'u2'};h.resolveAuth({data:{user:{id:'u1'}}});await p;check(h.calls.length===1&&h.state.user.id==='u2','old preference update cannot unsubscribe new account');
  h=setup(source.slice(i,j));p=h.invoke('push-off');h.resolveReg(h.reg);await Promise.resolve();h.resolveSub(h.sub);await Promise.resolve();h.bump();h.resolveRPC({});await p;check(!h.unsubs.length&&!h.renders.length,'old unsubscribe cannot detach new session browser subscription');
+ for(const status of [null,{ready:true,subscribed:true,test_pending:false},{ready:true,subscribed:false,test_pending:true}]){
+ h=setup(source.slice(i,j));p=h.invoke('push-test');h.resolveReg(h.reg);await Promise.resolve();h.resolveSub(h.sub);await Promise.resolve();h.resolveRPC(status);let failed=false;try{await p}catch{failed=true}
+ check(failed&&h.state.pushStatus===null&&!h.toasts.length,'invalid push test receipt never claims test queued');
+ }
+ h=setup(source.slice(i,j));p=h.invoke('push-on');h.resolvePermission('granted');await Promise.resolve();h.resolveReg(h.reg);await Promise.resolve();h.resolveSub(h.sub);await Promise.resolve();h.resolveRPC({ready:true,subscribed:false});let badSubscribe=false;try{await p}catch{badSubscribe=true}check(badSubscribe&&h.state.pushStatus===null&&!h.toasts.length&&!h.opts.length,'invalid subscribe receipt does not report activation');
+ h=setup(source.slice(i,j));p=h.invoke('push-off-all');h.resolveAuth({data:{user:{id:'u1'}}});await Promise.resolve();h.resolveRPC({ready:true,subscribed:true});let badUnsubscribe=false;try{await p}catch{badUnsubscribe=true}check(badUnsubscribe&&h.state.pushStatus===null&&!h.unsubs.length,'invalid unsubscribe receipt does not detach local device');
  check(!source.includes('<h2>Pagamenti</h2><p>GoodDiner Base')&&source.includes('<h2>Accesso gratuito</h2>'),'pilot conditions aligned with free access');
  return passed;
 }
