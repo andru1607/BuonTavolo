@@ -61,6 +61,25 @@ async function exercise(){
  await assert.rejects(clientData.collect(sb,user),/Sessione cambiata/);
  assert.equal(unsubscribed,3);sb.rpc=originalRpc;
 
+ // A temporary failure on a later private page must allow a complete retry.
+ const offsets=[];
+ let failSecondPage=true;
+ sb.rpc=async(name, params)=>{
+   if(params.p_category!=='bookings')return originalRpc(name,params);
+   offsets.push(params.p_offset);
+   if(params.p_offset===500 && failSecondPage)return {data:null,error:{message:'Offline'}};
+   const count=params.p_offset===0?500:1;
+   return {data:Array.from({length:count},(_,i)=>({id:'demo-'+(params.p_offset+i)})),error:null};
+ };
+ await assert.rejects(clientData.collect(sb,user),/Riprova/);
+ assert.equal(listener,null);
+ failSecondPage=false;
+ const retried=await clientData.collect(sb,user);
+ assert.deepEqual(offsets,[0,500,0,500]);
+ assert.deepEqual(Array.from(retried.bookings,row=>row.id),Array.from({length:501},(_,i)=>'demo-'+i));
+ assert.equal(listener,null);
+ sb.rpc=originalRpc;
+
  const events={},app={innerHTML:'',classList:{toggle(){}}},toast={};
  const privacyRows=[];
  let insertCount=0;
