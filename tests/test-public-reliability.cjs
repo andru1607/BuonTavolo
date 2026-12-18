@@ -250,6 +250,46 @@ async function run(source){
  const older=invoke(),newer=invoke();complete(3,true,true);await newer;complete(0,false,false);await older;check(state.launchStatus.published===true&&state.launchStatus.online==='active'&&renders.length===1,'latest launch readiness response wins');
  const stale=invoke();scope++;complete(6,false,false);await stale;check(state.launchStatus.published===true&&renders.length===1,'old venue scope cannot replace readiness state');
  }
+
+ {
+ const inviteCode=extract('  function marketingEntry(','  function marketingLink('),partnerCode=extract('  function merchantReferralEntry(','  function merchantReferralLink(');
+ const id='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',other='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',window={location:{search:''}};
+ const invites=new Function('window','URLSearchParams',inviteCode+partnerCode+'return {marketingEntry,merchantReferralEntry}')(window,URLSearchParams);
+ window.location.search='?gd_invite='+id.toUpperCase()+'&gd_source=flyer';check(invites.marketingEntry()?.id===id&&invites.marketingEntry().channel==='flyer','campaign UUID normalized without changing source');
+ window.location.search='?gd_invite='+id+'&gd_invite='+other;check(invites.marketingEntry()===null,'ambiguous campaign links rejected');
+ window.location.search='?gd_invite='+id+'&gd_source=flyer&gd_source=social';check(invites.marketingEntry()===null,'ambiguous campaign channels rejected');
+ window.location.search='?gd_invite='+id+'&gd_source=unexpected';check(invites.marketingEntry()===null,'unknown campaign source rejected');
+ window.location.search='?gd_invite='+id;check(invites.marketingEntry()?.channel==='social','legacy source-free invitation remains valid');
+ window.location.search='?gd_partner='+id+'&gd_partner='+other;check(invites.merchantReferralEntry()===null,'ambiguous merchant referral rejected');
+ const campaignCode=extract('  function verifiedMarketingCustomer(','  function marketingCount(');
+ let generation=1,entry={id,channel:'flyer'};
+ const state={user:{id:'u'},side:'customer',marketingCustomer:null},calls=[],renders=[];
+ const deps={state,marketingEntry:()=>entry,sb:{rpc:(action,payload)=>new Promise(resolve=>calls.push({payload,resolve}))},busy:()=>{},render:()=>renders.push(true),refresh:async()=>{},e:String,button:l=>l};
+ Object.defineProperty(deps,'accountLoadGeneration',{get:()=>generation});
+ const api=Function('deps','with(deps){'+campaignCode+';return {verifiedMarketingCustomer,marketingCustomer,marketingCustomerPanel};}')(deps);
+ check(api.verifiedMarketingCustomer({name:'Locale',restaurant_id:other},entry)===null,'foreign restaurant receipt rejected');
+ const load=api.marketingCustomer('info');calls[0].resolve({data:{name:'Locale A',status:'expired'}});await load;check(state.marketingCustomer.entryId===id&&api.marketingCustomerPanel().includes('Locale A'),'campaign receipt bound to current link');
+ const request=api.marketingCustomer('request');calls[1].resolve({data:{status:'pending'}});await request;check(state.marketingCustomer.name==='Locale A'&&state.marketingCustomer.status==='pending','partial request receipt uses only same-campaign name');
+ entry={id:other,channel:'flyer'};check(!api.marketingCustomerPanel().includes('Locale A')&&api.marketingCustomerPanel().includes('Aggiorna lo stato'),'different venue never shows previous campaign');
+ const older=api.marketingCustomer('info'),newer=api.marketingCustomer('info');calls[3].resolve({data:{name:'Locale B',status:'confirmed'}});await newer;calls[2].resolve({data:{name:'Obsoleto',status:'expired'}});await older;check(state.marketingCustomer.name==='Locale B'&&state.marketingCustomer.status==='confirmed','last campaign read wins');
+ const uncertain=api.marketingCustomer('request');calls[4].resolve({data:{name:'Locale B'}});let rejected=false;try{await uncertain}catch{rejected=true}check(rejected&&state.marketingCustomer===null,'uncertain check-in receipt clears actions until refresh');
+ const stale=api.marketingCustomer('info');generation++;calls[5].resolve({data:{name:'Vecchia sessione'}});await stale;check(state.marketingCustomer===null,'previous session cannot paint campaign');
+ const imageCode=extract('  async function marketingImage(','  function marketingAssetForm(');
+ const imageHarness=new Function('code',`
+ let width=8000,height=6000,validCanvas=true,encoded='data:image/jpeg;base64,AAAA',revoked=0,canvas;
+ const URL={createObjectURL:()=> 'blob:fixture',revokeObjectURL:()=>revoked++};
+ class Image{get naturalWidth(){return width}get naturalHeight(){return height}set src(v){this.onload()}}
+ const document={createElement:()=>canvas={getContext:()=>validCanvas?{fillRect(){},drawImage(){}}:null,toDataURL:()=>encoded}};
+ const invoke=eval('(function(){'+code+';return marketingImage;})()');return {invoke,setSize:(w,h)=>{width=w;height=h},setCanvas:v=>validCanvas=v,setEncoded:v=>encoded=v,canvas:()=>canvas,revoked:()=>revoked};
+ `);
+ const images=imageHarness(imageCode),file={type:'image/jpeg',size:1200000};
+ await images.invoke(file,1200,650000);check(images.canvas().width===1200&&images.canvas().height===900&&images.revoked()===1,'48 megapixel image resized for kit and object URL released');
+ images.setSize(10000,10000);rejected=false;try{await images.invoke(file,1200,650000)}catch{rejected=true}check(rejected&&images.revoked()===2,'oversized decoded image rejected and URL released');
+ images.setSize(0,0);rejected=false;try{await images.invoke(file,1200,650000)}catch{rejected=true}check(rejected&&images.revoked()===3,'invalid decoded dimensions rejected');
+ images.setSize(200,100);images.setEncoded('data:,');rejected=false;try{await images.invoke(file,1200,650000)}catch{rejected=true}check(rejected&&images.revoked()===4,'invalid canvas encoding not stored as image');
+ const previewCode=extract('  function marketingPreview(','  const marketingTabs=');
+ const preview=new Function('marketingArt','notice',previewCode+'return marketingPreview;')(()=>{throw Error('QR unavailable')},String);check(preview({},'flyer').includes('Anteprima non disponibile'),'broken artwork preview does not crash marketing screen');
+ }
  return passed;
 }
 module.exports=run;
