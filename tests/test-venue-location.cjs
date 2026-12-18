@@ -10,7 +10,8 @@ async function run(source){
  const win={location:{search:'',origin:'https://buontavolo.vercel.app'},GOODDINER_PUBLIC_CONFIG:{personalReviewsEnabled:true},GoodDinerAuthUX:{emailConfirmed:()=>true},scrollTo(){},confirm:()=>true};
  const response={features:[{geometry:{type:'Point',coordinates:[10.7,45.5]},properties:{street:'Via Roma',housenumber:'1',city:'Garda',countrycode:'IT'}},{geometry:{type:'Point',coordinates:[5,50]},properties:{name:'Wrong country',countrycode:'FR'}}]};
  let fetcher=async url=>{calls.push({url});return {ok:url.endsWith('&lang=default'),json:async()=>response}};
- const nav={geolocation:{getCurrentPosition(success){success({coords:{latitude:45.51,longitude:10.71}})}}};
+ let gps=(success)=>success({coords:{latitude:45.51,longitude:10.71}});
+ const nav={geolocation:{getCurrentPosition(success,error){gps(success,error)}}};
  new Function('window','document','setTimeout','clearTimeout','fetch','navigator',h)(win,doc,()=>0,()=>{},(...args)=>fetcher(...args),nav);
  const gd=win.GD,st=gd.state,check=(v,msg)=>{if(!v)throw Error(msg);passed.push(msg)};
  Object.assign(st,{user:{id:'m1',email:'m1@example.invalid',email_confirmed_at:'2026-01-01'},profile:{id:'m1',nickname:'Gestore',customer_code:'GD-M'},side:'merchant',section:'merchant',view:'app',restaurants:[{id:'v1',name:'Locale demo',city:'Garda',owner_id:'m1',verified_at:'2026-01-01'}],merchantLicense:{is_usable:true},venueLocation:{}});
@@ -27,6 +28,12 @@ async function run(source){
  gd.locateRewardUser(true);check(st.locationSelected?.source==='gps','GPS selects location without manual coordinates');
  win.confirm=()=>false;const before=calls.length;await gd.saveVenueLocation(form);check(calls.length===before,'Cancelled confirmation makes no write');
  win.confirm=()=>true;let resolve;fetcher=()=>new Promise(r=>resolve=r);const pending=gd.searchVenueLocation(form);st.user={id:'other'};gd.bump();resolve({ok:true,json:async()=>response});await pending;check(st.locationResults.length===0,'Stale account response discarded');
+ st.user={id:'m1'};gd.bump();st.side='merchant';st.view='app';st.section='merchant';
+ let lookupResolve;fetcher=()=>new Promise(r=>lookupResolve=r);const offscreen=gd.searchVenueLocation(form);st.section='profile';lookupResolve({ok:true,json:async()=>response});await offscreen;check(st.locationResults.length===0,'address lookup cannot overwrite different section');
+ st.section='merchant';const callbacks=[];gps=(success,error)=>callbacks.push({success,error});gd.locateRewardUser(true);gd.locateRewardUser(true);callbacks[1].success({coords:{latitude:45.52,longitude:10.72}});callbacks[0].success({coords:{latitude:45.51,longitude:10.71}});check(st.locationSelected?.latitude===45.52,'latest merchant GPS wins');
+ gd.locateRewardUser(true);st.section='profile';callbacks[2].success({coords:{latitude:45.53,longitude:10.73}});check(st.locationSelected===null,'merchant GPS discarded after leaving section');
+ st.side='customer';st.view='reward-map';st.section='pass';gd.locateRewardUser();gd.locateRewardUser();callbacks[4].success({coords:{latitude:45.54,longitude:10.74}});callbacks[3].success({coords:{latitude:45.55,longitude:10.75}});check(st.mapPosition?.latitude===45.54,'latest customer GPS wins');
+ gd.locateRewardUser();gd.bump();callbacks[5].success({coords:{latitude:45.56,longitude:10.76}});check(st.mapPosition?.latitude===45.54,'customer GPS discarded after account reload');
  return passed;
 }
 module.exports=run;
