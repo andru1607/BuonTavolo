@@ -102,6 +102,8 @@ DO $$ DECLARE q jsonb; q2 jsonb; BEGIN
 END $$;
 SELECT public.qa_mail_assert(NOT (public.gooddiner_booking_email_stats() ? 'email'),'aggregate stats does not include recipients');
 -- Reset only disposable fixture queue for two independent concurrent sessions.
+-- Retire the earlier reminder fixture before truncation, so it cannot enqueue again.
+UPDATE gd_private.bookings SET starts_at=now()-interval '1 hour' WHERE id='30000000-0000-4000-8000-000000000005';
 TRUNCATE gd_private.booking_email_outbox;
 UPDATE gd_private.booking_email_settings SET daily_limit=1 WHERE singleton;
 INSERT INTO gd_private.bookings(id,restaurant_id,customer_id,source,status,starts_at,party) VALUES
