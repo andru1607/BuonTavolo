@@ -1411,3 +1411,11 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-booking-notice-screen .btn,.gooddiner-app form[id^=online-offer-] .btn,.gooddiner-app form[id^=online-accept-] .btn{min-height:44px;white-space:normal}
 .gooddiner-app .gd-booking-notice-screen .item-main{min-width:0;overflow-wrap:anywhere}
 .gooddiner-app form[id^=online-offer-] input{min-width:0;max-width:100%}
+
+/* Release touch targets: preserve all ten scores and avoid overflow in compact review and venue forms. */
+.gooddiner-app :is(.gd-review-compose,#venue-review-form,#preview-venue-review-form) .rating-choice{min-width:0;min-height:44px}
+.gooddiner-app :is(.gd-review-compose,#venue-review-form,#preview-venue-review-form) .rating-choice span{min-height:44px;min-width:44px;box-sizing:border-box}
+.gooddiner-app :is(#owned-location-form,#reward-location-form) :is(.btn,input){min-height:44px;max-width:100%;min-width:0}
+.gooddiner-app :is(#owned-location-form,#reward-location-form) .btn{white-space:normal;overflow-wrap:anywhere}
+.gooddiner-app .gd-active-venue .item-main{min-width:0;overflow-wrap:anywhere}
+@media(max-width:480px){.gooddiner-app :is(.gd-review-compose,#venue-review-form,#preview-venue-review-form) .review-rating{grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px}}
