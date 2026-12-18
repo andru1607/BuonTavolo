@@ -242,7 +242,7 @@ async function run(source){
  }
 
  {
- const launchCode=extract('  function readWithDeadline(','  async function marketingRPC(')+extract('  async function refreshLaunchStatus(','  function metricNumber(');
+ const launchCode=extract('  function readWithDeadline(','  async function marketingRPC(')+extract('  function scheduleReadiness(','  function bookingControl(')+extract('  async function refreshLaunchStatus(','  function metricNumber(');
  const state={user:{id:'u'},side:'merchant',merchantLicense:{is_usable:true},launchStatus:null},calls=[],renders=[];
  let generation=1,scope=1,venue={id:'a'};
  const read=(kind)=>new Promise(resolve=>calls.push({kind,resolve}));
