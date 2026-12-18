@@ -237,6 +237,19 @@ async function run(source){
  mfa.setFactors({data:{totp:[]}});mfa.setLevel({data:{currentLevel:'unknown'}});check(await rejected(()=>mfa.api.openMfaSecurity())&&mfa.html().includes('Ricarica stato'),'unknown assurance level not treated as verified');
  mfa.setLevel({data:{currentLevel:'aal1'}});await mfa.api.openMfaSecurity();check(await rejected(()=>mfa.api.enrollMfa())&&mfa.html().includes('Ricarica stato'),'invalid enrollment receipt offers reload');
  }
+
+ {
+ const launchCode=extract('  async function refreshLaunchStatus(','  function metricNumber(');
+ const state={user:{id:'u'},side:'merchant',merchantLicense:{is_usable:true},launchStatus:null},calls=[],renders=[];
+ let generation=1,scope=1,venue={id:'a'};
+ const read=(kind)=>new Promise(resolve=>calls.push({kind,resolve}));
+ const deps={state,verifiedRestaurant:()=>venue,partnerRPC:()=>read('partner'),bookingRPC:()=>read('booking'),scheduleRPC:()=>read('schedule'),marketingCount:v=>Number.isSafeInteger(v)&&v>=0?v:null,render:()=>renders.push(true)};
+ Object.defineProperties(deps,{accountLoadGeneration:{get:()=>generation},venueScopeGeneration:{get:()=>scope}});
+ const invoke=Function('deps','with(deps){'+launchCode+';return refreshLaunchStatus;}')(deps);
+ const complete=(offset,published,enabled)=>{calls[offset].resolve({published});calls[offset+1].resolve({enabled,online_paused:false});calls[offset+2].resolve({capacity:20,windows:[{}]});};
+ const older=invoke(),newer=invoke();complete(3,true,true);await newer;complete(0,false,false);await older;check(state.launchStatus.published===true&&state.launchStatus.online==='active'&&renders.length===1,'latest launch readiness response wins');
+ const stale=invoke();scope++;complete(6,false,false);await stale;check(state.launchStatus.published===true&&renders.length===1,'old venue scope cannot replace readiness state');
+ }
  return passed;
 }
 module.exports=run;
