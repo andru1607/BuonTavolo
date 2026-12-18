@@ -1399,3 +1399,8 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 /* A slow request is visible without shifting the layout or encouraging duplicate submission. */
 .gooddiner-app #gd-loading-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
 .gooddiner-app #app.gd-loading-slow #gd-loading-status:not(:empty){position:fixed;z-index:90;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);height:auto;padding:10px 16px;clip-path:none;white-space:normal;overflow-wrap:anywhere;border-radius:12px;background:#421c39;color:#fff;box-shadow:0 3px 12px #421c3926;font-size:.85rem}
+
+/* Partial availability is actionable on small screens without hiding the usable data. */
+.gooddiner-app .gd-partial-recovery{min-width:0;gap:8px;box-shadow:none;border:1px solid var(--gd-depth-border)}
+.gooddiner-app .gd-partial-recovery .notice{margin:0;overflow-wrap:anywhere}
+.gooddiner-app .gd-partial-recovery .btn{min-height:44px;white-space:normal}
