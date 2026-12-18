@@ -95,12 +95,12 @@ async function run(source){
  const pollSetup=new Function('source',`
  const BOOKING_PAGE_SIZE=50,params={mode:'merchant',restaurant_id:'v1',scope:'service',day:'',status:'all',query:'',page_size:51};let accountLoadGeneration=1,venue={id:'v1'},resolve,reject,expanded=false,editing=false,now=100000;class Date extends globalThis.Date{static now(){return now}};
  const state={user:{id:'m1'},side:'merchant',view:'booking-merchant',bookingAgendaPanel:'service',bookingPageRequest:1,bookingPage:{params,more:false},bookings:[],busy:false};
- const status={textContent:''},document={hidden:false,activeElement:{closest:()=>editing},querySelector:()=>expanded,getElementById:()=>status},sb={};
+ const status={textContent:''},document={hidden:false,activeElement:{closest:()=>editing},querySelector:()=>expanded,getElementById:()=>status},sb={},navigator={onLine:true};
  const calls=[],renders=[],pending=[];const verifiedRestaurant=()=>venue,bookingPageParams=()=>({...params,restaurant_id:venue.id}),bookingClock=()=> '20:00',render=()=>renders.push(1);
  const bookingRPC=(action,payload)=>{calls.push(payload);return new Promise((a,b)=>{resolve=a;reject=b;pending.push(a);});};
  const acceptBookingPage=(data,p)=>{state.bookings=data.slice(0,50);state.bookingPage={params:p,more:data.length>50};};
  const invoke=eval('(function(){'+source+';return refreshLiveAgenda;})()');
- return {state,invoke,status,document,calls,renders,resolve:x=>resolve(x),reject:e=>reject(e),venue:id=>venue={id},bump:()=>accountLoadGeneration++,editing:x=>editing=x,expanded:x=>expanded=x,pending,advance:ms=>now+=ms};
+ return {state,invoke,status,document,calls,renders,resolve:x=>resolve(x),reject:e=>reject(e),venue:id=>venue={id},bump:()=>accountLoadGeneration++,editing:x=>editing=x,expanded:x=>expanded=x,pending,advance:ms=>now+=ms,navigator};
  `);
  const row={id:'b1',restaurant_id:'v1',starts_at:'2027-01-03T19:00:00Z',status:'pending',party:9};
  const live=pollSetup(pollCode);const liveRequest=live.invoke();await live.invoke();check(live.calls.length===1,'live agenda suppresses concurrent refresh');live.resolve([row]);await liveRequest;check(live.state.bookings[0].id==='b1'&&live.renders.length===1&&live.status.textContent.includes('20:00'),'live agenda accepts scoped new booking');
@@ -121,6 +121,7 @@ async function run(source){
  audioState.section='profile';prefs.toggleAgendaSound();await Promise.resolve();check(prefs.agendaSoundWanted()&&store.get('gd_agenda_sound:m1')==='on','profile re-enable persists');
  const unchanged=live.invoke();live.resolve([row]);await unchanged;check(live.renders.length===1,'unchanged agenda does not rerender');
  for(const change of [h=>h.venue('v2'),h=>h.bump(),h=>h.state.bookingPageRequest++,h=>h.state.busy=true,h=>h.editing(true),h=>h.document.hidden=true,h=>h.state.view='app',h=>h.expanded(true)]){const h=pollSetup(pollCode),p=h.invoke();change(h);h.resolve([row]);await p;check(!h.state.bookings.length&&!h.renders.length,'stale or interrupted agenda refresh ignored');}
+ const offlinePoll=pollSetup(pollCode);offlinePoll.navigator.onLine=false;await offlinePoll.invoke();check(offlinePoll.calls.length===0,'offline agenda makes no automatic request');offlinePoll.navigator.onLine=true;const backOnline=offlinePoll.invoke();offlinePoll.navigator.onLine=false;offlinePoll.resolve([row]);await backOnline;check(!offlinePoll.state.bookings.length,'agenda response ignored after going offline');offlinePoll.navigator.onLine=true;const freshOnline=offlinePoll.invoke();offlinePoll.resolve([row]);await freshOnline;check(offlinePoll.state.bookings[0].id==='b1','agenda resumes on reconnection');
  const bad=pollSetup(pollCode),badRequest=bad.invoke();bad.resolve([{...row,restaurant_id:'v2'}]);await badRequest;check(!bad.state.bookings.length&&bad.status.textContent.includes('non riuscito'),'foreign venue response rejected');
  const off=pollSetup(pollCode),offRequest=off.invoke();off.reject(Error('offline'));await offRequest;check(off.status.textContent.includes('non riuscito'),'offline keeps previous rows');
  const editing=pollSetup(pollCode);editing.state.registerForm=true;await editing.invoke();check(!editing.calls.length,'manual register form blocks polling');editing.state.registerForm=false;editing.state.bookings=Array.from({length:51},(_,i)=>({...row,id:String(i)}));await editing.invoke();check(!editing.calls.length,'expanded history protected from polling');
