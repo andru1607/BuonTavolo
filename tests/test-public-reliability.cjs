@@ -5,14 +5,15 @@ async function run(source){
  const extract=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<=i)throw Error('Missing '+a);return source.slice(i,j);};
  const notice=extract('  let noticeRequest=0;','  function activityNoticeAction(');
  const noticeHarness=new Function('code',`
- let accountLoadGeneration=1;
+ let accountLoadGeneration=1,venueScopeGeneration=1;
+ const readWithDeadline=task=>task();
  const state={user:{id:'a'},side:'customer',activityNotices:{items:[{key:'old'}]},bookingNotices:{items:[]},noticeRefreshAt:42};
  const requests=[],sb={},badges=[];
  const activityNoticeRPC=(action,keys)=>new Promise(resolve=>requests.push({type:'activity',action,keys,resolve}));
  const scheduleRPC=action=>new Promise(resolve=>requests.push({type:'booking',action,resolve}));
  const updateNoticeBadge=()=>badges.push(1),renders=[],render=()=>renders.push(1);
  const invoke=eval('(function(){'+code+';return refreshNoticeCenter;})()');
- return {state,requests,badges,renders,invoke,bump:()=>accountLoadGeneration++};
+ return {state,requests,badges,renders,invoke,bump:()=>accountLoadGeneration++,bumpScope:()=>venueScopeGeneration++};
  `);
  const n=noticeHarness(notice),older=n.invoke(),newer=n.invoke();
  n.requests[2].resolve({items:[{key:'new'}],unread:1});n.requests[3].resolve({items:[],unread:0});check(await newer===true,'latest notifications loaded');
@@ -27,6 +28,7 @@ async function run(source){
  n.bump();n.requests[8].resolve({items:[]});n.requests[9].resolve({});await mark;
  check(n.requests.length===10&&n.state.activityNotices.items[0].key==='new','session change prevents follow-up notification RPC and update');
  n.state.view='booking-notices';const visible=n.invoke();n.requests[10].resolve({items:[]});n.requests[11].resolve({items:[]});await visible;check(n.renders.length===1,'open notification screen refreshes along with badge');const unchanged=n.invoke();n.requests[12].resolve({items:[]});n.requests[13].resolve({items:[]});await unchanged;check(n.renders.length===1,'unchanged notifications do not replace the open screen');n.state.busy=true;const busyRefresh=n.invoke();n.requests[14].resolve({items:[{key:'busy'}]});n.requests[15].resolve({items:[]});await busyRefresh;check(n.renders.length===1,'background refresh does not interrupt busy operation');
+ const scopedNotice=noticeHarness(notice);scopedNotice.state.side='merchant';const staleVenue=scopedNotice.invoke();scopedNotice.bumpScope();scopedNotice.requests[0].resolve({items:[{key:'foreign'}]});scopedNotice.requests[1].resolve({items:[]});await staleVenue;check(scopedNotice.state.activityNotices.items[0].key==='old'&&!scopedNotice.badges.length,'notice response ignored after venue generation change');
  {
  const routes=extract('  function activityNoticeAction(','  function activityNoticePanel(');
  const routeState={side:'customer'},route=new Function('state',routes+'return activityNoticeAction;')(routeState);
@@ -42,6 +44,7 @@ async function run(source){
  const open=extract('  async function openNoticeBooking(','  function bookingNoticeView(');
  const openHarness=new Function('code',`
  let accountLoadGeneration=1,venueScopeGeneration=1,venue={id:'v1'};
+ const readWithDeadline=task=>task();
  const state={user:{id:'u1'},side:'merchant',view:'booking-notices',bookings:[],bookingAgendaStatus:'confirmed',bookingAgendaSearch:'old',bookingAgendaPanel:'service'};
  const calls=[],messages=[],focus=[],busyCalls=[];
  const verifiedRestaurant=()=>venue,bookingRPC=(action,payload)=>new Promise(resolve=>calls.push({action,payload,resolve})),toast=m=>messages.push(m),busy=b=>busyCalls.push(b);
