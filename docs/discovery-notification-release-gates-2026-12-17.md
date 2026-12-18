@@ -14,3 +14,18 @@
 
 ## Gate
 Nessuna promozione finché non sono completati collaudo SQL isolato e ACL, concorrenza prenotazioni, test reali push/email su dispositivi autorizzati, gate compliance esistenti e CI sul commit finale.
+
+## Collaudo operativo per sede pilota (18 dicembre 2026)
+
+Stato iniziale: NON ESEGUITO per tutte e tre le sedi. Nessun account o destinatario reale utilizzato. Ripetere separatamente per ogni sede autorizzata, evitando orari di chiusura e usando account di test su ambiente isolato. Registrare identificativo interno della sede, commit, ambiente, data, dispositivo, risultato PASS/FAIL/BLOCCATO e riferimento alla prova priva di dati personali. Non aggregare sedi con esiti diversi.
+
+| Prova | Risultato atteso | Evidenza minima |
+| --- | --- | --- |
+| Vetrina e ricezione | Visibilità e prenotazioni indipendenti; chiusure, capacità e fasce reali coerenti | Stato e schermata della sede |
+| Prenotazioni 1/8/9 ospiti | Fino a 8 conferma se disponibile, da 9 richiesta; modifica/annullamento e concorrenza senza sovraprenotazioni | Stati cliente/agenda e conteggio coperti |
+| QR e presenza manuale | Codice valido una sola volta; scadenza, duplicati e rete interrotta non duplicano la visita; alternativa manuale | Registro prima/dopo su dati sintetici |
+| Marketing Kit | Link/QR cartacei della sede corretta; richiesta entro 30 minuti, scaduta non azionabile; materiale leggibile | Scansione fisica e attribuzione |
+| Push ed email | Recapito effettivo su dispositivi autorizzati, destinatari e link corretti; accodato distinto da consegnato | Ricevuta provider e dispositivo, senza token |
+| Isolamento e assistenza | Cambio sede/account non mostra dati altrui; richiesta privacy/assistenza tracciata | Prove negative con due identità di test |
+
+Non promuovere in produzione se fallisce una prova di sicurezza, privacy, concorrenza o recapito necessario; applicare anche i gate di compliance e mappa già elencati.
