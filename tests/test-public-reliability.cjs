@@ -290,6 +290,33 @@ async function run(source){
  const previewCode=extract('  function marketingPreview(','  const marketingTabs=');
  const preview=new Function('marketingArt','notice',previewCode+'return marketingPreview;')(()=>{throw Error('QR unavailable')},String);check(preview({},'flyer').includes('Anteprima non disponibile'),'broken artwork preview does not crash marketing screen');
  }
+
+ {
+ const code=extract('  const favoriteVenueCache=','  function focusDiscoveryFavorite(');
+ let blocked=false,stored=null;
+ const state={user:{id:'u'},side:'customer',view:'booking-customer',customerBookingTab:'discover',discoveryDirectory:[{id:'a',name:'A',published:true},{id:'hidden',name:'Hidden',published:false}],bookingCatalog:[]};
+ const api=new Function('state','window','validDiscoveryRows','discoveryPublicIndex',code+'return {favoriteVenueIds,toggleFavoriteVenue};')(state,{localStorage:{getItem:()=>stored,setItem:(key,value)=>{if(blocked)throw Error('storage');stored=value;}}},r=>r,r=>new Map(r.filter(x=>x.published!==false).map(x=>[x.id,x])));
+ check(api.toggleFavoriteVenue('a')&&api.favoriteVenueIds().has('a')&&stored==='["a"]','favorite persists before success');
+ blocked=true;check(!api.toggleFavoriteVenue('a')&&api.favoriteVenueIds().has('a'),'storage failure leaves previous favorite unchanged');
+ check(!api.toggleFavoriteVenue('hidden'),'unpublished directory record cannot be added to favorites');
+ blocked=false;check(api.toggleFavoriteVenue('a')&&!api.favoriteVenueIds().has('a')&&stored==='[]','favorite removal persisted');
+ state.user={id:'preview-only-user'};blocked=true;check(api.toggleFavoriteVenue('a')&&api.favoriteVenueIds().has('a'),'preview remains isolated from storage');
+ }
+ {
+ const code=extract('  const accountHistorySerial=','  async function supportRPC(');
+ const state={user:{id:'u'},side:'customer',view:'help',section:'profile',profilePanel:'privacy',supportRequests:null,reputationAccesses:null},renders=[],calls=[];
+ let generation=1;const deps={state,render:()=>renders.push(true)};
+ Object.defineProperty(deps,'accountLoadGeneration',{get:()=>generation});
+ const api=Function('deps','with(deps){'+code+';return {readAccountHistory,validReputationAccesses,accountHistorySerial};}')(deps);
+ const read=()=>new Promise(resolve=>calls.push(resolve));
+ const a=api.readAccountHistory('supportRequests',read),b=api.readAccountHistory('supportRequests',read);calls[1]([{id:'new'}]);await b;calls[0]([{id:'old'}]);await a;check(state.supportRequests[0].id==='new'&&renders.length===1,'latest support history wins');
+ const c=api.readAccountHistory('supportRequests',read);generation++;calls[2]([{id:'stale'}]);await c;check(state.supportRequests[0].id==='new','old account generation cannot replace history');
+ const d=api.readAccountHistory('supportRequests',read);state.view='app';calls[3]([{id:'offscreen'}]);await d;check(state.supportRequests[0].id==='new','navigation away prevents obsolete render');
+ state.view='help';const f=api.readAccountHistory('supportRequests',read);api.accountHistorySerial.supportRequests++;calls[4]([{id:'before-write'}]);await f;check(state.supportRequests[0].id==='new','support mutation invalidates outstanding read');
+ check(api.validReputationAccesses([{restaurant:'Locale',accessed_at:'2026-12-01T10:00:00Z',review_count:0}]),'valid reputation history accepted');
+ check(!api.validReputationAccesses([{restaurant:'Locale',accessed_at:'invalid',review_count:2}])&&!api.validReputationAccesses([{restaurant:'Locale',accessed_at:'2026-12-01',review_count:true}]),'malformed reputation rows rejected');
+ state.reputationAccesses=[{restaurant:'old'}];const e=api.readAccountHistory('reputationAccesses',async()=>null,api.validReputationAccesses);let failed=false;try{await e}catch{failed=true}check(failed&&state.reputationAccesses===null,'unverified privacy history is not displayed as empty or current');
+ }
  return passed;
 }
 module.exports=run;
