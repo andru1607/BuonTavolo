@@ -1407,3 +1407,7 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 
 .gooddiner-app .gd-venue-booking .btn{min-height:44px;white-space:normal}
 .gooddiner-app .gd-venue-booking p{overflow-wrap:anywhere}
+
+.gooddiner-app .gd-booking-notice-screen .btn,.gooddiner-app form[id^=online-offer-] .btn,.gooddiner-app form[id^=online-accept-] .btn{min-height:44px;white-space:normal}
+.gooddiner-app .gd-booking-notice-screen .item-main{min-width:0;overflow-wrap:anywhere}
+.gooddiner-app form[id^=online-offer-] input{min-width:0;max-width:100%}
