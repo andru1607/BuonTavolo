@@ -23,6 +23,11 @@ async function run(source){
  check(decodeURIComponent(calls[0].url).includes('q=Via Roma 1, Garda, Italia&'),'Only public address sent');
  await gd.action('reward-location-pick',{dataset:{id:'0'}});check(gd.merchantLocation().includes('Verifica sulla mappa'),'Map confirmation link');
  await gd.saveVenueLocation(form);check(calls.at(-1).p.p_payload.latitude===45.5&&calls.at(-1).p.p_payload.address==='Via Roma 1, Garda','Save selected point');
+ await gd.searchVenueLocation(form);await gd.action('reward-location-pick',{dataset:{id:'0'}});
+ const previous=st.venueLocation,selection=st.locationSelected;gd.setMock({rpc:async()=>({data:null})});let receiptRejected=false;try{await gd.saveVenueLocation(form)}catch{receiptRejected=true}check(receiptRejected&&st.venueLocation===previous&&st.locationSelected===selection,'missing location receipt does not fabricate success or erase selection');
+ gd.setMock({rpc:async()=>({data:{address:'Via Roma 1, Garda',latitude:45.1,longitude:10.7}})});receiptRejected=false;try{await gd.saveVenueLocation(form)}catch{receiptRejected=true}check(receiptRejected&&st.venueLocation===previous,'mismatched coordinates rejected');
+ let saved;gd.setMock({rpc:(n,p)=>new Promise(resolve=>saved=()=>resolve({data:p.p_payload}))});const oldSave=gd.saveVenueLocation(form);st.section='profile';saved();await oldSave;check(st.venueLocation===previous&&st.locationSelected===selection,'late location save cannot replace new screen state');st.section='merchant';
+ gd.setMock({rpc:async(n,p)=>{calls.push({n,p});return {data:p.p_payload}}});
  await gd.searchVenueLocation(form);await gd.action('reward-location-pick',{dataset:{id:'0'}});form.elements.address.value='Via Milano 2';handlers.input({target:{name:'address',form}});let rejected=false;try{await gd.saveVenueLocation(form)}catch{rejected=true}check(rejected,'Edited address invalidates selection');
  fetcher=async()=>({ok:false});await gd.searchVenueLocation(form);check(!st.locationSelected&&st.locationResults.length===0,'Lookup failure does not invent location');
  gd.locateRewardUser(true);check(st.locationSelected?.source==='gps','GPS selects location without manual coordinates');
