@@ -774,8 +774,11 @@ const GD = (() => {
     const venue=state.bookingVenue;if(!state.user||state.side!=='customer'||state.view!=='booking-customer'||(state.customerBookingTab||'discover')!=='discover'||!venue)return;
     const form=document.getElementById('booking-create-form');
     const draft=form?.elements?.day&&form.elements.party&&form.elements.name&&form.elements.voucher?bookingDraftFrom(form):state.bookingDraft;
-    const snapshot={venue,draft:recoverBookingDraft(venue,draft)};
-    await openBookings(false,venue.id,null,snapshot);
+    const snapshot={venue,draft:recoverBookingDraft(venue,draft)},uid=state.user.id,g=accountLoadGeneration;
+    state.bookingDraft=snapshot.draft;state.bookingSlots=null;render();
+    const expected=(state.bookingPageRequest||0)+1;
+    try{await openBookings(false,venue.id,null,snapshot);}
+    catch(error){if(uid!==state.user?.id||g!==accountLoadGeneration||state.side!=='customer'||state.view!=='booking-customer'||state.bookingVenue!==venue||state.bookingDraft!==snapshot.draft||state.bookingPageRequest!==expected)return;state.bookingVenue={...venue,bookingRefreshBlocked:true};state.bookingPartial=true;render();throw error;}
   }
   async function openBookings(merchant=false,venueId=null,agendaDay=null,recovery=null){
     if(!state.user)return;
