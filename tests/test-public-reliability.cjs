@@ -420,6 +420,22 @@ async function run(source){
  recoverySession={uid:'b'};authUser='b';state.view='reset';const valid=run('reset-form');await Promise.resolve();release({error:null});await valid;check(messages[0]==='Password aggiornata.'&&!recoverySession&&form.elements.password.value==='','verified reset clears password fields and recovery session');
  authUser='a';denied=false;try{await run('change-password-form')}catch{denied=true;}check(denied&&updates===2,'profile password change refuses different server identity');
  }
+
+ {
+ const code=extract('  const countPayload=','  async function loadMoreHistory(');
+ const api=Function('readWithDeadline',code+'return {countPayload,accountRead};')(task=>task());
+ const keys=['confirmed_visits','published_reviews'],good={confirmed_visits:0,published_reviews:'12'};
+ check(api.countPayload({data:[good]},keys)===good,'valid zero and integer string totals retained');
+ for(const bad of [{confirmed_visits:false,published_reviews:0},{confirmed_visits:'',published_reviews:0},{confirmed_visits:1.5,published_reviews:0},{confirmed_visits:-1,published_reviews:0},{confirmed_visits:Infinity,published_reviews:0},{confirmed_visits:9007199254740992,published_reviews:0},{confirmed_visits:' 2 ',published_reviews:0}]){
+  check(api.countPayload({data:bad},keys)===null,'invalid total is not interpreted as a real count');
+ }
+ check(api.countPayload({data:[good,good]},keys)===null,'ambiguous aggregate rows rejected');
+ check(api.countPayload({data:good,error:{message:'offline'}},keys)===null,'error result cannot advertise totals');
+ const results=await Promise.all([api.accountRead(()=>Promise.reject(Error('offline'))),api.accountRead(()=>({data:[good]})),api.accountRead(()=>{throw Error('sync failure');})]);
+ check(results[0].error&&results[2].error&&api.countPayload(results[1],keys)===good,'independent read failures preserve successful aggregate');
+ const expired=Function('readWithDeadline',code+'return accountRead;')(()=>Promise.reject(Error('deadline')));
+ check((await expired(()=>good)).error,'expired account read resolves as unavailable rather than breaking all reads');
+ }
  return passed;
 }
 module.exports=run;
