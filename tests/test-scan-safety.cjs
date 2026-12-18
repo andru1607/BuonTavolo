@@ -65,15 +65,16 @@ async function cameraLifecycleRegression(source){
  const code=source.slice(a,b);
  const setup=Function('code',`
  let scannerOpen=true,lockedScan=false,cameraGeneration=1,scanStream=null,scanTimer=null,detector=null,rejectedScanToken='',rejectedScanUntil=0,resolve,stopped=0,claims=0;
- const state={busy:false},video={play:async()=>{}},camera={innerHTML:'',querySelector:()=>video},other={innerHTML:'',querySelector:()=>video};
+ let playResolve,decodeResolve;
+ const state={busy:false},video={play:()=>new Promise(r=>playResolve=r)},camera={innerHTML:'',querySelector:()=>video},other={innerHTML:'',querySelector:()=>video};
  let active=camera;
  const document={hidden:false,getElementById:id=>id==='camera'?active:null};
- const window={BarcodeDetector:class{async detect(){return []}}};
+ const window={BarcodeDetector:class{detect(){return new Promise(r=>decodeResolve=r)}}};
  const navigator={mediaDevices:{getUserMedia:()=>new Promise(r=>resolve=r)}};
  const setTimeout=()=>1,clearTimeout=()=>{},toast=()=>{},claim=()=>claims++;
  const stream={getTracks:()=>[{stop(){stopped++}}]};
  const invoke=eval('(function(){'+code+';return startCamera;})()');
- return {invoke,detach:()=>active=other,close:()=>{scannerOpen=false;cameraGeneration++;},hide:()=>document.hidden=true,resolve:()=>resolve(stream),stopped:()=>stopped,claims:()=>claims,camera,other};
+ return {invoke,detach:()=>active=other,close:()=>{scannerOpen=false;cameraGeneration++;},hide:()=>document.hidden=true,resolve:()=>resolve(stream),play:()=>playResolve(),decode:()=>decodeResolve([{rawValue:'GD1:00000000-1111-4222-8333-444444444444'}]),stopped:()=>stopped,claims:()=>claims,camera,other};
  `);
  for(const kind of ['detached','closed','hidden']){
   const t=setup(code),p=t.invoke();
@@ -81,8 +82,14 @@ async function cameraLifecycleRegression(source){
   t.resolve();await p;
   if(t.stopped()!==1||t.claims()!==0||t.camera.innerHTML||t.other.innerHTML)throw Error('camera not safely released: '+kind);
  }
+ for(const kind of ['play','decode']){
+  const t=setup(code),p=t.invoke();t.resolve();await Promise.resolve();
+  if(kind==='play'){t.detach();t.play();await p;}
+  else {t.play();await p;t.detach();t.decode();await Promise.resolve();await Promise.resolve();}
+  if(t.stopped()!==1||t.claims()!==0||t.other.innerHTML)throw Error('detached camera still used: '+kind);
+ }
  if(!source.includes("window.addEventListener?.('pagehide',resetScanner)"))throw Error('pagehide scanner cleanup missing');
- return 4;
+ return 6;
 }
 
 cameraLifecycleRegression(src).then(n=>console.log('PASS: '+n+' camera lifecycle scenarios')).catch(e=>{console.error(e);process.exitCode=1;});
