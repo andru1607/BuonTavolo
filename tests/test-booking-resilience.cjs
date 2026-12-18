@@ -356,6 +356,9 @@ async function run(source){
  let resolveRoom;gd.setMock({rpc:()=>new Promise(r=>resolveRoom=r)});
  const oldRoom=gd.openRoom(roomDay);gd.bump();st.roomData=null;st.roomDay='';resolveRoom({data:roomFixture});await oldRoom;
  check(st.roomData===null&&st.roomDay==='','stale room response cannot overwrite new session');
+ Object.assign(st,{roomDay,roomData:roomFixture,bookingAgendaPanel:'room',view:'booking-merchant'});const pendingRooms=[];gd.setMock({rpc:()=>new Promise(r=>pendingRooms.push(r))});
+ const earlyRoom=gd.openRoom(nextRoomDay),latestRoom=gd.openRoom(roomDay);pendingRooms[0]({data:newRoom});await earlyRoom;check(st.roomDay===roomDay&&st.roomData===roomFixture,'older room response cannot win while newer date is loading');pendingRooms[1]({data:roomFixture});await latestRoom;check(st.roomDay===roomDay&&st.roomData===roomFixture,'latest room date commits atomically');
+ const leavingRoom=gd.openRoom(nextRoomDay);st.bookingAgendaPanel='service';pendingRooms[2]({data:newRoom});await leavingRoom;check(st.bookingAgendaPanel==='service'&&st.roomData===roomFixture,'late room response cannot reopen room after navigation');
  st.bookingAgendaPanel='service';
  const tableData={tables:[{id:'a',active:true,seats:2},{id:'b',active:true,seats:4},{id:'inactive',active:false,seats:20}],bookings:[]},four={...b,party:4};
  check(!gd.roomAssignmentCapacity(tableData,four,['a']).sufficient,'insufficient selected capacity detected');
