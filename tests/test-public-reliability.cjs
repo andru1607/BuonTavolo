@@ -467,6 +467,14 @@ async function run(source){
  const stale=invoke('pause');scope++;calls[1].resolve({...state.bookingSettings,online_paused:true});await stale;check(!state.bookingSettings.online_paused&&!toasts.length,'stale venue control cannot overwrite current settings');
  const ok=invoke('room');calls[2].resolve({...state.bookingSettings,room_enabled:false});await ok;check(!state.bookingSettings.room_enabled&&state.bookingAgendaPanel==='service'&&!state.registerData.auto_confirm&&state.roomData===null,'verified room disable clears table and auto confirm state');
  }
+
+ {
+ const code=extract('  function privacy()','  function termsView()');
+ const view=Function('factualNoShowEnabled','bookingReputationEnabled','button',code+'return privacy;')(true,false,String)();
+ check(view.includes('termine ordinario di risposta è un mese')&&view.includes('due ulteriori mesi'),'privacy notice describes rights deadline and conditional extension');
+ check(view.includes('Fotocamera, mappa e notifiche')&&view.includes('OpenStreetMap e Photon')&&view.includes('sottoscrizione del dispositivo'),'privacy notice identifies optional camera, map and push processing');
+ check(view.includes('Nessuna nuova consultazione tra locali')&&!view.includes('La consultazione per una prenotazione è disponibile'),'disabled reputation notice avoids active sharing claim');
+ }
  return passed;
 }
 module.exports=run;
