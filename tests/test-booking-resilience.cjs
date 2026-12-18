@@ -363,6 +363,15 @@ async function run(source){
  gd.setMock({rpc:async()=>({data:{unexpected:true}})});
  await handlers.submit({preventDefault(){},target:editForm,submitter:{value:'slots'}});
  check(st.customerBookingEdit.slots===null&&!st.busy&&toast.textContent.includes('Impossibile verificare gli orari'),'malformed modification slots do not appear as sold out');
+ const originalRows=st.bookings;let obsoleteWrites=0;gd.setMock({rpc:async()=>{obsoleteWrites++;return {data:[]}}});
+ for(const row of [{...b,status:'cancelled'},{...b,arrived_at:b.starts_at},{...b,starts_at:new Date(Date.now()-60000).toISOString()}]){
+  st.bookings=[row];st.customerBookingEdit={id:b.id,day:futureDay,party:2,slots:[{starts_at:futureSlot}]};
+  await handlers.submit({preventDefault(){},target:editForm,submitter:{value:''}});
+  check( obsoleteWrites===0&&toast.textContent.includes('non più modificabile'),'obsolete edit cannot write after booking state changes');
+ }
+ st.bookings=originalRows;st.customerBookingEdit=null;
+ st.onlineWait=[{id:'w1',status:'waiting'}];gd.setMock({rpc:async()=>({data:null})});await handlers.click({preventDefault(){},target:{closest:()=>({dataset:{action:'online-wait-refresh'}})}});check(st.onlineWait?.[0]?.id==='w1'&&toast.textContent.includes('Lista d’attesa non verificata'),'invalid wait refresh retains prior list');
+
 
  Object.assign(st,{user:{id:'m1',email:'m1@example.invalid',email_confirmed_at:'2026-01-01'},profile:{id:'m1',nickname:'Gestore',customer_code:'GD-M'},side:'merchant',restaurants:[venue],merchantLicense:{is_usable:true},view:'booking-merchant',bookingAgendaPanel:'service',bookingAgendaDay:'',bookingAgendaStatus:'pending',bookingAgendaSearch:'Altro'});gd.bump();
  // Room date and table data must commit together, never show old tables under a new date.
