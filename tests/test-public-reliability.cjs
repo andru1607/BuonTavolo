@@ -475,6 +475,23 @@ async function run(source){
  check(view.includes('Fotocamera, mappa e notifiche')&&view.includes('OpenStreetMap e Photon')&&view.includes('sottoscrizione del dispositivo'),'privacy notice identifies optional camera, map and push processing');
  check(view.includes('Nessuna nuova consultazione tra locali')&&!view.includes('La consultazione per una prenotazione è disponibile'),'disabled reputation notice avoids active sharing claim');
  }
+
+ {
+ const code=extract('  async function detachPushBeforeLogout(','  const activityNoticeLabels=')+extract('  async function signOut(){','  async function startCamera(){');
+ const setup=()=>{
+  const state={user:{id:'a'},busy:false,view:'app'},calls=[],clears=[],unsubs=[];
+  let g=1,resolveReg,resolveSub,resolveRPC,resolveAuth;
+  const sub={endpoint:'fixture',unsubscribe:async()=>unsubs.push(true)},reg={pushManager:{getSubscription:()=>new Promise(r=>resolveSub=r)}};
+  const deps={state,readWithDeadline:task=>task(),pushRegistration:()=>new Promise(r=>resolveReg=r),pushDeviceRPC:(action,payload)=>{calls.push(action);return new Promise(r=>resolveRPC=r)},sb:{auth:{signOut:()=>{calls.push('signOut');return new Promise(r=>resolveAuth=r)}}},isAnon:()=>false,busy:v=>state.busy=v,clearAccountState:()=>{clears.push(true);state.user=null;},clearToast:()=>{},render:()=>{},sessionStorage:{removeItem:()=>{}},refresh:async()=>true,authMessage:()=> 'generic'};
+  Object.defineProperty(deps,'accountLoadGeneration',{get:()=>g,set:v=>g=v});
+  const api=Function('deps','with(deps){'+code+'return {signOut,detachPushBeforeLogout};}')(deps);
+  return {api,state,calls,clears,unsubs,swap:()=>{g++;state.user={id:'b'};state.busy=false;},reg:()=>resolveReg(reg),sub:()=>resolveSub(sub),rpc:()=>resolveRPC({subscribed:false}),auth:()=>resolveAuth({error:null})};
+ };
+ let h=setup(),pending=h.api.signOut();h.swap();h.reg();await pending;check(!h.calls.length&&!h.clears.length&&!h.unsubs.length&&h.state.user.id==='b','stale logout registration cannot revoke or sign out a replacement account');
+ h=setup();pending=h.api.signOut();h.reg();await Promise.resolve();h.sub();await Promise.resolve();check(h.calls[0]==='unsubscribe','logout detaches original device');h.swap();h.rpc();await pending;check(h.calls.length===1&&!h.unsubs.length&&!h.clears.length,'stale logout receipt cannot detach new account device or sign out');
+ h=setup();pending=h.api.signOut();h.reg();await Promise.resolve();h.sub();await Promise.resolve();h.rpc();for(let i=0;i<6;i++)await Promise.resolve();check(h.calls.includes('signOut'),'current logout proceeds after device detach');h.swap();h.auth();await pending;check(h.state.user.id==='b'&&!h.clears.length,'old signout response cannot clear replacement UI');
+ h=setup();pending=h.api.signOut();await h.api.signOut();h.reg();await Promise.resolve();h.sub();await Promise.resolve();h.rpc();for(let i=0;i<6;i++)await Promise.resolve();h.auth();await pending;check(h.calls.filter(x=>x==='signOut').length===1&&h.clears.length===1&&!h.state.busy&&h.state.view==='landing','single current logout clears account exactly once');
+ }
  return passed;
 }
 module.exports=run;
