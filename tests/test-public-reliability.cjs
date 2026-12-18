@@ -242,7 +242,7 @@ async function run(source){
  }
 
  {
- const launchCode=extract('  async function refreshLaunchStatus(','  function metricNumber(');
+ const launchCode=extract('  function readWithDeadline(','  async function marketingRPC(')+extract('  async function refreshLaunchStatus(','  function metricNumber(');
  const state={user:{id:'u'},side:'merchant',merchantLicense:{is_usable:true},launchStatus:null},calls=[],renders=[];
  let generation=1,scope=1,venue={id:'a'};
  const read=(kind)=>new Promise(resolve=>calls.push({kind,resolve}));
@@ -331,7 +331,7 @@ async function run(source){
  let g=1,scope=1,venue={id:'a'};const calls=[];
  const deps={state,verifiedRestaurant:()=>venue,sb:{rpc:(name,payload)=>new Promise((resolve,reject)=>calls.push({name,payload,resolve,reject}))}};
  Object.defineProperties(deps,{accountLoadGeneration:{get:()=>g},venueScopeGeneration:{get:()=>scope}});
- const api=Function('deps','with(deps){'+kit+partner+ledger+';return {marketingRPC,partnerRPC,rewardsLedgerRPC};}')(deps);
+ const api=Function('deps','with(deps){'+extract('  function readWithDeadline(','  async function marketingRPC(')+kit+partner+ledger+';return {marketingRPC,partnerRPC,rewardsLedgerRPC};}')(deps);
  const first=api.marketingRPC('stats'),second=api.marketingRPC('stats');check(calls.length===1,'identical marketing stats requests share one RPC');
  calls[0].resolve({data:{pending:[]}});await Promise.all([first,second]);check(state.marketingData.pending.length===0,'shared marketing read accepted');
  const stale=api.marketingRPC('stats'),write=api.marketingRPC('assets',{p_logo:'new'}),readDuringWrite=api.marketingRPC('stats');check(calls.length===3,'read during marketing mutation shares pending result');
@@ -343,6 +343,25 @@ async function run(source){
  const former=api.marketingRPC('stats');scope++;const next=api.marketingRPC('stats');calls[8].resolve({data:{pending:[],logo:'current'}});await next;calls[7].resolve({data:{pending:[],logo:'foreign'}});let denied=false;try{await former}catch{denied=true;}check(denied&&state.marketingData.logo==='current','venue generation invalidates shared reads');
  const failed=api.partnerRPC();calls[9].reject(Error('connection interrupted'));let failedRead=false;try{await failed}catch{failedRead=true;}check(failedRead,'failed read propagates without fake data');
  const retry=api.partnerRPC();calls[10].resolve({data:{published:true}});await retry;check(calls.length===11&&state.marketingPartner.published,'failed read can be retried explicitly');
+ }
+
+ {
+ const code=extract('  function readWithDeadline(','  async function marketingRPC('),timers=new Map(),cleared=[];
+ let serial=0;
+ const setTimer=(fn,ms)=>{const id=++serial;timers.set(id,{fn,ms});return id;},clearTimer=id=>{cleared.push(id);timers.delete(id);};
+ const expire=()=>{const [id,t]=timers.entries().next().value;timers.delete(id);t.fn();};
+ const deadline=new Function('setTimeout','clearTimeout',code+'return readWithDeadline;')(setTimer,clearTimer);
+ let release;const slow=deadline(()=>new Promise(r=>release=r));check(timers.get(serial).ms===12000,'read has 12 second deadline');
+ expire();let timed=false;try{await slow}catch(e){timed=e.message.includes('Connessione lenta');}check(timed,'stalled read rejects with actionable message');release('old');await Promise.resolve();check(!timers.size,'late response leaves no active timer');
+ check(await deadline(()=>Promise.resolve('new'))==='new'&&!timers.size,'successful read cancels timer');
+ let failed=false;try{await deadline(()=>{throw Error('offline');})}catch{failed=true;}check(failed&&!timers.size,'synchronous read failure cancels timer');
+ let rejectAsync;const asyncFailure=deadline(()=>new Promise((r,j)=>rejectAsync=j));rejectAsync(Error('offline'));failed=false;try{await asyncFailure}catch{failed=true;}check(failed&&!timers.size,'asynchronous read failure cancels timer');
+ const state={user:{id:'u'},side:'merchant',marketingData:{logo:'before'}},calls=[];
+ const deps={state,accountLoadGeneration:1,venueScopeGeneration:1,verifiedRestaurant:()=>({id:'a'}),setTimeout:setTimer,clearTimeout:clearTimer,sb:{rpc:(name,payload)=>new Promise(resolve=>calls.push({payload,resolve}))}};
+ const api=Function('deps','with(deps){'+code+extract('  async function marketingRPC(','  function verifiedMarketingCustomer(')+';return marketingRPC;}')(deps);
+ const old=api('stats');expire();failed=false;try{await old}catch{failed=true;}check(failed&&state.marketingData.logo==='before','expired dashboard read preserves previous state');
+ const fresh=api('stats');calls[1].resolve({data:{logo:'fresh'}});await fresh;calls[0].resolve({data:{logo:'late'}});await Promise.resolve();check(calls.length===2&&state.marketingData.logo==='fresh','explicit read retry ignores late response');
+ const write=api('assets',{p_logo:'new'});check(!timers.size,'mutation has no artificial read timeout');calls[2].resolve({data:{logo:'new'}});await write;check(state.marketingData.logo==='new','mutation result verified normally');
  }
  return passed;
 }
