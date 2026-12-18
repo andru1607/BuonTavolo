@@ -386,6 +386,23 @@ async function run(source){
  await invoke('a');check(messages[0].includes('non completamente verificati')&&!scopeState.busy&&!scopeState.visits.length&&!scopeState.reviews.length,'venue switch without verified access cannot claim active status');
  selected={id:'old'};advanceExtra=true;await invoke('a');check(messages.length===1&&scopeState.busy,'superseded switch cannot unlock newer operation');
  }
+
+ {
+ const code=extract('  function handleAuthEvent(','  async function init(');
+ let generation=1,flow=null,starting=false;
+ const state={user:{id:'a'},profile:{id:'a'},bookings:['private'],view:'app'},timers=[],renders=[],refreshes=[],busyCalls=[];
+ let authUser={id:'a'};
+ const deps={state,clearAccountState:()=>{state.user=null;state.profile=null;state.bookings=[];flow=null;},clearToast:()=>{},busy:v=>busyCalls.push(v),render:()=>renders.push(state.view),setTimeout:fn=>{timers.push(fn);},refresh:()=>refreshes.push(1),readWithDeadline:f=>f(),sb:{auth:{getUser:async()=>({data:{user:authUser}})}}};
+ Object.defineProperties(deps,{accountLoadGeneration:{get:()=>generation,set:v=>generation=v},recoverySession:{get:()=>flow,set:v=>flow=v},starting:{get:()=>starting}});
+ const api=Function('deps','with(deps){'+code+'return {handleAuthEvent,passwordIdentity};}')(deps);
+ api.handleAuthEvent('SIGNED_OUT',null);check(!state.user&&!state.bookings.length&&state.view==='landing'&&generation===2,'signout event immediately clears private data');
+ state.user={id:'b'};state.bookings=['b'];state.view='app';api.handleAuthEvent('SIGNED_IN',{user:{id:'c'}});check(!state.user&&!state.bookings.length&&state.view==='signin'&&generation===3,'account replacement clears former identity before refresh');
+ timers[0]();check(!refreshes.length,'superseded auth callback cannot reload new session');timers[1]();check(refreshes.length===1,'latest auth callback reloads session');
+ api.handleAuthEvent('PASSWORD_RECOVERY',{user:{id:'c'}});check(flow?.uid==='c'&&state.view==='reset'&&generation===4,'recovery event binds reset to server session identity');
+ authUser={id:'other'};check(!await api.passwordIdentity('c',4),'wrong server identity rejects password operation');
+ authUser={id:'c'};check(await api.passwordIdentity('c',4)&&!await api.passwordIdentity('c',3),'password identity requires current generation');
+ api.handleAuthEvent('PASSWORD_RECOVERY',null);check(!flow&&state.view==='signin','missing recovery session cannot enter reset view');
+ }
  return passed;
 }
 module.exports=run;
