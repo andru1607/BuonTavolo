@@ -366,6 +366,26 @@ async function run(source){
  const fresh=api('stats');calls[1].resolve({data:{logo:'fresh'}});await fresh;calls[0].resolve({data:{logo:'late'}});await Promise.resolve();check(calls.length===2&&state.marketingData.logo==='fresh','explicit read retry ignores late response');
  const write=api('assets',{p_logo:'new'});check(!timers.size,'mutation has no artificial read timeout');calls[2].resolve({data:{logo:'new'}});await write;check(state.marketingData.logo==='new','mutation result verified normally');
  }
+
+ {
+ const code=extract('  const verifiedOwnedVenues=','  function rememberSelectedVenue(')+extract('  function ownVerifiedVenue(','  function merchantVenueList(');
+ const own={id:'a',owner_id:'u',verified_at:'2026-01-01'},other={id:'b',owner_id:'foreign',verified_at:'2026-01-01'},suspended={id:'s',owner_id:'u',verified_at:'2026-01-01',suspended_at:'2026-02-01'};
+ const state={user:null,side:'merchant',restaurants:[{id:'orphan',verified_at:'2026-01-01'},null,own,other,suspended]};
+ const api=Function('state',code+'return {verifiedOwnedVenues,verifiedRestaurant,ownVerifiedVenue};')(state);
+ check(api.verifiedOwnedVenues().length===0&&!api.verifiedRestaurant(),'signed out cannot resolve ownerless restaurant');
+ state.user={id:'u'};check(api.verifiedOwnedVenues().length===1&&api.ownVerifiedVenue('a')===own&&!api.ownVerifiedVenue('b')&&!api.ownVerifiedVenue('s'),'only verified nonsuspended owned venue resolved');
+ state.selectedVenueId='b';check(!api.verifiedRestaurant(),'foreign selected venue is never silently accepted');
+ state.side='customer';check(!api.ownVerifiedVenue('a'),'customer context cannot edit owned venue');
+ const switchCode=extract('  async function switchOwnedVenue(','  const currentVenue=');
+ let accountLoadGeneration=1;const scopeState={user:{id:'u'},busy:false,merchantLicense:null,visits:[1],reviews:[1]},messages=[],busyCalls=[];
+ let nextLoad=true,selected={id:'old'},advanceExtra=false;
+ const deps={state:scopeState,ownVerifiedVenue:id=>id==='a'?own:null,verifiedRestaurant:()=>selected,lockedScan:false,busy:v=>{scopeState.busy=v;busyCalls.push(v);},clearVenueScope:()=>{scopeState.merchantLicense=null;},rememberSelectedVenue:id=>selected={id},render:()=>{},goSection:()=>{},window:{scrollTo(){}},toast:x=>messages.push(x),loadAccount:async()=>{accountLoadGeneration++;if(advanceExtra)accountLoadGeneration++;return nextLoad;}};
+ Object.defineProperty(deps,'accountLoadGeneration',{get:()=>accountLoadGeneration,set:v=>accountLoadGeneration=v});
+ const invoke=Function('deps','with(deps){'+switchCode+'return switchOwnedVenue;}')(deps);
+ await invoke('foreign');check(!messages.length&&!busyCalls.length,'unowned venue cannot start account refresh');
+ await invoke('a');check(messages[0].includes('non completamente verificati')&&!scopeState.busy&&!scopeState.visits.length&&!scopeState.reviews.length,'venue switch without verified access cannot claim active status');
+ selected={id:'old'};advanceExtra=true;await invoke('a');check(messages.length===1&&scopeState.busy,'superseded switch cannot unlock newer operation');
+ }
  return passed;
 }
 module.exports=run;
