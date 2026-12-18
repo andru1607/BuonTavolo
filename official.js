@@ -173,7 +173,8 @@ const GD = (() => {
     const value=Array.isArray(response?.data)?response.data.length===1?response.data[0]:null:response?.data;
     return value&&typeof value==='object'&&!Array.isArray(value)&&keys.every(key=>(typeof value[key]==='number'||typeof value[key]==='string'&&/^\d+$/.test(value[key]))&&Number.isSafeInteger(Number(value[key]))&&Number(value[key])>=0)?value:null;
   };
-  async function accountRead(task){try{return await readWithDeadline(task);}catch{return {data:null,error:{message:'Lettura non disponibile'}};}}
+  async function accountRead(task){try{const result=await readWithDeadline(task);if(result&&typeof result==='object'&&!Array.isArray(result)&&('data' in result||'error' in result))return result;}catch{}return {data:null,error:{message:'Lettura non disponibile'}};}
+  async function accountRows(task){const result=await accountRead(task);return !result.error&&Array.isArray(result.data)&&result.data.every(x=>x&&typeof x.id==='string'&&x.id.trim())?result:{data:[],error:{message:'Elenco non verificato'}};}
 
   async function loadMoreHistory(which){
     const source={customerVisits:['visits','customer_id','checked_in_at','id,customer_id,restaurant_id,guest_nickname,guest_code,visited_on,checked_in_at,status'],
@@ -1113,22 +1114,22 @@ const GD = (() => {
   }
   function setView(view){if(view!=='reset')recoverySession=null;if(view!=='mfa-security')clearMfaFlow();if(view!=='shared-reputation')clearSharedReputation();clearToast();if(view!=='review-compose')state.reviewVisit=null;if(view!=='dispute-compose')state.disputeReview=null;if(view!=='void-compose')state.voidVisitId=null;resetScanner();state.view=view;render();window.scrollTo({top:0,behavior:'instant'});}
   function goSection(section){clearMfaFlow();clearSharedReputation();const allowed=state.side==='merchant'&&canAccessMerchant()?['merchant','visits','profile']:['pass','visits','reviews','profile'];if(!state.user||!allowed.includes(section))return;resetScanner();state.reviewVisit=null;state.disputeReview=null;state.voidVisitId=null;state.view='app';state.section=section;render();window.scrollTo({top:0,behavior:'instant'});}
-  async function loadAccount(){const generation=++accountLoadGeneration;if(!sb){render();return;}const {data,error}=await sb.auth.getUser();if(generation!==accountLoadGeneration)return;if(error&&error.name!=='AuthSessionMissingError'&&![401,403].includes(error.status)&&!['session_not_found','refresh_token_not_found','refresh_token_already_used','user_not_found','bad_jwt'].includes(error.code)){if(starting)startupError();else toast('Connessione non disponibile. Riprova.');return false;}if(error||!data?.user){clearAccountState();if(!['signup','signup-customer','signup-merchant','signin','forgot','confirm','recovery-sent'].includes(state.view))state.view='landing';if(state.view==='landing'&&businessContactEntry())state.view='help';render();return;}
-    if(state.user&&state.user.id!==data.user.id)clearAccountState();state.user=data.user;const id=data.user.id;const profile=await sb.from('profiles').select('id,nickname,customer_code,role').eq('id',id).single();if(generation!==accountLoadGeneration)return;if(profile.error||!profile.data||profile.data.id!==id){state.error='Impossibile caricare il profilo. Controlla la connessione e riprova.';state.profile=null;dom.app.innerHTML=layout(`<div class="container"><div class="interstitial"><h2>Profilo non disponibile.</h2><p>${e(state.error)}</p>${button('Riprova','retry','btn-dark')}</div></div>`);return false;}state.profile=profile.data;
+  async function loadAccount(){const generation=++accountLoadGeneration;if(!sb){render();return;}const {data,error}=await accountRead(()=>sb.auth.getUser());if(generation!==accountLoadGeneration)return;if(error&&error.name!=='AuthSessionMissingError'&&![401,403].includes(error.status)&&!['session_not_found','refresh_token_not_found','refresh_token_already_used','user_not_found','bad_jwt'].includes(error.code)){if(starting)startupError();else toast('Connessione non disponibile. Riprova.');return false;}if(error||!data?.user){clearAccountState();if(!['signup','signup-customer','signup-merchant','signin','forgot','confirm','recovery-sent'].includes(state.view))state.view='landing';if(state.view==='landing'&&businessContactEntry())state.view='help';render();return;}
+    if(state.user&&state.user.id!==data.user.id)clearAccountState();state.user=data.user;const id=data.user.id;const profile=await accountRead(()=>sb.from('profiles').select('id,nickname,customer_code,role').eq('id',id).single());if(generation!==accountLoadGeneration)return;if(profile.error||!profile.data||profile.data.id!==id){state.error='Impossibile caricare il profilo. Controlla la connessione e riprova.';state.profile=null;dom.app.innerHTML=layout(`<div class="container"><div class="interstitial"><h2>Profilo non disponibile.</h2><p>${e(state.error)}</p>${button('Riprova','retry','btn-dark')}</div></div>`);return false;}state.profile=profile.data;
     // Fetch each role independently. A busy restaurant must never push its
     // operator's personal DinerPass history out of a single 250-row query.
     const visitFields='id,customer_id,restaurant_id,guest_nickname,guest_code,visited_on,checked_in_at,status';
     const reviewFields='id,visit_id,customer_id,restaurant_id,rater_id,rating,comment,status,created_at'+(structuredReviewsEnabled?',courtesy_score,punctuality_score,behavior_score':'');
     const [applications,restaurants,customerVisits,merchantVisits,customerReviews,merchantReviews,vouchers,disputes,privacyRequests]=await Promise.all([
-      sb.from('merchant_applications').select('id,restaurant_name,city,status,created_at').eq('applicant_id',id).order('created_at',{ascending:false}),
-      sb.from('restaurants').select('id,owner_id,name,city,verified_at,suspended_at'),
-      sb.from('visits').select(visitFields).eq('customer_id',id).order('checked_in_at',{ascending:false}).limit(250),
-      sb.from('visits').select(visitFields).eq('scanned_by',id).order('checked_in_at',{ascending:false}).limit(250),
-      sb.from('reviews').select(reviewFields).eq('customer_id',id).order('created_at',{ascending:false}).limit(250),
-      sb.from('reviews').select(reviewFields).eq('rater_id',id).order('created_at',{ascending:false}).limit(250),
-      sb.from('vouchers').select('id,customer_id,milestone,status,created_at,voucher_code,reward_restaurant_id,discount_percent,claimed_at,redeemed_at').eq('customer_id',id).order('created_at',{ascending:false}).limit(250),
-      sb.from('disputes').select('id,review_id,customer_id,reason,status,created_at,resolved_at').eq('customer_id',id).order('created_at',{ascending:false}).limit(250),
-      sb.from('privacy_requests').select('id,requester_id,request_kind,details,status,created_at,resolved_at').eq('requester_id',id).order('created_at',{ascending:false}).limit(100)
+      accountRows(()=>sb.from('merchant_applications').select('id,restaurant_name,city,status,created_at').eq('applicant_id',id).order('created_at',{ascending:false})),
+      accountRows(()=>sb.from('restaurants').select('id,owner_id,name,city,verified_at,suspended_at')),
+      accountRows(()=>sb.from('visits').select(visitFields).eq('customer_id',id).order('checked_in_at',{ascending:false}).limit(250)),
+      accountRows(()=>sb.from('visits').select(visitFields).eq('scanned_by',id).order('checked_in_at',{ascending:false}).limit(250)),
+      accountRows(()=>sb.from('reviews').select(reviewFields).eq('customer_id',id).order('created_at',{ascending:false}).limit(250)),
+      accountRows(()=>sb.from('reviews').select(reviewFields).eq('rater_id',id).order('created_at',{ascending:false}).limit(250)),
+      accountRows(()=>sb.from('vouchers').select('id,customer_id,milestone,status,created_at,voucher_code,reward_restaurant_id,discount_percent,claimed_at,redeemed_at').eq('customer_id',id).order('created_at',{ascending:false}).limit(250)),
+      accountRows(()=>sb.from('disputes').select('id,review_id,customer_id,reason,status,created_at,resolved_at').eq('customer_id',id).order('created_at',{ascending:false}).limit(250)),
+      accountRows(()=>sb.from('privacy_requests').select('id,requester_id,request_kind,details,status,created_at,resolved_at').eq('requester_id',id).order('created_at',{ascending:false}).limit(100))
     ]);
     if(generation!==accountLoadGeneration)return;
     const failed=[applications,restaurants,customerVisits,merchantVisits,customerReviews,merchantReviews,vouchers,disputes,privacyRequests].filter(x=>x.error);
@@ -1139,7 +1140,7 @@ const GD = (() => {
     state.restaurants=!restaurants.error&&Array.isArray(restaurants.data)?restaurants.data.filter(x=>x&&typeof x.id==='string'&&x.id.trim()):[];
     const selectedRestaurant=restoreSelectedVenue();
     let scopedVisits=merchantVisits,scopedReviews=merchantReviews;
-    if(selectedRestaurant&&verifiedOwnedVenues().length>1){const scoped=await Promise.all([sb.from('visits').select(visitFields).eq('scanned_by',id).eq('restaurant_id',selectedRestaurant.id).order('checked_in_at',{ascending:false}).limit(250),sb.from('reviews').select(reviewFields).eq('rater_id',id).eq('restaurant_id',selectedRestaurant.id).order('created_at',{ascending:false}).limit(250)]);if(generation!==accountLoadGeneration)return;[scopedVisits,scopedReviews]=scoped;if(scopedVisits.error||scopedReviews.error)toast('Storico del locale non disponibile. Riprova.');}
+    if(selectedRestaurant&&verifiedOwnedVenues().length>1){const scoped=await Promise.all([accountRows(()=>sb.from('visits').select(visitFields).eq('scanned_by',id).eq('restaurant_id',selectedRestaurant.id).order('checked_in_at',{ascending:false}).limit(250)),accountRows(()=>sb.from('reviews').select(reviewFields).eq('rater_id',id).eq('restaurant_id',selectedRestaurant.id).order('created_at',{ascending:false}).limit(250))]);if(generation!==accountLoadGeneration)return;[scopedVisits,scopedReviews]=scoped;if(scopedVisits.error||scopedReviews.error)toast('Storico del locale non disponibile. Riprova.');}
     state.visits=mergeUnique(customerVisits,scopedVisits,'checked_in_at');
     state.reviews=mergeUnique(customerReviews,scopedReviews,'created_at');
     state.vouchers=vouchers.data||[];
