@@ -312,6 +312,8 @@ async function run(source){
  gd.setMock({rpc:async(n,p)=>p.p_action==='list'&&p.p_payload.scope==='active'?{data:[b]}:p.p_action==='list'&&p.p_payload.scope==='history'?{data:{unexpected:true}}:{data:[]}});
  await gd.openBookings(false);
  check(st.bookings.length===1&&st.bookings[0].id===b.id&&st.bookingPartial&&!st.bookingPage&&!st.busy,'invalid optional history keeps active bookings with partial warning');
+ st.customerBookingTab='history';gd.render();check(st.bookingHistoryUnavailable&&app.innerHTML.includes('Storico non disponibile')&&!app.innerHTML.includes('Nessuna prenotazione passata'),'unavailable history never appears empty');
+ check(app.innerHTML.includes('gd-partial-recovery')&&app.innerHTML.includes('Aggiorna informazioni'),'partial data has direct recovery action');
  // Catalog transport success does not imply usable booking availability.
  gd.setMock({rpc:async(n,p)=>p.p_action==='catalog'?{data:[venue,null]}:n==='marketing_directory'?{data:[venue,null]}:p.p_action==='list'&&p.p_payload.scope==='active'?{data:[b]}:{data:[]}});
  await gd.openBookings(false,'v1');check(st.bookingCatalogUnavailable&&st.bookingCatalog.length===0&&st.bookingVenue===null&&st.bookingPartial&&st.discoveryDirectory.length===1,'invalid catalog blocks booking while valid public card survives');
