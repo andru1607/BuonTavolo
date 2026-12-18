@@ -14,6 +14,7 @@ async function testRecovery() {
   let lastInsert = null;
   let profileUpdateError = null;
   const query = {
+    data: [], error: null,
     update() {
       return {eq: () => ({select: () => ({single: async () => ({error: profileUpdateError})})})};
     },
