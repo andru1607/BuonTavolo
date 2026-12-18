@@ -92,3 +92,18 @@ Fonti ufficiali verificate per il riesame:
 - [Garante, valutazione d'impatto](https://www.garanteprivacy.it/valutazione-d-impatto-della-protezione-dei-dati-dpia-).
 - [AGCM, linee guida 13/10/2026, delibera 32067](https://www.agcm.it/competenze/tutela-del-consumatore/pratiche-commerciali-scorrette/linee-guida-recensioni-online).
 - [Legge 11 marzo 2026 n. 34](https://www.normattiva.it/eli/id/2026/03/23/26G00050/CONSOLIDATED/).
+
+## H. Riesame privacy per il collaudo del 18 dicembre 2026 — integrazione alla bozza
+Non pubblicare questa sezione come informativa definitiva. Riferimenti verificati: [GDPR, artt. 12–14, 25, 28, 32, 35–36](https://eur-lex.europa.eu/eli/reg/2016/679/oj/?locale=it), [elenco DPIA Garante 9058979](https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9058979), [linee guida cookie Garante 9677876](https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9677876).
+
+| Trattamento | Dati e destinatari tecnici osservati | Rischio e condizione da verificare |
+| --- | --- | --- |
+| Prenotazioni/presenze | Identificativi, nominativo, orario, coperti, visita; GoodDiner e sede interessata | Minimizzazione, ruolo privacy del locale, accesso/revoca, tempi di conservazione, assenza di scoring necessario per prenotare |
+| Lettore QR | Fotogrammi elaborati localmente (BarcodeDetector/jsQR), token al backend | Nessuna raccolta di immagini; spegnimento fotocamera su uscita/sfondo; verifica permessi su iOS/Android; valutare durata token e log |
+| Push | Endpoint/chiavi sottoscrizione, associazione account e stato invio; servizi push del browser/sistema | Revoca singolo/tutti dispositivi, prova su account fittizi, payload generico; non equiparare accettazione push a recapito; documentare provider e retention |
+| MFA/recupero | Fattore TOTP, segreto mostrato temporaneamente, verifica e sessione tramite Auth | Nessun segreto/OTP in log o chat, no retry ambiguo, procedura recupero senza bypass e prove vere; MFA candidato disattivato |
+| Mappa/ricerca | Coordinate locali/pubbliche; posizione facoltativa dispositivo in memoria; richieste verso Photon e tile OpenStreetMap; link a Google/Apple Maps | Documentare IP, query, riquadri richiesti e possibili trasferimenti, condizioni/ruoli dei fornitori, consenso o altra base da valutare; non attivare nuova mappa prima di approvazione |
+| Recensioni personali e reputazione | Punteggi, visite, contestazioni, accessi | DPIA prioritaria: scoring del comportamento, possibile combinazione con cronologia visite, discriminazione e ritorsione. Verificare necessità, alternative meno invasive, libertà della scelta, revoca, diritti, moderazione umana e rischio residuo; condivisione inter-locale resta off |
+| Cookie/storage | Sessione, preferenze, PWA, dispositivi e eventuale analytics | Inventario effettivo con dominio/durata/finalità; non presumere esenzione degli analytics; tracciamento non necessario solo dopo valutazione e consenso ove richiesto |
+
+**Condizioni di accettazione del titolare:** confermare identità e recapiti già presenti nella nota pilota, ruoli e accordi fornitori/ristoratori, basi giuridiche, conservazione effettiva, informative versionate, diritto di reclamo e gestione incidenti. Termine ordinario ex art. 12: un mese, eventuali due ulteriori mesi per necessità con motivazione entro il primo. La DPIA va ultimata prima di attivare trattamenti ad alto rischio, con consultazione preventiva se il rischio elevato permane. Nessuna decisione favorevole, firma, o valutazione finale del rischio è stata acquisita. Non dedurre la liceità dei trattamenti già operativi dalla sola CI; esaminare urgentemente il modello attuale.
