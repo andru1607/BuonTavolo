@@ -1395,3 +1395,7 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app :is(.gd-launch-steps,.gd-marketing-checkins,.gd-booking-manager,.gd-notification-center) .btn:focus-visible{outline:2px solid #79517e;outline-offset:3px}
 .gooddiner-app .gd-marketing-checkins .item>span,.gooddiner-app #gd-agenda-live-status{min-width:0;max-width:100%;overflow-wrap:anywhere;line-height:1.45}
 .gooddiner-app .gd-marketing-checkins .item .btn{flex:1 1 105px}
+
+/* A slow request is visible without shifting the layout or encouraging duplicate submission. */
+.gooddiner-app #gd-loading-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+.gooddiner-app #app.gd-loading-slow #gd-loading-status:not(:empty){position:fixed;z-index:90;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);height:auto;padding:10px 16px;clip-path:none;white-space:normal;overflow-wrap:anywhere;border-radius:12px;background:#421c39;color:#fff;box-shadow:0 3px 12px #421c3926;font-size:.85rem}
