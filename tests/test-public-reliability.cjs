@@ -41,7 +41,7 @@ async function run(source){
  check(route('reward_earned')===null&&route('guest_review')===null,'merchant cannot open customer destinations');
  const open=extract('  async function openNoticeBooking(','  function bookingNoticeView(');
  const openHarness=new Function('code',`
- let accountLoadGeneration=1,venue={id:'v1'};
+ let accountLoadGeneration=1,venueScopeGeneration=1,venue={id:'v1'};
  const state={user:{id:'u1'},side:'merchant',view:'booking-notices',bookings:[],bookingAgendaStatus:'confirmed',bookingAgendaSearch:'old',bookingAgendaPanel:'service'};
  const calls=[],messages=[],focus=[],busyCalls=[];
  const verifiedRestaurant=()=>venue,bookingRPC=(action,payload)=>new Promise(resolve=>calls.push({action,payload,resolve})),toast=m=>messages.push(m),busy=b=>busyCalls.push(b);
@@ -50,7 +50,7 @@ async function run(source){
  const openBookings=async merchant=>{if(fail)throw Error('offline');state.view=merchant?'booking-merchant':'booking-customer';};
  const document={getElementById:id=>({focus:()=>focus.push(id),scrollIntoView:()=>{}})};
  const invoke=eval('(function(){'+code+';return openNoticeBooking;})()');
- return {state,calls,messages,focus,busyCalls,invoke,venue:id=>{venue={id}},fail:()=>{fail=true},bump:()=>accountLoadGeneration++};
+ return {state,calls,messages,focus,busyCalls,invoke,venue:id=>{venue={id}},fail:()=>{fail=true},bump:()=>accountLoadGeneration++,bumpScope:()=>venueScopeGeneration++};
  `);
  const b={id:'b1',restaurant_id:'v1',starts_at:new Date(Date.now()-172800000).toISOString()};
  const h=openHarness(open),p=h.invoke('b1');check(h.calls[0].payload.restaurant_id==='v1','booking lookup scoped to selected venue');h.calls[0].resolve([b]);await p;
@@ -59,6 +59,9 @@ async function run(source){
  const z=openHarness(open),stale=z.invoke('b1');z.venue('v2');z.calls[0].resolve([b]);await stale;check(!z.state.bookings.length&&!z.focus.length,'venue change suppresses pending navigation');
  const g=openHarness(open),switched=g.invoke('b1');g.bump();g.calls[0].resolve([b]);await switched;check(!g.state.bookings.length&&!g.focus.length,'session change suppresses pending navigation');
  const o=openHarness(open);o.fail();const offline=o.invoke('b1');o.calls[0].resolve([b]);try{await offline}catch{}check(o.state.bookingAgendaPanel==='service'&&o.state.bookingAgendaStatus==='confirmed'&&o.state.bookingAgendaSearch==='old','failed agenda load preserves filters');
+ const dup=openHarness(open),duplicate=dup.invoke('b1');dup.calls[0].resolve([b,b]);await duplicate;check(!dup.state.bookings.length&&!dup.focus.length&&dup.messages.length===1,'ambiguous booking response not opened');
+ const race=openHarness(open),first=race.invoke('b1'),second=race.invoke('b2');race.calls[1].resolve([{...b,id:'b2'}]);await second;race.calls[0].resolve([b]);await first;check(race.focus.length===1&&race.focus[0]==='booking-card-b2','latest notification navigation wins');
+ const returned=openHarness(open),returning=returned.invoke('b1');returned.venue('v2');returned.bumpScope();returned.venue('v1');returned.bumpScope();returned.calls[0].resolve([b]);await returning;check(!returned.focus.length,'venue A-B-A invalidates pending notification navigation');
  }
  const qr=extract('  let qrIssueRequest=0;','  function checkinError(');
  const qrHarness=new Function('code',`
