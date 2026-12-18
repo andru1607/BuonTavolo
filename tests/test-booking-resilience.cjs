@@ -177,11 +177,14 @@ async function run(source){
  kit=setupMarketing(source.slice(marketingStart,marketingEnd));loadKit=kit.invoke('stats',{p_restaurant:'foreign',p_action:'assets'});check(kit.calls[0].p_restaurant==='a'&&kit.calls[0].p_action==='stats','marketing payload cannot override active venue or action');kit.bumpScope();kit.resolve({data:{logo:'stale'}});try{await loadKit;check(false,'stale marketing scope rejected');}catch{check(!kit.state.marketingData.logo,'stale marketing scope rejected');}
  const resultsStart=source.indexOf('  function marketingCount('),resultsEnd=source.indexOf('  async function marketingImage(',resultsStart);
  const mState={marketingData:{registrations:null,qualified:'bad',confirmed_requests:0},marketingPartner:null};
- const mk=new Function('state','e','date','button','notice',source.slice(resultsStart,resultsEnd)+'return {marketingResults,marketingPendingRows,marketingPending};')(mState,String,String,(label)=>label,String);
+ const mk=new Function('state','e','date','button','notice',source.slice(resultsStart,resultsEnd)+'return {marketingResults,marketingPendingRows,marketingPending,marketingRequestActive};')(mState,String,String,(label)=>label,String);
  check(mk.marketingResults().includes('Da verificare')&&!mk.marketingResults().includes('Livello massimo')&&!mk.marketingResults().includes('NaN'),'unknown marketing stats do not become zero or maximum rank');
  check(mk.marketingPendingRows({pending:[]})?.length===0,'valid empty presence list distinct from unknown');
  check(mk.marketingPendingRows({pending:[null]})===null&&mk.marketingPendingRows({pending:[{id:'a',nickname:'x',requested_at:'bad'}]})===null,'malformed presence list fails closed');
  const req={id:'a',nickname:'x',requested_at:'2026-12-17T10:00:00Z'};check(mk.marketingPendingRows({pending:[req,req]})===null,'duplicate presence requests fail closed');
+ const mkNow=Date.parse('2026-12-17T10:29:59Z');check(mk.marketingRequestActive(req,mkNow),'presence request still within 30 minutes');
+ check(!mk.marketingRequestActive(req,mkNow+1000),'presence expires at 30 minute boundary');
+ check(!mk.marketingRequestActive({...req,requested_at:'bad'},mkNow)&&!mk.marketingRequestActive(req,mkNow-30*60000),'invalid or future request not actionable');
  check(mk.marketingPending().includes('Richieste non disponibili')&&!mk.marketingPending().includes('Nessuna richiesta in attesa'),'unavailable presence list never shows misleading empty state');
  const rangeStart=source.indexOf('  function validReportRange('),rangeEnd=source.indexOf('  function managerReportView(',rangeStart);
  const validRange=new Function(source.slice(rangeStart,rangeEnd)+'return validReportRange;')();
