@@ -22,6 +22,11 @@ async function run(source){
  gd.events();const beforeRecovery=callsRecovery;await handlers.submit({preventDefault(){},target:{id:'booking-create-form',elements:{}},submitter:{value:'slots'}});check(callsRecovery===beforeRecovery&&toast.textContent.includes('Disponibilità del locale non verificata'),'blocked draft cannot submit forged form');
  gd.setMock({rpc:async(n,p)=>p.p_action==='list'?{data:[b]}:p.p_action==='catalog'?{data:[{...venue,max_party:2}]}:{data:[]}});
  await gd.refreshBookingDraft();check(st.bookingVenue?.id==='v1'&&!st.bookingVenue.bookingRefreshBlocked&&st.bookingDraft.party===2&&st.bookingDraft.day===recoveryDay&&st.bookingSlots===null,'restored catalog revalidates party and requires fresh slots');
+ st.bookingSlots=[{starts_at:b.starts_at}];gd.setMock({rpc:async()=>({error:{message:'OFFLINE'}})});let failedRecovery=false;try{await gd.refreshBookingDraft()}catch{failedRecovery=true}
+ check(failedRecovery&&st.bookingVenue?.bookingRefreshBlocked&&st.bookingDraft.day===recoveryDay&&st.bookingSlots===null&&!st.busy,'primary refresh failure keeps draft and blocks old availability');
+ gd.setMock({rpc:async(n,p)=>p.p_action==='list'?{data:[b]}:{data:[]}});
+ await gd.refreshBookingDraft();check(st.bookingVenue?.bookingRefreshBlocked&&st.bookingDraft.day===recoveryDay&&!app.innerHTML.includes('id="booking-create-form"'),'venue removed from fresh catalog cannot receive draft');
+
  gd.setMock({rpc:async(n,p)=>p.p_action==='list'?{data:[b]}:p.p_action==='catalog'?{data:[venue]}:{error:{message:'OFFLINE'}}});
  await gd.openBookings(false,'v1');
 
