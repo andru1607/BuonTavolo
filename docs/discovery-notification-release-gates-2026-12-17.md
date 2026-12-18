@@ -43,3 +43,7 @@ Nessuna delega viene abilitata dal frontend finché il contratto di autorizzazio
 | Recupero password e MFA | Link reale di recupero su account sintetico, scaduto/riutilizzato/identità diversa respinti; MFA e recupero verificati su dispositivo reale |
 
 Stato: verifiche frontend simulate, prove server e dispositivi reali BLOCCATE/non eseguite. Non attivare deleghe, modificare grant o migrare dati live sulla base della sola UI. Verificare anche la PR compliance #119 prima di integrare il pacchetto.
+
+## Riconciliazione preliminare PR #119 / #123 — 18 dicembre 2026
+
+Confronto rispetto a main 96c076202eb798f51e950ada78a95873c0332b11: candidato #123 (4adffbe0) 102 file modificati, #119 (b334b3a6) 35; tutti i 35 percorsi della #119 compaiono anche nella #123. I due head hanno Quality, audit mobile e QA compliance verdi. Verifica contenuto: config, candidato factual no-show e studio/studio.js identici. Nei candidati operator MFA e studio MFA della #123 sono presenti guardie aggiuntive di enrollment TOTP, nel candidato review/reward guardie per transizione legacy e richieste privacy aperte; nessuna riga esclusiva della #119 rilevata in questi tre file con confronto per appartenenza. client-export.js differisce per ordinamento secondario ID nella #123. Il confronto non dimostra equivalenza semantica o assenza di conflitti negli altri file. Non sovrascrivere questi miglioramenti con una fusione cieca; confronto a tre vie, verifica SQL/ACL e collaudo del commit consolidato restano gate. Nessun merge/deploy in questo ciclo.
