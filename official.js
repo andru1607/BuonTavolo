@@ -515,7 +515,15 @@ const GD = (() => {
       if(current())render();
     }catch(error){if(current())throw error;}
   }
-  async function detachPushBeforeLogout(){try{const reg=await pushRegistration(),sub=await reg?.pushManager.getSubscription();if(sub){try{await pushDeviceRPC('unsubscribe',{endpoint:sub.endpoint});}finally{await sub.unsubscribe();}}}catch{}}
+  async function detachPushBeforeLogout(){
+    const uid=state.user?.id,g=accountLoadGeneration,current=()=>!!uid&&uid===state.user?.id&&g===accountLoadGeneration;
+    if(!current())return;
+    try{
+      const reg=await readWithDeadline(()=>pushRegistration());if(!current())return;
+      const sub=await readWithDeadline(()=>reg?.pushManager.getSubscription());if(!current()||!sub)return;
+      try{await pushDeviceRPC('unsubscribe',{endpoint:sub.endpoint});}finally{if(current())await sub.unsubscribe();}
+    }catch{}
+  }
   const activityNoticeLabels={guest_review:'Hai ricevuto una nuova recensione',visit_confirmed:'Presenza confermata',venue_review_published:'La tua recensione del locale è pubblicata',venue_review_received:'Nuova recensione del tuo ristorante',venue_reply:'Il ristorante ha risposto alla tua recensione',pass_unlocked:'Hai sbloccato un nuovo DinerPass',reward_earned:'Hai conquistato un premio',dispute_resolved:'Contestazione esaminata',support_reply:'Hai ricevuto una risposta dall’assistenza',merchant_application:'Esito della verifica del locale disponibile',presence_request:'Nuova richiesta di presenza',merchant_status:'Aggiornamento sullo stato del locale',age_verified:'Verifica della maggiore età completata'};
   function notificationCount(){return (marketingCount(state.bookingNotices?.unread)??0)+(marketingCount(state.activityNotices?.unread)??0);}
   function notificationBell(){const n=notificationCount(),active=state.view==='booking-notices';return `<button type="button" class="gd-notification-bell" data-action="booking-notices" id="gd-notification-bell" ${active?'aria-current="page"':''} aria-label="Notifiche${n?', '+n+' non lette':''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9"/><path d="M10 21h4"/></svg><span class="gd-notification-count" id="gd-notification-count" ${n?'':'hidden'}>${n>99?'99+':n}</span></button>`;}
@@ -1377,7 +1385,20 @@ const GD = (() => {
     render();toast('Richiesta ricevuta e registrata.');
   }
   async function createDispute(form){const review=ownReviews().find(r=>r.id===state.disputeReview);if(!review||review.status!=='published'||ownDisputes().some(d=>d.review_id===review.id))throw Error('Recensione già contestata o non disponibile.');const reason=form.elements.reason.value.trim();if(reason.length<10||reason.length>1000)throw Error('Il motivo deve essere compreso tra 10 e 1000 caratteri.');const uid=state.user?.id,g=accountLoadGeneration;if(!uid||state.side!=='customer')throw Error('Accesso cliente richiesto.');const {error}=await sb.from('disputes').insert({review_id:review.id,customer_id:uid,reason});if(uid!==state.user?.id||g!==accountLoadGeneration||state.disputeReview!==review.id)return;if(error)throw Error('Contestazione non registrata. Riprova o contatta l’assistenza.');state.disputeReview=null;state.section='reviews';state.view='app';await refresh();if(uid===state.user?.id)toast('Contestazione registrata: in attesa di valutazione.');}
-  async function signOut(){if(isAnon()&&!window.confirm('Il tuo profilo senza recapito potrebbe non essere più recuperabile dopo la disconnessione. Vuoi uscire comunque?'))return;await detachPushBeforeLogout();accountLoadGeneration++;const {error}=await sb.auth.signOut();if(error){await refresh();throw Error(authMessage(error));}clearAccountState();sessionStorage.removeItem('gd_merchant_pending');clearToast();state.view='landing';render();}
+  async function signOut(){
+    if(!state.user?.id||state.busy)return;
+    if(isAnon()&&!window.confirm('Il tuo profilo senza recapito potrebbe non essere più recuperabile dopo la disconnessione. Vuoi uscire comunque?'))return;
+    const uid=state.user.id,g=accountLoadGeneration;let logoutGeneration=g;
+    busy(true);
+    try{
+      await detachPushBeforeLogout();
+      if(uid!==state.user?.id||g!==accountLoadGeneration)return;
+      logoutGeneration=++accountLoadGeneration;
+      const {error}=await sb.auth.signOut();
+      if(uid!==state.user?.id||logoutGeneration!==accountLoadGeneration)return;
+      if(error){await refresh();throw Error(authMessage(error));}clearAccountState();sessionStorage.removeItem('gd_merchant_pending');clearToast();state.view='landing';render();
+    }finally{if(logoutGeneration===accountLoadGeneration)busy(false);}
+  }
   async function startCamera(){
     const camera=document.getElementById('camera');
     if(!camera||!scannerOpen||lockedScan||state.busy)return;
@@ -1385,6 +1406,9 @@ const GD = (() => {
     const generation=++cameraGeneration;
     resetCameraStream();
     let acquired=null;
+    const current=()=>scannerOpen&&generation===cameraGeneration&&!document.hidden&&document.getElementById('camera')===camera;
+    const active=()=>current()&&!!acquired&&scanStream===acquired;
+    const stopOwn=()=>{if(acquired&&scanStream===acquired)resetCameraStream();};
     try{
       const help=document.getElementById('camera-help');
       if(help)help.textContent='Preparazione del lettore QR…';
@@ -1392,9 +1416,9 @@ const GD = (() => {
       if('BarcodeDetector' in window){try{native=new window.BarcodeDetector({formats:['qr_code']});}catch{native=null;}}
       // Safari iOS does not expose BarcodeDetector by default; decode pixels locally instead.
       if(!native){const module=await import('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/+esm');jsDecoder=module.default;if(typeof jsDecoder!=='function')throw Error('Decoder QR non disponibile.');}
-      if(!scannerOpen||generation!==cameraGeneration||document.hidden)return;
+      if(!current())return;
       acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
-      if(!scannerOpen||generation!==cameraGeneration||document.hidden||document.getElementById('camera')!==camera){
+      if(!current()){
         acquired.getTracks().forEach(t=>t.stop());return;
       }
       scanStream=acquired;
@@ -1403,7 +1427,7 @@ const GD = (() => {
       const video=camera.querySelector('video');
       video.srcObject=scanStream;
       await video.play();
-      if(!scannerOpen||generation!==cameraGeneration||document.hidden){if(scanStream===acquired)resetCameraStream();else acquired.getTracks().forEach(t=>t.stop());return;}
+      if(!active()){stopOwn();return;}
       if(help)help.textContent='Inquadra il QR del cliente oppure inserisci il codice manualmente.';
       const canvas=jsDecoder?document.createElement('canvas'):null;
       const context=canvas?.getContext('2d',{willReadFrequently:true});
@@ -1411,7 +1435,7 @@ const GD = (() => {
       lockedScan=false;
       const frame=async()=>{
         let scannedValue='';
-        if(!scannerOpen||generation!==cameraGeneration||!scanStream||document.hidden)return;
+        if(!active()){stopOwn();return;}
         if(lockedScan||state.busy){scanTimer=setTimeout(frame,300);return;}
         try{
           let codes=[];
@@ -1425,19 +1449,19 @@ const GD = (() => {
             const qr=jsDecoder(pixels.data,pixels.width,pixels.height,{inversionAttempts:'dontInvert'});
             if(qr?.data)codes=[{rawValue:qr.data}];
           }
-          if(!scannerOpen||generation!==cameraGeneration||!scanStream||document.hidden)return;
+          if(!active()){stopOwn();return;}
           if(lockedScan||state.busy){scanTimer=setTimeout(frame,300);return;}
           if(codes.length){
             const value=codes.map(x=>String(x?.rawValue||'').trim()).find(x=>x.startsWith('GD1:'))||'';scannedValue=value;
             if(value.startsWith('GD1:')&&!(value===rejectedScanToken&&Date.now()<rejectedScanUntil)){lockedScan=true;await claim(value);return;}
           }
         }catch(err){if(lockedScan&&scannerOpen&&generation===cameraGeneration){rejectedScanToken=scannedValue;rejectedScanUntil=Date.now()+4000;toast(err.message||'Lettura non riuscita.');lockedScan=false;}}
-        if(scannerOpen&&generation===cameraGeneration&&scanStream&&!document.hidden)scanTimer=setTimeout(frame,300);
+        if(active())scanTimer=setTimeout(frame,300);else stopOwn();
       };
       frame();
     }catch(error){
       if(acquired&&acquired!==scanStream)acquired.getTracks().forEach(t=>t.stop());
-      if(generation!==cameraGeneration||!scannerOpen)return;
+      if(!current()){stopOwn();return;}
       resetCameraStream();
       const help=document.getElementById('camera-help');
       if(help)help.textContent='Non è possibile leggere il QR con la fotocamera. Inserisci il codice manualmente.';
@@ -1620,7 +1644,7 @@ const GD = (() => {
     const recovery=event==='PASSWORD_RECOVERY',signedOut=event==='SIGNED_OUT',changed=!!uid&&((!!state.user?.id&&uid!==state.user.id)||(!!recoverySession&&uid!==recoverySession.uid));
     if(signedOut||recovery||changed){
       accountLoadGeneration++;
-      clearAccountState();clearToast();busy(false);
+      clearAccountState();if(signedOut){try{sessionStorage.removeItem('gd_merchant_pending');}catch{}}clearToast();busy(false);
       if(recovery&&uid){recoverySession={uid};state.view='reset';}
       else state.view=signedOut?'landing':'signin';
       render();
