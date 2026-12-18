@@ -323,6 +323,27 @@ async function run(source){
  check(!api.validReputationAccesses([{restaurant:'Locale',accessed_at:'invalid',review_count:2}])&&!api.validReputationAccesses([{restaurant:'Locale',accessed_at:'2026-12-01',review_count:true}]),'malformed reputation rows rejected');
  state.reputationAccesses=[{restaurant:'old'}];const e=api.readAccountHistory('reputationAccesses',async()=>null,api.validReputationAccesses);let failed=false;try{await e}catch{failed=true}check(failed&&state.reputationAccesses===null,'unverified privacy history is not displayed as empty or current');
  }
+
+ {
+ const ledger=extract('  async function rewardsLedgerRPC(','  function partnerLedgerView(');
+ const kit=extract('  async function marketingRPC(','  function verifiedMarketingCustomer('),partner=extract('  async function partnerRPC(','  function partnerBadge(');
+ const state={user:{id:'u'},side:'merchant',marketingData:null,marketingPartner:null,partnerLedger:null,launchStatus:{published:false,online:'active'}};
+ let g=1,scope=1,venue={id:'a'};const calls=[];
+ const deps={state,verifiedRestaurant:()=>venue,sb:{rpc:(name,payload)=>new Promise((resolve,reject)=>calls.push({name,payload,resolve,reject}))}};
+ Object.defineProperties(deps,{accountLoadGeneration:{get:()=>g},venueScopeGeneration:{get:()=>scope}});
+ const api=Function('deps','with(deps){'+kit+partner+ledger+';return {marketingRPC,partnerRPC,rewardsLedgerRPC};}')(deps);
+ const first=api.marketingRPC('stats'),second=api.marketingRPC('stats');check(calls.length===1,'identical marketing stats requests share one RPC');
+ calls[0].resolve({data:{pending:[]}});await Promise.all([first,second]);check(state.marketingData.pending.length===0,'shared marketing read accepted');
+ const stale=api.marketingRPC('stats'),write=api.marketingRPC('assets',{p_logo:'new'}),readDuringWrite=api.marketingRPC('stats');check(calls.length===3,'read during marketing mutation shares pending result');
+ let refused=false;try{await api.marketingRPC('assets',{p_logo:'duplicate'})}catch{refused=true;}check(refused&&calls.length===3,'concurrent marketing mutations not duplicated');
+ calls[2].resolve({data:{pending:[],logo:'new'}});await Promise.all([write,readDuringWrite]);calls[1].resolve({data:{pending:[],logo:'old'}});const staleResult=await stale;check(state.marketingData.logo==='new'&&staleResult.logo==='new','stale marketing read cannot undo asset mutation');
+ const oldPartner=api.partnerRPC(),publish=api.partnerRPC('publish',{p_publish:true});calls[4].resolve({data:{published:true}});await publish;calls[3].resolve({data:{published:false}});await oldPartner;check(state.marketingPartner.published===true&&state.launchStatus.published===true,'stale partner stats cannot undo publication');
+ const firstLedger=api.rewardsLedgerRPC(),duplicateLedger=api.rewardsLedgerRPC();check(calls.length===6,'duplicate ledger reads coalesced');calls[5].resolve({data:{ledger:[],eligible:[]}});await Promise.all([firstLedger,duplicateLedger]);
+ const badLedger=api.rewardsLedgerRPC();calls[6].resolve({data:{ledger:{},eligible:[]}});let invalid=false;try{await badLedger}catch{invalid=true;}check(invalid&&Array.isArray(state.partnerLedger.ledger),'malformed rewards ledger rejected without replacing last valid data');
+ const former=api.marketingRPC('stats');scope++;const next=api.marketingRPC('stats');calls[8].resolve({data:{pending:[],logo:'current'}});await next;calls[7].resolve({data:{pending:[],logo:'foreign'}});let denied=false;try{await former}catch{denied=true;}check(denied&&state.marketingData.logo==='current','venue generation invalidates shared reads');
+ const failed=api.partnerRPC();calls[9].reject(Error('connection interrupted'));let failedRead=false;try{await failed}catch{failedRead=true;}check(failedRead,'failed read propagates without fake data');
+ const retry=api.partnerRPC();calls[10].resolve({data:{published:true}});await retry;check(calls.length===11&&state.marketingPartner.published,'failed read can be retried explicitly');
+ }
  return passed;
 }
 module.exports=run;
