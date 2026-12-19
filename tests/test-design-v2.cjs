@@ -78,3 +78,5 @@ for(const [name,style] of [['Studio',studioStyle],['Public',publicStyle]])assert
 console.log('PASS: consumer and professional visual hierarchy, contrast, original artwork, no new image sources');
 
 const hospitality=css.split('/* GoodDiner hospitality flow')[1];assert.ok(hospitality,'hospitality layout');for(const selector of ['.gd-venue-editorial-header','.gd-venue-reservation-panel','.gd-booking-stage','.gd-booking-ticket','.gd-ticket-facts'])assert.ok(hospitality.includes(selector),selector);assert.doesNotMatch(hospitality,/url\s*\(/i);console.log('PASS: venue editorial layout and booking stages');
+
+const journal=css.split('/* GoodDiner activity & service design')[1];assert.ok(journal,'activity and service layout');for(const selector of ['.gd-activity-editorial','.gd-activity-four','.gd-visit-record-identity','.gd-personal-review-metrics','.gd-manager-editorial','.gd-service-date-heading','.gd-room-metrics','.gd-room-table-symbol'])assert.ok(journal.includes(selector),selector);assert.doesNotMatch(journal,/url\s*\(/i);console.log('PASS: activity journal, service and digital room design');
