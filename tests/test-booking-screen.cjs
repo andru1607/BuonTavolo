@@ -39,6 +39,30 @@ function run(source,qr,css){
  check(!app.innerHTML.includes('Il tuo prossimo tavolo')&&app.innerHTML.includes('Nessuna prenotazione futura'),'elapsed booking not advertised as next table');
  check(past.status==='confirmed'&&app.innerHTML.includes('data-booking-state="confirmed"'),'server status preserved without automatic completion');
  check(app.innerHTML.includes('Prenotazioni passate')&&app.innerHTML.includes('booking-card-repeat-test'),'completed history remains visible');
+
+ // The home editorial module only uses unique, published, already-loaded photos.
+ click('pass');const beforeDirectory=st.discoveryDirectory,beforeUnavailable=st.discoveryDirectoryUnavailable;
+ const photo='data:image/jpeg;base64,/9j/AAAA';
+ st.discoveryDirectory=[
+   {id:'photo-a',name:'Locale <A>',city:'Garda',published:true,photos:[photo]},
+   {id:'photo-b',name:'Locale B',city:'Verona',published:true,photos:[photo]},
+   {id:'photo-c',name:'Locale C',city:'Affi',published:true,photos:[photo]},
+   {id:'photo-private',name:'NON PUBBLICATO',published:false,photos:[photo]},
+   {id:'photo-unknown',name:'NON CONFERMATO',photos:[photo]},
+   {id:'photo-duplicate',name:'DUPLICATO',published:true,photos:[photo]},
+   {id:'photo-duplicate',name:'DUPLICATO 2',published:true,photos:[photo]}
+ ];
+ st.discoveryDirectoryUnavailable=false;win.GD.render();
+ const home=()=>app.innerHTML.split('aria-label="Ristoranti da esplorare"')[1]?.split('</section>')[0]||'';
+ check(!!home()&&(home().match(/class="gd-home-venue"/g)||[]).length===2,'home shows at most two available photos');
+ check(home().includes('Locale &lt;A&gt;')&&!home().includes('Locale <A>'),'editorial names are escaped');
+ check(!home().includes('Locale C')&&!home().includes('NON PUBBLICATO')&&!home().includes('NON CONFERMATO')&&!home().includes('DUPLICATO'),'editorial list does not invent or expose extra records');
+ check(home().includes('data-action="venue-page-open"')&&home().includes('data-id="photo-a"'),'editorial opens existing venue action');
+ st.discoveryDirectory=[{id:'p',name:'Private',published:false,photos:[photo]},{id:'u',name:'Unknown',photos:[photo]},{id:'d',name:'Duplicate',published:true,photos:[photo]},{id:'d',name:'Duplicate 2',published:true,photos:[photo]},{id:'n',name:'No photo',published:true}];win.GD.render();
+ check(!home(),'no editorial module for private, unknown, duplicate or unillustrated records');
+ st.discoveryDirectory=[{id:'photo-a',name:'Locale A',published:true,photos:[photo]}];st.discoveryDirectoryUnavailable=true;win.GD.render();
+ check(!home(),'unavailable directory suppresses home editorial module');
+ st.discoveryDirectory=beforeDirectory;st.discoveryDirectoryUnavailable=beforeUnavailable;win.GD.render();
  return passed;
 }
 module.exports=run;

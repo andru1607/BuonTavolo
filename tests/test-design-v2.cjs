@@ -62,3 +62,17 @@ console.log('PASS: design 2.0 pages, iPhone tabs, QR/dashboard styles, cache and
 const approved=css.split('/* GoodDiner 2.0')[1];assert.ok(approved,'approved unified design missing');const [flat,premium]=approved.split('/* GoodDiner premium depth');assert.doesNotMatch(flat,/gradient\(/,'base identity remains unchanged');assert.ok(premium,'approved premium depth missing');assert.match(premium,/linear-gradient/);assert.match(premium,/object-fit:contain;filter:none/);assert.match(approved,/--plum:#421C39/);assert.match(approved,/min-height:48px/);assert.match(approved,/min-height:60px/);assert.match(approved,/prefers-reduced-motion/);assert.match(approved,/background-image:none/);
 for(const bg of ['#E5D6EF','#F8DECF','#F0D6E2','#FAF7F5','#FFFFFF']){const a=luminance('#421C39'),b=luminance(bg);assert.ok((b+.05)/(a+.05)>=4.5,'plum contrast on '+bg);}
 console.log('PASS: approved Plum & Pastel identity, flat surfaces, contrast and control sizing rules');
+
+/* Visual direction must preserve real artwork and readable control colors. */
+const visual=css.split('/* GoodDiner Visual Direction · 19 Dec 2026')[1];
+assert.ok(visual,'missing new visual direction');
+for(const selector of ['.gd-customer-home .client-banner','.gd-home-priority','.gd-explore-photo','.gd-home-discovery','.gd-profile-identity','.gd-collection-overview','.gd-discovery-map','.gd-merchant-metrics','.gd-review-score','.gd-booking-confirmation','.form-card','.mobile-nav','.business-body .business-hero'])assert.ok(visual.includes(selector),selector);
+assert.doesNotMatch(visual,/url\s*\(/i,'no external or fabricated image sources added');
+assert.doesNotMatch(visual,/\.gd-edition-art\s*\{/,'original DinerPass artwork styling preserved');
+for(const [fg,bg] of [['#fff','#421C39'],['#fff','#65356F'],['#625361','#ede1f4'],['#421C39','#e8d7f0'],['#625361','#fcf9fe']]){
+ const norm=x=>x==='#fff'?'#ffffff':x,a=luminance(norm(fg)),b=luminance(norm(bg));assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,fg+' on '+bg);
+}
+const studioStyle=read('studio/style.css'),publicStyle=read('install.css');
+assert.ok(studioStyle.includes('GoodDiner visual direction · 19 Dec 2026')&&publicStyle.includes('GoodDiner visual direction · public introduction'));
+for(const [name,style] of [['Studio',studioStyle],['Public',publicStyle]])assert.equal(style.split('{').length,style.split('}').length,name+' CSS braces');
+console.log('PASS: consumer and professional visual hierarchy, contrast, original artwork, no new image sources');
