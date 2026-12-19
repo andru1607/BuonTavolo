@@ -76,3 +76,5 @@ const studioStyle=read('studio/style.css'),publicStyle=read('install.css');
 assert.ok(studioStyle.includes('GoodDiner visual direction · 19 Dec 2026')&&publicStyle.includes('GoodDiner visual direction · public introduction'));
 for(const [name,style] of [['Studio',studioStyle],['Public',publicStyle]])assert.equal(style.split('{').length,style.split('}').length,name+' CSS braces');
 console.log('PASS: consumer and professional visual hierarchy, contrast, original artwork, no new image sources');
+
+const hospitality=css.split('/* GoodDiner hospitality flow')[1];assert.ok(hospitality,'hospitality layout');for(const selector of ['.gd-venue-editorial-header','.gd-venue-reservation-panel','.gd-booking-stage','.gd-booking-ticket','.gd-ticket-facts'])assert.ok(hospitality.includes(selector),selector);assert.doesNotMatch(hospitality,/url\s*\(/i);console.log('PASS: venue editorial layout and booking stages');

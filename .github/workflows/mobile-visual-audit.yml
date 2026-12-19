@@ -112,6 +112,14 @@ jobs:
                 await imageReady('.gd-venue-hero img',1);
                 verify(await visualPage.getByText('Menù di esempio',{exact:true}).isVisible(),'illustrated venue menu');
                 await capture('venue');
+                await visualPage.locator('.gd-venue-reservation-panel [data-action="booking-from-map"]').click({timeout:8000});
+                await imageReady('.gd-booking-editorial-photo img',1);
+                verify(await visualPage.locator('.gd-booking-stage-date').isVisible(),'booking date stage');
+                await capture('booking');
+                await visualPage.locator('#booking-create-form button[value="slots"]').click({timeout:8000});
+                await visualPage.locator('.gd-booking-ticket').waitFor({state:'visible',timeout:8000});
+                verify(await visualPage.locator('.gd-booking-stage-time').isVisible(),'booking time stage');
+                await capture('booking-slots');
               }catch(e){editorial.push({name,screen:'showcase',error:String(e).slice(0,350)});}
               for(const [screen,url,selector] of [
                 ['public','http://127.0.0.1:8765/scopri.html','.gd-public-hero h1'],
@@ -147,7 +155,7 @@ jobs:
             fs.writeFileSync('mobile-audit/editorial-report.json',JSON.stringify(editorial,null,2));
             console.log('EDITORIAL_REPORT '+JSON.stringify(editorial));
             console.log('EDITORIAL_SUMMARY '+JSON.stringify({screens:editorial.length,failures:editorialFailures.length}));
-            if(failures.length||results.some(r=>r.tinyTargets?.length)||editorialFailures.length||editorial.length!==profiles.length*6)process.exitCode=1;
+            if(failures.length||results.some(r=>r.tinyTargets?.length)||editorialFailures.length||editorial.length!==profiles.length*8)process.exitCode=1;
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS
       - name: Preserve screenshots and report

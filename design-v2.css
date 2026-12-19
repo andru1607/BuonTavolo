@@ -1686,3 +1686,91 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
  .gooddiner-app .gd-service-tiles .gd-menu-item{padding:12px}
 }
 @media(prefers-reduced-motion:reduce){.gooddiner-app .gd-home-tile,.gooddiner-app .gd-service-tiles .gd-menu-item{animation:none!important;transition:none!important}}
+
+
+/* GoodDiner hospitality flow — venue editorial and booking stages, Dec 19. */
+.gooddiner-app .gd-venue-public{display:grid;gap:14px;min-width:0}
+.gooddiner-app .gd-venue-editorial-header{display:grid;gap:10px;min-width:0}
+.gooddiner-app .gd-venue-return .btn{min-height:44px}
+.gooddiner-app .gd-venue-editorial-header .gd-venue-hero{position:relative;overflow:hidden;border-radius:26px;box-shadow:0 6px 20px #421c3920}
+.gooddiner-app .gd-venue-editorial-header .gd-venue-hero img{width:100%;aspect-ratio:4/3;max-height:460px;object-fit:cover}
+.gooddiner-app .gd-venue-photo-label{position:absolute;inset-block-end:12px;inset-inline-start:12px;padding:6px 10px;background:#421c39;color:#fff;border-radius:10px;font-size:.78rem}
+.gooddiner-app .gd-venue-editorial-title{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:20px 18px;background:linear-gradient(130deg,#421c39,#65356f);border-radius:24px;color:#fff}
+.gooddiner-app .gd-venue-editorial-title>div{min-width:0}
+.gooddiner-app .gd-venue-editorial-title .label,.gooddiner-app .gd-venue-editorial-title p{color:#f3e7f8;margin:0}
+.gooddiner-app .gd-venue-editorial-title h1{font-size:clamp(1.75rem,6.8vw,2.85rem);line-height:1.13;letter-spacing:-.045em;color:#fff;margin:6px 0;overflow-wrap:anywhere}
+.gooddiner-app .gd-venue-verified-icon{display:grid;place-items:center;flex:0 0 46px;height:46px;color:#fff;border:1px solid #ffffff36;border-radius:16px;background:#ffffff20}
+.gooddiner-app .gd-venue-public .gd-venue-reservation-panel{display:grid;position:static;gap:12px;min-width:0;padding:18px;border:1px solid #d8c4e3;border-radius:22px;background:#ede1f4;box-shadow:none}
+.gooddiner-app .gd-venue-reservation-copy h2{font-size:1.45rem;line-height:1.2;letter-spacing:-.035em;margin:4px 0;color:#421c39}
+.gooddiner-app .gd-venue-reservation-copy p{margin:4px 0 0;color:#625361}
+.gooddiner-app .gd-venue-reservation-panel>.btn{min-height:54px;border-radius:16px}
+.gooddiner-app .gd-venue-section-nav{display:flex;gap:8px;flex-wrap:wrap}
+.gooddiner-app .gd-venue-section-nav .btn{border-radius:999px;min-height:44px}
+.gooddiner-app .gd-venue-section-heading{display:flex;align-items:center;gap:12px;min-width:0}
+.gooddiner-app .gd-venue-section-heading>div{min-width:0}
+.gooddiner-app .gd-venue-section-icon{display:grid;place-items:center;flex:0 0 44px;height:44px;background:#ede1f4;color:#421c39;border-radius:15px}
+.gooddiner-app .gd-venue-public .gd-venue-section-heading h2{font-size:1.35rem;line-height:1.2;letter-spacing:-.02em;color:#421c39;margin:3px 0}
+.gooddiner-app .gd-venue-public .gd-venue-content{border-radius:22px;padding:18px;gap:14px}
+.gooddiner-app .gd-venue-public .gd-venue-content:has(>.gd-review-list){padding:0}
+.gooddiner-app .gd-venue-public .gd-venue-gallery img{aspect-ratio:4/3;border-radius:16px}
+.gooddiner-app .gd-venue-public .gd-venue-menu{border:1px solid #ded0e5;border-radius:14px}
+.gooddiner-app .gd-venue-bottom-action{background:#ede1f4;border-radius:22px}
+.gooddiner-app .gd-venue-bottom-action>.btn{min-height:54px;border-radius:16px}
+.gooddiner-app .gd-booking-screen .gd-booking-card:has(.gd-booking-editorial-venue){padding:0;background:transparent;border:0;box-shadow:none;gap:14px}
+.gooddiner-app .gd-booking-editorial-venue{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;padding:16px;background:linear-gradient(130deg,#421c39,#65356f);color:#fff;border-radius:24px;min-width:0}
+.gooddiner-app .gd-booking-editorial-photo{position:relative;overflow:hidden;width:96px;border-radius:16px}
+.gooddiner-app .gd-booking-editorial-photo img{width:100%;height:100px;display:block;object-fit:cover}
+.gooddiner-app .gd-booking-editorial-photo>span{display:block;position:absolute;inset:auto 0 0;background:#421c39;color:#fff;padding:3px 4px;font-size:.63rem;line-height:1.2;text-align:center}
+.gooddiner-app .gd-booking-editorial-symbol{width:58px;height:58px;display:grid;place-items:center;background:#ffffff20;color:#fff;border:1px solid #ffffff36;border-radius:18px}
+.gooddiner-app .gd-booking-editorial-copy{min-width:0;overflow-wrap:anywhere}
+.gooddiner-app .gd-booking-editorial-copy .label,.gooddiner-app .gd-booking-editorial-copy p{color:#f3e7f8;margin:0}
+.gooddiner-app .gd-booking-screen .gd-booking-editorial-copy h2{font-size:clamp(1.25rem,5vw,1.9rem);line-height:1.2;letter-spacing:-.035em;color:#fff;margin:4px 0}
+.gooddiner-app .gd-booking-editorial-copy p{font-size:.875rem}
+.gooddiner-app .gd-reservation-editorial-progress{gap:8px;margin:0}
+.gooddiner-app .gd-reservation-editorial-progress>span{display:flex;align-items:center;gap:8px;border:1px solid #ded0e5;background:#fff;border-radius:16px;padding:10px;min-width:0}
+.gooddiner-app .gd-reservation-editorial-progress>span>span{border:0;background:transparent;padding:0;color:inherit;font-weight:inherit;line-height:1.2}
+.gooddiner-app .gd-reservation-editorial-progress>span>b{display:grid;place-items:center;flex:0 0 28px;height:28px;border-radius:50%;background:#ede1f4;color:#421c39}
+.gooddiner-app .gd-reservation-editorial-progress>span[aria-current=step]{background:#421c39;color:#fff;border-color:#421c39;border-radius:16px}
+.gooddiner-app .gd-reservation-editorial-progress>span[aria-current=step]>b{background:#ffffff20;color:#fff}
+.gooddiner-app .gd-booking-stage{display:grid;gap:12px;min-width:0;padding:18px;background:#fff;border:1px solid #ded0e5;border-radius:22px;box-shadow:0 4px 14px #421c390c}
+.gooddiner-app .gd-booking-stage .gd-reservation-caption{display:flex;align-items:center;gap:10px;line-height:1.2}
+.gooddiner-app .gd-booking-stage .gd-reservation-caption>div{display:grid;gap:3px;min-width:0}
+.gooddiner-app .gd-booking-stage .gd-reservation-caption strong{font-size:1.18rem;line-height:1.2;color:#421c39}
+.gooddiner-app .gd-booking-stage .gd-reservation-caption small{font-size:.8rem;color:#625361;font-weight:500}
+.gooddiner-app .gd-booking-stage .gd-step-number{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:13px;background:#ede1f4;color:#421c39}
+.gooddiner-app .gd-booking-stage .gd-booking-quick-days .btn{min-height:52px;border-radius:14px}
+.gooddiner-app .gd-booking-stage .gd-booking-fields{gap:10px}
+.gooddiner-app .gd-booking-stage .gd-booking-fields :is(input,select),.gooddiner-app .gd-booking-stage .gd-booking-name input{min-height:54px;border-radius:14px;background:#fcf9fe}
+.gooddiner-app .gd-booking-stage .gd-booking-mode-hint{margin:0;padding:12px;border-radius:14px;background:#f4ebf8;color:#421c39}
+.gooddiner-app .gd-booking-stage-date>button[type=submit]{min-height:54px}
+.gooddiner-app .gd-booking-stage .gd-first-slot{margin:0}
+.gooddiner-app .gd-booking-stage .gd-slots{gap:10px}
+.gooddiner-app .gd-booking-stage .gd-slot span{min-height:52px;border-radius:14px;background:#fcf9fe}
+.gooddiner-app .gd-booking-stage .gd-slot input:checked+span{background:#421c39;color:#fff;border-color:#421c39}
+.gooddiner-app .gd-booking-stage .gd-booking-step{gap:8px;flex-wrap:wrap}
+.gooddiner-app .gd-booking-ticket{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:18px;background:#421c39;border:0;border-radius:22px;color:#fff}
+.gooddiner-app .gd-booking-ticket .gd-checkout-details{display:grid;gap:4px}
+.gooddiner-app .gd-booking-ticket .gd-checkout-details small{color:#f3e7f8}
+.gooddiner-app .gd-booking-ticket .gd-checkout-venue{font-size:1.35rem;line-height:1.2;color:#fff;overflow-wrap:anywhere}
+.gooddiner-app .gd-ticket-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-block:12px;border-block:1px dashed #ffffff50}
+.gooddiner-app .gd-ticket-facts>div{display:grid;gap:5px;align-content:start;min-width:0;overflow-wrap:anywhere}
+.gooddiner-app .gd-ticket-facts>div>span{background:#ffffff20;color:#fff;border-radius:10px;padding:6px;width:32px;height:32px;display:grid;place-items:center}
+.gooddiner-app .gd-ticket-facts small{color:#f3e7f8;font-size:.75rem}
+.gooddiner-app .gd-ticket-facts strong,.gooddiner-app .gd-booking-ticket #gd-checkout-time{color:#fff;line-height:1.3;font-size:.92rem;overflow-wrap:anywhere}
+.gooddiner-app .gd-booking-ticket>span{justify-self:start;background:#ede1f4;color:#421c39;font-weight:650}
+.gooddiner-app .gd-booking-screen .gd-booking-checkout>.btn{min-height:56px}
+@media(min-width:851px){
+ .gooddiner-app .gd-venue-public .gd-venue-reservation-panel{grid-template-columns:minmax(0,1fr) minmax(180px,280px);align-items:center}
+ .gooddiner-app .gd-booking-stage{padding:24px}
+}
+@media(max-width:360px){
+ .gooddiner-app .gd-venue-editorial-title{padding:16px;gap:8px}
+ .gooddiner-app .gd-venue-verified-icon{flex-basis:38px;height:38px}
+ .gooddiner-app .gd-booking-editorial-venue{padding:12px;gap:10px}
+ .gooddiner-app .gd-booking-editorial-photo{width:78px}
+ .gooddiner-app .gd-booking-editorial-photo img{height:88px}
+ .gooddiner-app .gd-booking-stage,.gooddiner-app .gd-booking-ticket{padding:14px}
+ .gooddiner-app .gd-reservation-editorial-progress>span{padding:8px;gap:6px}
+ .gooddiner-app .gd-reservation-editorial-progress>span>b{flex-basis:24px;height:24px}
+}
+@media(prefers-reduced-motion:reduce){.gooddiner-app .gd-venue-editorial-header,.gooddiner-app .gd-booking-stage{animation:none!important;transition:none!important}}
