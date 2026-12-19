@@ -1465,7 +1465,7 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
  border-radius:var(--gd-visual-radius);box-shadow:var(--gd-visual-shadow);border:1px solid #79517e;
 }
 .gooddiner-app .gd-customer-home .client-banner::after{
- content:"";position:absolute;z-index:-1;pointer-events:none;width:210px;height:210px;
+ content:"";display:block;position:absolute;z-index:-1;pointer-events:none;width:210px;height:210px;
  border:1px solid #ffffff25;border-radius:50%;inset-inline-end:-80px;inset-block-start:-85px;
  box-shadow:0 0 0 28px #ffffff08,0 0 0 57px #ffffff06;
 }
@@ -1585,6 +1585,6 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 /* Business presentation: same visual identity, distinct professional use. */
 .business-body{background:#f7f0fa}
 .business-body .business-head{background:linear-gradient(110deg,#421c39,#603267)}
-.business-body .business-hero{background:radial-gradient(ellipse at 85% 5%,#e6d5f0 0%,transparent 55%),#f8f2fc}
+.business-body .business-hero{background:radial-gradient(ellipse at 85% 5%,#65356f 0%,transparent 55%),#421c39;color:#fff}
 .business-body .business-sample,.business-body .business-price-card{border-color:#ded0e5;border-radius:24px;box-shadow:0 6px 20px #421c3912}
 .business-body .business-sample-stats>div{background:#ede1f4;color:#421c39;border-radius:14px}
