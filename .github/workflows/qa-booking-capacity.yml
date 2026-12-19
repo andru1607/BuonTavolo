@@ -1,0 +1,55 @@
+name: GoodDiner booking capacity isolated SQL
+on:
+  pull_request:
+    paths:
+      - 'tests/sql/qa-booking-capacity.sql'
+      - '.github/workflows/qa-booking-capacity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-booking-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local_fixture_not_a_secret
+          POSTGRES_DB: gooddiner_booking_qa
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gooddiner_booking_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exact production capacity and notice function snapshots on synthetic schema
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp tests/sql/qa-booking-capacity.sql "$QA_PG_CONTAINER:/tmp/qa-capacity.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_booking_qa -v ON_ERROR_STOP=1 -f /tmp/qa-capacity.sql
+      - name: Two simultaneous guests compete for last available covers
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          run_guest() {
+            local guest="$1"
+            docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_booking_qa -v ON_ERROR_STOP=1 -c "BEGIN; INSERT INTO gd_private.bookings(restaurant_id,customer_id,starts_at,party) VALUES(md5('qa-venue-3')::uuid,md5('qa-race-$guest')::uuid,public.qa_start(4),6); SELECT pg_sleep(2); COMMIT;"
+          }
+          set +e
+          run_guest a >/tmp/gd-booking-a.log 2>&1 & a=$!
+          run_guest b >/tmp/gd-booking-b.log 2>&1 & b=$!
+          wait "$a"; ra=$?
+          wait "$b"; rb=$?
+          set -e
+          test "$(( (ra==0) + (rb==0) ))" = 1
+          grep -q 'BOOKING_SLOT_FULL' /tmp/gd-booking-a.log /tmp/gd-booking-b.log
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_booking_qa -v ON_ERROR_STOP=1 -c "SELECT public.qa_assert((SELECT count(*)=1 AND sum(party)=6 FROM gd_private.bookings WHERE restaurant_id=md5('qa-venue-3')::uuid AND starts_at=public.qa_start(4)) AND gd_private.booking_remaining(md5('qa-venue-3')::uuid,public.qa_start(4))=4,'concurrent bookings cannot exceed capacity');"
+          echo "PASS: one concurrent booking committed and one rejected"

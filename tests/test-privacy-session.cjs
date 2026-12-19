@@ -13,7 +13,7 @@ function fixture(opts={}){
  const form={elements:{kind:{value:opts.kind||'access'},details:{value:opts.details||' Fixture '}}};
  const context={state,window:{confirm:()=>true},render:()=>rendered++,toast:m=>messages.push(m),
  sb:{auth:{getUser:async()=>{if(opts.identitySwitch){generation+=2;}return {data:{user:{id:opts.identityWrong?'qa-b':'qa-a'}}};}},
- from:table=>({insert(payload){inserted++;assert.equal(table,'privacy_requests');assert.deepEqual(payload,{requester_id:'qa-a',request_kind:'access',details:'Fixture'});return {select:()=>({single:async()=>{if(opts.lateSwitch)generation+=2;return {data:{id:'qa-r',requester_id:opts.foreign?'qa-b':'qa-a',request_kind:'access',status:'received'},error:opts.fail?{message:'private detail'}:null};}})};}}),
+ from:table=>({insert(payload){inserted++;assert.equal(table,'privacy_requests');assert.deepEqual(payload,{requester_id:'qa-a',request_kind:'access',details:'Fixture'});return {select:()=>({single:async()=>{if(opts.lateSwitch)generation+=2;return {data:{id:'qa-r',requester_id:opts.foreign?'qa-b':'qa-a',request_kind:'access',status:'received',created_at:'2026-12-18T12:00Z'},error:opts.fail?{message:'private detail'}:null};}})};}}),
  rpc:async(name,payload)=>{if(opts.lateSwitch)generation+=2;return {data:{review_allowed:false,sharing_requested:false},error:null};}}};
  Object.defineProperty(context,'accountLoadGeneration',{get:()=>generation});
  const run=Function('ctx','with(ctx){'+source.slice(start,end)+';return {submitPrivacyRequest, action:async function(name){'+source.slice(actionStart,actionEnd)+'}};}')(context);
