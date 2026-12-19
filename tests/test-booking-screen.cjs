@@ -55,6 +55,8 @@ function run(source,qr,css){
  st.discoveryDirectoryUnavailable=false;win.GD.render();
  const home=()=>app.innerHTML.split('aria-label="Ristoranti da esplorare"')[1]?.split('</section>')[0]||'';
  check(!!home()&&(home().match(/class="gd-home-venue"/g)||[]).length===2,'home shows at most two available photos');
+ check(app.innerHTML.indexOf('gd-home-discovery')<app.innerHTML.indexOf('gd-home-pass'),'editorial discovery above wallet when no QR active');
+ check(app.innerHTML.includes('gd-home-bento')&&app.innerHTML.includes('gd-home-wallet-heading'),'new home composition retains visible wallet heading');
  check(home().includes('Locale &lt;A&gt;')&&!home().includes('Locale <A>'),'editorial names are escaped');
  check(!home().includes('Locale C')&&!home().includes('NON PUBBLICATO')&&!home().includes('NON CONFERMATO')&&!home().includes('DUPLICATO'),'editorial list does not invent or expose extra records');
  check(home().includes('data-action="venue-page-open"')&&home().includes('data-id="photo-a"'),'editorial opens existing venue action');

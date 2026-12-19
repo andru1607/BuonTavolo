@@ -84,9 +84,11 @@ jobs:
                 await imgs.first().waitFor({state:'visible',timeout:10000});
                 verify(await imgs.count()===count,selector+' image count');
                 for(let k=0;k<count;k++){
-                  await imgs.nth(k).scrollIntoViewIfNeeded();
-                  await imgs.nth(k).evaluate(img=>img.decode());
-                  verify(await imgs.nth(k).evaluate(img=>img.complete&&img.naturalWidth>0),selector+' decoded image');
+                  const img=imgs.nth(k);
+                  await img.evaluate(node=>{node.loading='eager';});
+                  await img.scrollIntoViewIfNeeded({timeout:8000});
+                  await visualPage.waitForFunction(node=>node.complete&&node.naturalWidth>0,await img.elementHandle(),{timeout:8000});
+                  verify(await img.evaluate(node=>node.complete&&node.naturalWidth>0),selector+' decoded image');
                 }
               }
               async function capture(screen){
