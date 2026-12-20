@@ -57,3 +57,9 @@ assert.equal(reset,1);
 adapter.cleanup();
 assert.equal(removed,1);
 console.log('PASS: controlled invite-only signup, public CAPTCHA readiness and Turnstile widget lifecycle');
+
+const smoke=read('scripts/live-smoke.mjs'), workflow=read('.github/workflows/gooddiner-tests.yml');
+assert.ok(smoke.includes('GOODDINER_EXPECT_INVITE_PILOT')&&smoke.includes("origin!=='https://www.gooddiner.it'"));
+for(const gate of ['structuredReviewsEnabled','factualNoShowEnabled','mfaSetupEnabled','reputationSharingEnabled','bookingReputationEnabled','rewardsEnabled','businessLeadIntakeEnabled'])assert.ok(smoke.includes("'"+gate+"'"));
+assert.ok(workflow.includes('Published pilot HTTPS smoke (read only)')&&workflow.includes('GOODDINER_EXPECT_INVITE_PILOT: \'true\'')&&workflow.includes('github.event.pull_request.head.repo.full_name == github.repository'));
+console.log('PASS: published pilot smoke is explicit, canonical and separate from candidate checks');

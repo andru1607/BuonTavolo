@@ -15,6 +15,9 @@ try{
 }catch(err){console.error('Invalid GOODDINER_BASE_URL: '+err.message);process.exit(2);}
 const project='ixczkhmvbjszgmlqznlk';
 const shouldBeOpen=process.env.GOODDINER_EXPECT_REGISTRATION_OPEN==='true';
+// Explicitly check the currently approved free pilot; never infer commercial readiness.
+const expectPilot=process.env.GOODDINER_EXPECT_INVITE_PILOT==='true';
+if(expectPilot&&(!shouldBeOpen||origin!=='https://www.gooddiner.it')){console.error('Pilot check requires the canonical HTTPS origin and explicit signup expectation.');process.exit(2);}
 async function check(path,expected){
   const url=origin+path;
   const controller=new AbortController();
@@ -37,7 +40,8 @@ async function check(path,expected){
         throw Error('official Content-Security-Policy missing or incomplete');
       if(!hsts.includes('max-age='))throw Error('HTTPS transport protection missing');
       if(!perms.includes('camera=(self)'))throw Error('camera permissions policy missing');
-      if(!shouldBeOpen&&!robots.includes('noindex'))throw Error('prelaunch search-engine block missing');
+      if(expectPilot&&!perms.includes('payment=()'))throw Error('pilot payment permissions policy differs');
+      if((!shouldBeOpen||expectPilot)&&!robots.includes('noindex'))throw Error('prelaunch search-engine block missing');
     }
     const body=await res.text();
     if(!body.includes(expected))throw Error('content signature missing');
@@ -51,7 +55,7 @@ try{
   if(!html.includes('src="/official.js"')||!html.includes('src="/turnstile.js"')){
     throw Error('Main page does not load verified GoodDiner official client');
   }
-  if(!shouldBeOpen&&!html.includes('noindex,nofollow'))throw Error('prelaunch meta noindex missing');
+  if((!shouldBeOpen||expectPilot)&&!html.includes('noindex,nofollow'))throw Error('prelaunch meta noindex missing');
   const script=await check('/official.js',"issue_guest_qr");
   if(!script.includes('registrationEnabled'))throw Error('Release gating not deployed');
   const deployedConfig=await check('/config.js',project);
@@ -64,6 +68,19 @@ try{
     throw Error('invite-only UI enabled without invitation token forwarding');
   if(!deployedConfig.includes('personalReviewsEnabled: true'))
     throw Error('authorized private review feature not enabled');
+  if(expectPilot){
+    if(!invitationMode)throw Error('merchant invite mode is not active');
+    for(const flag of ['structuredReviewsEnabled','factualNoShowEnabled','mfaSetupEnabled','reputationSharingEnabled','bookingReputationEnabled','rewardsEnabled','businessLeadIntakeEnabled']){
+      if(!new RegExp('\\b'+flag+':\\s*false\\b').test(deployedConfig))throw Error('pilot gate differs: '+flag);
+    }
+    if(!script.includes('gd-booking-ticket')||!script.includes('gd-notice-inbox')||!script.includes('gd-collection-library'))throw Error('current restyling not visible in deployed source');
+    const sw=await check('/sw.js','gooddiner-real-v');
+    if(!sw.includes('LIVE_SHELL')||!sw.includes("cache:'no-store'")||!sw.includes("req.headers.has('Authorization')"))throw Error('public shell cache safety missing');
+    await check('/scopri.html','https://www.gooddiner.it/scopri.html');
+    await check('/robots.txt','https://www.gooddiner.it/sitemap.xml');
+    await check('/sitemap.xml','https://www.gooddiner.it/scopri.html');
+    console.log('PASS published free-pilot configuration (not a backend or legal approval)');
+  }
   const expectedLeadIntake=process.env.GOODDINER_EXPECT_LEADS_OPEN==='true';
   if(!new RegExp('businessLeadIntakeEnabled:\\s*'+String(expectedLeadIntake)).test(deployedConfig))
     throw Error('business lead intake differs from approved release mode');

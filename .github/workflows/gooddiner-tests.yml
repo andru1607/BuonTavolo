@@ -39,6 +39,15 @@ jobs:
           GOODDINER_BASE_URL: ${{ inputs.base_url || vars.GOODDINER_BASE_URL }}
           GOODDINER_EXPECT_REGISTRATION_OPEN: ${{ inputs.registrations_open || 'false' }}
         run: node scripts/live-smoke.mjs
+      # This checks the published site, not the PR preview. No secrets or writes.
+      - name: Published pilot HTTPS smoke (read only)
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/gooddiner-discovery-booking-design-dec17' }}
+        env:
+          GOODDINER_BASE_URL: https://www.gooddiner.it
+          GOODDINER_EXPECT_REGISTRATION_OPEN: 'true'
+          GOODDINER_EXPECT_INVITE_PILOT: 'true'
+          GOODDINER_EXPECT_LEADS_OPEN: 'false'
+        run: node scripts/live-smoke.mjs
       - name: Explain skipped live smoke
         if: ${{ github.ref == 'refs/heads/main' && vars.GOODDINER_BASE_URL == '' && github.event_name != 'workflow_dispatch' }}
         run: echo "::warning::GOODDINER_BASE_URL not configured; live HTTPS deployment has NOT been verified."
