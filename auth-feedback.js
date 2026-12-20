@@ -21,6 +21,8 @@
       return 'Scegli una password più sicura, di almeno 10 caratteri.';
     if (/rate_limit|rate limit|too many requests|429|over_email_send/.test(info))
       return 'Hai effettuato troppi tentativi. Attendi qualche minuto prima di riprovare.';
+    if (/gooddiner_signup_proof_(required|invalid)/.test(info))
+      return 'La verifica di registrazione è scaduta o non è valida. Ripeti il controllo anti-bot e riprova.';
     if (/captcha|challenge.*(invalid|failed)/.test(info))
       return 'La verifica anti-bot non è riuscita. Ripeti il controllo e riprova.';
     if (/otp_expired|token expired|expired.*token/.test(info))

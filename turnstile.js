@@ -59,13 +59,15 @@
       const form = slot.closest('form');
       const input = inputFor(form);
       if (!input || !form) return;
-      const record = {form, id: null};
+      const record = {form, id: null, claimed: false};
       widgets.set(slot, record);
       clearToken(form);
-      const current = () => widgets.get(slot) === record && slotFor(form) === slot && slot.isConnected !== false;
+      const current = () => widgets.get(slot) === record && !record.claimed && slotFor(form) === slot && slot.isConnected !== false;
       try {
         const id = window.turnstile.render(slot, {
           sitekey: siteKey,
+          size: slot.clientWidth > 0 && slot.clientWidth < 300 ? 'compact' : 'flexible',
+          theme: 'light', language: 'it', 'response-field': false,
           action: String(slot.dataset.gdCaptcha || 'signup'),
           callback(token) {
             if (!current()) return;
@@ -130,18 +132,39 @@
   function resetFor(form) {
     if (!form) return;
     clearToken(form);
-    const id = widgets.get(slotFor(form))?.id;
+    const record = widgets.get(slotFor(form));
+    if (record?.claimed) { retryFor(form); return; }
+    const id = record?.id;
     if (id != null) {
       try { window.turnstile?.reset(id); } catch {}
     }
   }
 
+  function retryFor(form) {
+    if (!form || form.isConnected === false) return;
+    const slot = slotFor(form);
+    if (!slot || slot.isConnected === false) return;
+    const record = widgets.get(slot);
+    widgets.delete(slot); // Invalidate pending callbacks before destroying widget.
+    clearToken(form);
+    try { if (record?.id != null) window.turnstile?.remove(record.id); } catch {}
+    message(form, 'Preparazione della verifica di sicurezza…');
+    mount();
+  }
+  document.addEventListener?.('click', event => {
+    const retry=event.target?.closest?.('[data-gd-captcha-retry]');
+    if (!retry || retry.closest?.('[aria-busy="true"]')) return;
+    retryFor(retry.closest('form'));
+  });
+
   // A submitter can claim a challenge once; provider validation remains mandatory.
   function take(form, required = false) {
     const value = token(form, required);
+    const record = widgets.get(slotFor(form));
+    if (record) record.claimed = true;
     clearToken(form);
     return value;
   }
 
-  window.GoodDinerCaptcha = Object.freeze({ enabled, mount, cleanup, token, take, resetFor });
+  window.GoodDinerCaptcha = Object.freeze({ enabled, mount, cleanup, token, take, resetFor, retryFor });
 })();

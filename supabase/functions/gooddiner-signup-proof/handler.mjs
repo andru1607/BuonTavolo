@@ -18,17 +18,17 @@ export function signupProofHandler({secret,issue,fetcher=fetch,now=Date.now}){
     if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
     if(req.method!=='POST')return respond(405,{error:'Metodo non disponibile'});
     if(!secret||typeof issue!=='function')return respond(503,{error:'Verifica non disponibile'});
-    if(!(req.headers.get('content-type')||'').startsWith('application/json'))return respond(415,{error:'Formato non supportato'});
+    if((req.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/json')return respond(415,{error:'Formato non supportato'});
     let payload;
     try{payload=await limitedBody(req);}catch{return respond(400,{error:'Richiesta non valida'});}
-    if(typeof payload?.email!=='string'||typeof payload?.captcha_token!=='string')return respond(400,{error:'Richiesta non valida'});
+    if(!payload||Array.isArray(payload)||Object.keys(payload).length!==2||typeof payload.email!=='string'||typeof payload.captcha_token!=='string')return respond(400,{error:'Richiesta non valida'});
     const email=payload.email.trim().toLowerCase(), token=payload.captcha_token;
     if(email.length<5||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||token.length<10||token.length>2048)return respond(400,{error:'Richiesta non valida'});
     try{
       const answer=await fetcher(VERIFY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret,response:token}),signal:AbortSignal.timeout(5000)});
       if(!answer.ok)return respond(503,{error:'Verifica non disponibile'});
-      const verdict=await answer.json(), time=Date.parse(verdict?.challenge_ts);
-      if(verdict?.success!==true||verdict.hostname!=='www.gooddiner.it'||verdict.action!=='signup'||!Number.isFinite(time)||now()-time>=300000||time>now()+10000)
+      const verdict=await answer.json(), time=Date.parse(verdict?.challenge_ts), checkedAt=now();
+      if(verdict?.success!==true||verdict.hostname!=='www.gooddiner.it'||verdict.action!=='signup'||!Number.isFinite(time)||checkedAt-time>=300000||time>checkedAt+10000)
         return respond(403,{error:'Verifica non riuscita'});
       const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
       const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');

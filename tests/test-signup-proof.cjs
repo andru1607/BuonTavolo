@@ -18,6 +18,8 @@ assert.match(sql,/revoke all on function public\.gd_issue_signup_receipt\(text,t
  }
  assert.equal((await handler(req('https://evil.example'))).status,403);
  assert.equal((await handler(req(origin,{email:'a@example.test'}))).status,400);
+ assert.equal((await handler(req(origin,{email:'a@example.test',captcha_token:'fixture-token',password:'unexpected-fixture'}))).status,400);
+ assert.equal((await handler(new Request('https://example.test',{method:'POST',headers:{origin,'content-type':'application/json-invalid'},body:'{}'}))).status,415);
  assert.equal((await handler(req(origin,{email:'a@example.test',captcha_token:'x'.repeat(5000)}))).status,400);
  fail=true;assert.equal((await handler(req())).status,503);assert.equal(issued,1);
  console.log('PASS: signup-only proof endpoint, hostname/action/time validation, malformed and unavailable provider fail closed');

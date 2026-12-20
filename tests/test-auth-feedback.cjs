@@ -20,3 +20,6 @@ console.log('PASS: Italian safe Supabase Auth errors and verified-email gate');
 assert.match(msg('Password is known to be leaked','weak_password'),/compromessa/);
 assert.match(msg('password must be at least 10 characters','weak_password'),/10 caratteri/);
 assert.match(msg('captcha verification failed','captcha_failed'),/anti-bot/);
+
+assert.match(msg('GOODDINER_SIGNUP_PROOF_REQUIRED'),/Ripeti il controllo anti-bot/);
+assert.match(msg('GOODDINER_SIGNUP_PROOF_INVALID'),/Ripeti il controllo anti-bot/);

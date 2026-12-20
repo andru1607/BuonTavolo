@@ -1901,3 +1901,45 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 @media(min-width:851px){.gooddiner-app .gd-notice-editorial,.gooddiner-app .gd-collection-editorial{padding:30px}}
 @media(max-width:360px){.gooddiner-app .gd-notice-editorial{flex-wrap:wrap}.gooddiner-app .gd-collection-editorial,.gooddiner-app .gd-notice-editorial{padding:18px 14px;gap:8px}.gooddiner-app .gd-collection-editorial-icon{flex-basis:44px;height:44px}.gooddiner-app .gd-notice-inbox,.gooddiner-app .gd-notice-group{padding:12px}.gooddiner-app .gd-settings-tabs{gap:5px}}
 @media(prefers-reduced-motion:reduce){.gooddiner-app .gd-settings-tabs .btn,.gooddiner-app .gd-notification-bell,.gooddiner-app .gd-collection-library .btn{animation:none!important;transition:none!important}}
+
+/* GoodDiner public onboarding — editorial brand, readable controls and compact verification. */
+.gooddiner-app .gd-auth-shell{width:100%;max-width:760px;margin-inline:auto;min-width:0}
+.gooddiner-app .gd-auth-shell .form-card,.gooddiner-app .gd-auth-shell .gd-auth-result{width:100%;max-width:610px;margin:clamp(16px,4vw,36px) auto 48px;padding:clamp(12px,3vw,24px);border:1px solid #dfd1e5;border-radius:26px;background:#fcf9fe;box-shadow:0 12px 36px #421c3910;overflow-wrap:anywhere;min-width:0}
+.gooddiner-app .gd-auth-brand{display:flex;align-items:center;gap:14px;padding:clamp(15px,4vw,24px);border-radius:19px;background:linear-gradient(130deg,#421c39,#65356f);color:#fff;margin-bottom:22px;min-width:0}
+.gooddiner-app .gd-auth-brand img,.gooddiner-app .gd-auth-brand-symbol{width:44px;height:44px;flex:0 0 44px;object-fit:contain}
+.gooddiner-app .gd-auth-brand-symbol{display:grid;place-items:center}
+.gooddiner-app .gd-auth-brand>div{display:grid;gap:5px;min-width:0}
+.gooddiner-app .gd-auth-brand span:not(.gd-auth-brand-symbol){font-size:.72rem;letter-spacing:.09em;color:#f0e2f5}
+.gooddiner-app .gd-auth-brand strong{font-size:clamp(1.05rem,4vw,1.35rem);line-height:1.25;color:#fff}
+.gooddiner-app .gd-auth-shell h1{font-size:clamp(1.8rem,5vw,2.4rem);line-height:1.12;letter-spacing:-.04em;margin:8px 0 12px}
+.gooddiner-app .gd-auth-shell .form-card>p{font-size:1rem;line-height:1.55}
+.gooddiner-app .gd-auth-shell .form-card>.card,.gooddiner-app .gd-auth-result>.card{padding:clamp(12px,3vw,20px);border-radius:19px;min-width:0;box-shadow:none}
+.gooddiner-app .gd-auth-shell .choice-list{display:grid;gap:12px}
+.gooddiner-app .gd-auth-shell .choice{display:grid;grid-template-columns:48px minmax(0,1fr) 16px;align-items:center;gap:10px;padding:16px 12px;text-align:left;min-height:110px;border:1px solid #d5c1de;border-radius:18px;background:#fff;white-space:normal}
+.gooddiner-app .gd-auth-shell .gd-auth-choice-client{background:#f0e4f6;border-color:#cdb6db}
+.gooddiner-app .gd-auth-shell .choice>span:nth-child(2){min-width:0;display:grid;gap:4px}
+.gooddiner-app .gd-auth-shell .choice strong{font-size:1.1rem;line-height:1.25;color:#421c39}
+.gooddiner-app .gd-auth-shell .choice small{color:#625361;line-height:1.35}
+.gooddiner-app .gd-auth-shell .choice .choice-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#421c39;color:#fff}
+.gooddiner-app .gd-auth-choice-tag{justify-self:start;display:inline-block;background:#fff;color:#421c39;border:1px solid #dfd1e5;border-radius:99px;padding:3px 8px;font-size:.73rem;font-weight:650;line-height:1.35}
+.gooddiner-app .gd-auth-arrow{color:#65356f;font-size:1.5rem}
+.gooddiner-app .gd-auth-shell .gd-signup-steps{gap:6px;margin:16px 0}
+.gooddiner-app .gd-auth-shell .gd-signup-steps span{background:#f2eaf5;border:0;border-radius:10px;padding:10px 6px;font-size:.77rem;line-height:1.35}
+.gooddiner-app .gd-auth-shell .gd-signup-steps [aria-current=step]{background:#421c39;color:#fff}
+.gooddiner-app .gd-auth-shell .field input:not([type=checkbox]){min-height:50px;border-radius:13px;border-color:#cdbdce;background:#fff;min-width:0;width:100%}
+.gooddiner-app .gd-auth-shell .gd-privacy-choices{border-radius:16px;background:#faf5fc}
+.gooddiner-app .gd-auth-shell .gd-privacy-choice{align-items:flex-start}
+.gooddiner-app .gd-auth-shell .gd-privacy-choice input{margin-top:3px}
+.gooddiner-app .gd-auth-shell .btn-block{min-height:50px;border-radius:14px;white-space:normal}
+.gooddiner-app .gd-auth-shell .form-footer{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.gooddiner-app .gd-auth-shell .form-footer .btn{min-height:44px}
+.gooddiner-app .gd-auth-result-symbol{display:grid;place-items:center;width:58px;height:58px;border-radius:19px;background:#ede1f4;color:#421c39;margin:0 auto 15px}
+.gooddiner-app .gd-auth-shell .gd-captcha-wrap{width:100%;padding:12px;border:1px solid #d5c1de;border-radius:16px;background:#f7effa;gap:10px}
+.gooddiner-app .gd-auth-check-heading{display:flex;align-items:center;gap:10px;width:100%;min-width:0}
+.gooddiner-app .gd-auth-check-heading>div{display:grid;gap:3px;min-width:0}
+.gooddiner-app .gd-auth-check-heading strong{color:#421c39;font-size:1rem}
+.gooddiner-app .gd-auth-check-heading small{font-size:.8rem;color:#625361;line-height:1.45}
+.gooddiner-app .gd-auth-symbol{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:12px;background:#421c39;color:#fff}
+.gooddiner-app .gd-auth-shell [data-gd-captcha]{width:100%;min-width:0;max-width:100%}
+.gooddiner-app .gd-auth-shell .gd-auth-retry{min-height:44px;color:#421c39;padding:8px 0;justify-self:start;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:360px){.gooddiner-app .gd-auth-shell{padding-inline:10px}.gooddiner-app .gd-auth-shell .form-card,.gooddiner-app .gd-auth-shell .gd-auth-result{padding:10px;border-radius:20px}.gooddiner-app .gd-auth-shell .choice{padding:12px 9px;grid-template-columns:40px minmax(0,1fr) 12px}.gooddiner-app .gd-auth-shell .choice .choice-icon{width:38px;height:38px}.gooddiner-app .gd-auth-brand{gap:10px;padding:13px}.gooddiner-app .gd-auth-shell .gd-captcha-wrap{padding:9px}}
