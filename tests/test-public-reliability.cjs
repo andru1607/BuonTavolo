@@ -177,15 +177,15 @@ async function run(source){
  {
  const rejects=async f=>{try{await f();return false}catch{return true}};
  const form=fields=>({elements:Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,typeof v==='boolean'?{checked:v}:{value:v}]))});
- const authCode=extract('  function validatedAuthEmail(','  function ownedLocationTarget(');
+ const authCode=extract('  async function signupReceipt(','  const dom=')+extract('  function validatedAuthEmail(','  function ownedLocationTarget(');
  const authHarness=new Function('code',`
  const state={side:'customer',section:'pass',user:null,profile:null,applications:[],restaurants:[]},calls=[],messages=[],views=[];
- let response={data:{session:null}},loaded=false,applications=0;
- const registrationEnabled=true,pilotInviteOnly=true,captchaToken=()=>null,marketingEntry=()=>null,merchantReferralEntry=()=>null,authEmailReturnURL=()=> 'https://www.gooddiner.it/',authMessage=()=> 'Auth non disponibile';
- const sb={auth:{signUp:async payload=>{calls.push(payload);return response}}},window={scrollTo(){},GoodDinerAuthUX:{emailConfirmed:u=>!!u?.email_confirmed_at}},sessionStorage={setItem(){}};
+ let response={data:{session:null}},loaded=false,applications=0,proofOk=true;const proofCalls=[],cfg={signupCaptchaRequired:true,supabaseUrl:'https://example.test',supabasePublishableKey:'fixture-public'};const fetch=async(url,options)=>{proofCalls.push({url,body:JSON.parse(options.body)});return {ok:proofOk,json:async()=>({receipt:'a'.repeat(64)})}};
+ const registrationEnabled=true,pilotInviteOnly=true,marketingEntry=()=>null,merchantReferralEntry=()=>null,authEmailReturnURL=()=> 'https://www.gooddiner.it/',authMessage=()=> 'Auth non disponibile';
+ const sb={auth:{signUp:async payload=>{calls.push(payload);return response}}},window={scrollTo(){},GoodDinerCaptcha:{enabled:()=>true,take:()=> 'fixture-token'},GoodDinerAuthUX:{emailConfirmed:u=>!!u?.email_confirmed_at}},sessionStorage={setItem(){}};
  const refresh=async()=>loaded,toast=m=>messages.push(m),setView=v=>views.push(v),submitApplication=async()=>applications++;
  const api=eval('(function(){'+code+';return {validatedAuthEmail,validateSignupPasswords,signupCustomer,signupMerchant};})()');
- return {state,calls,messages,views,api,setResponse:r=>response=r,loaded:v=>loaded=v,applications:()=>applications};
+ return {state,calls,messages,views,api,proofCalls,setProofOk:v=>proofOk=v,setResponse:r=>response=r,loaded:v=>loaded=v,applications:()=>applications};
  `);
  const auth=authHarness(authCode);
  check(auth.api.validatedAuthEmail('  TEST@Example.com ')==='test@example.com','signup email normalized');
@@ -193,7 +193,7 @@ async function run(source){
  check(await rejects(()=>auth.api.validateSignupPasswords('123456789','123456789'))&&await rejects(()=>auth.api.validateSignupPasswords('a'.repeat(129),'a'.repeat(129)))&&await rejects(()=>auth.api.validateSignupPasswords('1234567890','1234567891')),'password length and confirmation consistently enforced');
  const customerForm=form({nickname:'Cliente',email:'TEST@example.com',password:'1234567890',confirmPassword:'1234567891',termsAck:true,privacyAck:true,pushWanted:true});
  check(await rejects(()=>auth.api.signupCustomer(customerForm))&&auth.calls.length===0,'mismatched signup password never sends request');
- customerForm.elements.confirmPassword.value='1234567890';await auth.api.signupCustomer(customerForm);check(auth.calls.length===1&&auth.views.at(-1)==='confirm','signup without session prompts email verification');
+ customerForm.elements.confirmPassword.value='1234567890';auth.setProofOk(false);check(await rejects(()=>auth.api.signupCustomer(customerForm))&&auth.calls.length===0,'failed server proof prevents signup');auth.setProofOk(true);await auth.api.signupCustomer(customerForm);check(auth.calls.length===1&&auth.views.at(-1)==='confirm','signup without session prompts email verification');check(auth.proofCalls.at(-1).body.email==='test@example.com'&&!('password' in auth.proofCalls.at(-1).body)&&auth.calls[0].options.data.gd_signup_receipt==='a'.repeat(64),'signup submits email and challenge only to proof service, then receipt to Auth');
  auth.setResponse({data:{session:{},user:{id:'u'}}});await auth.api.signupCustomer(customerForm);check(auth.messages.at(-1).includes('Riprova a caricare'),'account created but failed profile refresh is not presented as complete DinerPass');
  const merchantForm=form({name:'Locale',city:'Garda',email:'test@example.com',password:'1234567890',confirmPassword:'1234567890',inviteCode:'a'.repeat(32),pilotAcknowledged:true});
  auth.setResponse({data:{session:{},user:{id:'u',email_confirmed_at:'2026-01-01'}}});auth.loaded(true);auth.state.user={id:'u'};auth.state.applications=[{status:'pending'}];await auth.api.signupMerchant(merchantForm);check(auth.applications()===0,'existing application not submitted a second time during onboarding');
