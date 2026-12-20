@@ -41,7 +41,7 @@ assert.match(roleMigration,/i\.purpose='merchant'/);
 assert.match(roleMigration,/current_user_has_merchant_invite/);
 assert.match(app,/name="inviteCode"/);
 assert.match(app,/name="pilotAcknowledged"/);
-assert.match(app,/captchaToken\(form,false\)/);
+assert.match(app,/const receipt=await signupReceipt\(form,email\)/);
 assert.match(app,/Conferma l.email/);
 assert.match(cfg,/registrationEnabled:\s*true/);
 assert.match(cfg,/registrationMode:\s*"invite"/);

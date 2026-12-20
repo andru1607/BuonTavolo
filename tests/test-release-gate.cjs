@@ -14,12 +14,12 @@ assert.ok(index.indexOf('<script src="/turnstile.js">') < index.indexOf('src="/o
 assert.match(config, /registrationEnabled:\s*true/,'customer email signup and invited merchants are enabled');
 assert.match(config, /registrationMode:\s*"invite"/,'merchant invitation mode is enabled');
 assert.match(config, /turnstileSiteKey:\s*"0x4AAAAAAG5PEyHsyfL5Anu4"/,'founder-provided public site key only');
-assert.match(read('studio/auth-config.js'), /turnstileSiteKey:\s*"0x4AAAAAAG5PEyHsyfL5Anu4"/,'Studio uses the same authorized public site key');
+assert.doesNotMatch(read('studio/index.html'),/turnstile|captcha/i,'Studio is excluded from CAPTCHA');
 assert.match(index, /noindex,nofollow/,'no SEO before approval');
 assert.match(js, /registrationEnabled=cfg\.registrationEnabled===true/,'signup is gated, not merely hidden');
 assert.match(js, /if\(!registrationEnabled\)throw Error\('Registrazioni non ancora disponibili/,'SDK signup calls must be blocked');
-assert.ok(js.includes("captchaToken:captcha"),'signups and anonymous flow pass challenge token');
-assert.ok(js.includes("captchaToken:captchaToken(form)"),'login/recovery pass challenge token');
+assert.ok(js.includes("gd_signup_receipt:receipt"),"only signups pass a server-issued receipt");
+assert.ok(!js.includes("captchaToken:captchaToken(form)"),"login/recovery stay unchanged");
 assert.match(js,/GoodDinerCaptcha\?\.cleanup\(\)/,'widget removed before re-render');
 assert.ok(!helper.includes('Secret key')&&!helper.includes('secretKey'),'client never embeds Turnstile server secret');
 

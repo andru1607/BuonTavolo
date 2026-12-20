@@ -22,3 +22,11 @@ assert.match(sql,/revoke all on function public\.gd_issue_signup_receipt\(text,t
  fail=true;assert.equal((await handler(req())).status,503);assert.equal(issued,1);
  console.log('PASS: signup-only proof endpoint, hostname/action/time validation, malformed and unavailable provider fail closed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+const app=fs.readFileSync(path.join(__dirname,'..','official.js'),'utf8');
+assert.match(app,/signupCaptchaRequired===true/);
+assert.match(app,/gd_signup_receipt:receipt/);
+assert.equal((app.match(/await signupReceipt\(form,email\)/g)||[]).length,2);
+assert.doesNotMatch(app,/captchaSlot\('(login|recover|resend)'\)/);
+assert.doesNotMatch(app,/captchaToken:captcha/);
+assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'..','studio/index.html'),'utf8'),/captcha|turnstile/i);

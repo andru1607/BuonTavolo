@@ -56,8 +56,8 @@ assert.equal(noWindow.GoodDinerCaptcha.token(form,false),null);
 assert.throws(()=>noWindow.GoodDinerCaptcha.token(form,true),/non configurata/);
 assert.match(official,/data-gd-captcha-status/);
 for (const method of ['signUp','signInWithPassword','resetPasswordForEmail','resend']) assert.match(official,new RegExp('auth\\.'+method+'\\('));
-assert.match(official,/captchaToken:captcha/);
-assert.match(official,/captchaToken:captchaToken\(form\)/);
+assert.match(official,/gd_signup_receipt:receipt/);
+assert.doesNotMatch(official,/captchaToken:captchaToken\(form\)/);
 assert.doesNotMatch(code,/sk_live_|service_role|turnstileSecret/);
 console.log('PASS: Turnstile fail-closed when configured, widget lifecycle, 4-minute token age, expired/error resets and auth wiring');
 
@@ -71,5 +71,5 @@ assert.throws(()=>captcha.token(form,true),/Completa la verifica/);
 callbacks.callback('single-use-fixture');assert.equal(captcha.take(form,true),'single-use-fixture');
 assert.throws(()=>captcha.take(form,true),/Completa la verifica/);
 callbacks.callback('cleaned-up-token');captcha.cleanup();assert.equal(input.value,'');
-assert.equal(fs.readFileSync(path.join(__dirname,'..','studio','turnstile.js'),'utf8'),code,'Studio and app use identical anti-bot adapter');
+assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'..','studio','index.html'),'utf8'),/turnstile|captcha/i);
 console.log('PASS: stale callback isolation, hidden-field tamper detection and one-use challenge claim');
