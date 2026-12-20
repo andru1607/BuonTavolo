@@ -12,3 +12,6 @@ Candidate backend: public signup obtains a single-use two-minute receipt from th
 
 ## Additional database race checks
 The disposable CI PostgreSQL test now holds a transaction open, observes a real lock wait in a competing connection, and tests commit, rollback, expiry during the wait, and concurrent duplicate provider challenge issuance. Receipt expiry is evaluated against wall-clock time after acquiring the row lock, not the transaction start. A real Auth-role session cannot bypass the guard by setting the fixture flag. This is not a full hosted Supabase Auth or Cloudflare integration test.
+
+## Real local Auth integration gate
+Dedicated CI workflow starts pinned GoTrue v2.199.0, PostgreSQL 17 and a Mailpit SMTP sink on a disposable internal Docker network, using only fixture credentials. It exercises the real signup HTTP API, receipt validation, local email confirmation, login, refresh, merchant invite and password reset with the guard ON. This gate still does not validate live Cloudflare Siteverify, hosted Auth configuration or the full production schema. No live credentials, SMTP, project or account is touched.
