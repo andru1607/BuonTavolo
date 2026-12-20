@@ -1,0 +1,41 @@
+name: GoodDiner signup proof isolated SQL
+on:
+  pull_request:
+    paths:
+      - 'database/gooddiner_signup_captcha.sql'
+      - 'database/gooddiner_registration_gate.sql'
+      - 'database/gooddiner_invite_only_beta.sql'
+      - 'database/gooddiner_customer_signup_merchant_invite.sql'
+      - 'tests/sql/qa-signup-captcha.sql'
+      - '.github/workflows/qa-signup-captcha.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-signup-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local_fixture_not_a_secret
+          POSTGRES_DB: signup_qa
+        options: >-
+          --health-cmd "pg_isready -U postgres -d signup_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Execute exact guard and invitation migrations on disposable database
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          for file in database/gooddiner_registration_gate.sql database/gooddiner_invite_only_beta.sql database/gooddiner_customer_signup_merchant_invite.sql database/gooddiner_signup_captcha.sql tests/sql/qa-signup-captcha.sql; do
+            docker cp "$file" "$QA_PG_CONTAINER:/tmp/$(basename "$file")"
+          done
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d signup_qa -v ON_ERROR_STOP=1 -f /tmp/qa-signup-captcha.sql
