@@ -45,6 +45,6 @@ assert.match(app,/captchaToken\(form,false\)/);
 assert.match(app,/Conferma l.email/);
 assert.match(cfg,/registrationEnabled:\s*true/);
 assert.match(cfg,/registrationMode:\s*"invite"/);
-assert.match(cfg,/turnstileSiteKey:\s*""/);
+assert.match(cfg,/turnstileSiteKey:\s*"0x4AAAAAAG5PEyHsyfL5Anu4"/,'authorized public Turnstile site key');
 assert.ok(!cfg.includes('service_role')&&!cfg.includes('sk_live_'));
 console.log('PASS: customers sign up freely; merchants require single-use server-verified invitation');
