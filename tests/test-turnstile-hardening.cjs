@@ -60,3 +60,16 @@ assert.match(official,/captchaToken:captcha/);
 assert.match(official,/captchaToken:captchaToken\(form\)/);
 assert.doesNotMatch(code,/sk_live_|service_role|turnstileSecret/);
 console.log('PASS: Turnstile fail-closed when configured, widget lifecycle, 4-minute token age, expired/error resets and auth wiring');
+
+// A removed or superseded widget cannot reinsert a token after navigation.
+const oldCallbacks=callbacks;
+oldCallbacks.callback('late-token');assert.equal(input.value,'');
+captcha.mount();assert.equal(renderCount,2);
+oldCallbacks.callback('superseded-token');assert.equal(input.value,'');
+callbacks.callback('server-verified-fixture');input.value='modified-hidden-field';
+assert.throws(()=>captcha.token(form,true),/Completa la verifica/);
+callbacks.callback('single-use-fixture');assert.equal(captcha.take(form,true),'single-use-fixture');
+assert.throws(()=>captcha.take(form,true),/Completa la verifica/);
+callbacks.callback('cleaned-up-token');captcha.cleanup();assert.equal(input.value,'');
+assert.equal(fs.readFileSync(path.join(__dirname,'..','studio','turnstile.js'),'utf8'),code,'Studio and app use identical anti-bot adapter');
+console.log('PASS: stale callback isolation, hidden-field tamper detection and one-use challenge claim');

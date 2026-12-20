@@ -15,6 +15,8 @@
       return 'Questo indirizzo potrebbe essere già registrato. Prova ad accedere o a recuperare la password.';
     if (/email_address_invalid|invalid email|email.*invalid/.test(info))
       return 'Controlla il formato dell’indirizzo email.';
+    if (/password.*(leaked|compromised|pwned)|(?:leaked|compromised|pwned).*password/.test(info))
+      return 'Questa password risulta compromessa. Scegline una nuova e unica, diversa da quelle che usi altrove.';
     if (/weak_password|password.*(short|weak|at least)/.test(info))
       return 'Scegli una password più sicura, di almeno 10 caratteri.';
     if (/rate_limit|rate limit|too many requests|429|over_email_send/.test(info))

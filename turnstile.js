@@ -7,8 +7,8 @@
   const scriptId = 'gd-turnstile-sdk';
   const tokenMaxAgeMs = 4 * 60 * 1000; // Cloudflare tokens expire after 5 minutes.
   let loading = false;
-  const widgets = new Map();       // slot => widget id
-  const verifiedAt = new WeakMap(); // form => token issuance timestamp
+  const widgets = new Map();       // slot => widget record
+  const verifiedAt = new WeakMap(); // form => token issuance receipt
   const enabled = () => Boolean(siteKey);
   const slotFor = form => form?.querySelector?.('[data-gd-captcha]');
   const inputFor = form => form?.querySelector?.('[name="captchaToken"]');
@@ -24,10 +24,12 @@
   };
 
   function cleanup() {
-    for (const widgetId of widgets.values()) {
-      try { window.turnstile?.remove(widgetId); } catch {}
+    const previous = [...widgets.values()];
+    widgets.clear(); // Invalidate callbacks before removing old widgets.
+    for (const record of previous) {
+      clearToken(record.form);
+      try { if (record.id != null) window.turnstile?.remove(record.id); } catch {}
     }
-    widgets.clear();
   }
 
   function mount() {
@@ -57,32 +59,44 @@
       const form = slot.closest('form');
       const input = inputFor(form);
       if (!input || !form) return;
+      const record = {form, id: null};
+      widgets.set(slot, record);
+      clearToken(form);
+      const current = () => widgets.get(slot) === record && slotFor(form) === slot && slot.isConnected !== false;
       try {
         const id = window.turnstile.render(slot, {
           sitekey: siteKey,
           action: String(slot.dataset.gdCaptcha || 'signup'),
           callback(token) {
+            if (!current()) return;
             clearToken(form);
-            if (token) {
-              input.value = String(token);
-              verifiedAt.set(form, Date.now());
+            if (typeof token === 'string' && token) {
+              input.value = token;
+              verifiedAt.set(form, {value: token, at: Date.now()});
               message(form, 'Verifica completata. Puoi proseguire.');
             } else {
               message(form, 'La verifica non è riuscita. Riprova.');
             }
           },
           'expired-callback'() {
+            if (!current()) return;
             clearToken(form);
             message(form, 'La verifica è scaduta. Completa nuovamente il controllo.');
           },
           'error-callback'() {
+            if (!current()) return;
             clearToken(form);
             message(form, 'La verifica anti-bot non è riuscita. Riprova o riapri il modulo.');
           }
         });
-        if (id !== null && id !== undefined) widgets.set(slot, id);
-        else message(form, 'Verifica anti-bot non disponibile. Riapri il modulo.');
+        if (id !== null && id !== undefined) record.id = id;
+        else {
+          widgets.delete(slot);
+          clearToken(form);
+          message(form, 'Verifica anti-bot non disponibile. Riapri il modulo.');
+        }
       } catch {
+        widgets.delete(slot);
         clearToken(form);
         message(form, 'Verifica anti-bot non disponibile. Riapri il modulo.');
       }
@@ -95,17 +109,17 @@
       return null;
     }
     const slot = slotFor(form);
-    if (!slot || !widgets.has(slot)) {
+    if (!slot || slot.isConnected === false || widgets.get(slot)?.id == null) {
       message(form, 'La verifica si sta caricando. Attendi o riapri il modulo.');
       throw Error('Verifica anti-bot non pronta. Attendi qualche istante.');
     }
     const value = String(inputFor(form)?.value || '');
     const verified = verifiedAt.get(form);
-    if (!value || !Number.isFinite(verified)) {
+    if (!value || !verified || verified.value !== value || !Number.isFinite(verified.at)) {
       message(form, 'Completa la verifica anti-bot prima di proseguire.');
       throw Error('Completa la verifica anti-bot prima di proseguire.');
     }
-    if (Date.now() - verified >= tokenMaxAgeMs) {
+    if (Date.now() - verified.at >= tokenMaxAgeMs || Date.now() < verified.at) {
       resetFor(form);
       message(form, 'La verifica è scaduta. Completala di nuovo.');
       throw Error('La verifica anti-bot è scaduta. Completala di nuovo.');
@@ -116,11 +130,18 @@
   function resetFor(form) {
     if (!form) return;
     clearToken(form);
-    const id = widgets.get(slotFor(form));
-    if (id !== undefined) {
+    const id = widgets.get(slotFor(form))?.id;
+    if (id != null) {
       try { window.turnstile?.reset(id); } catch {}
     }
   }
 
-  window.GoodDinerCaptcha = Object.freeze({ enabled, mount, cleanup, token, resetFor });
+  // A submitter can claim a challenge once; provider validation remains mandatory.
+  function take(form, required = false) {
+    const value = token(form, required);
+    clearToken(form);
+    return value;
+  }
+
+  window.GoodDinerCaptcha = Object.freeze({ enabled, mount, cleanup, token, take, resetFor });
 })();

@@ -36,3 +36,20 @@ function setup(opts={}){
  const bad=setup({bad:true});await bad.api.requireStudioMfa();await assert.rejects(bad.api.verifyStudioMfa('factor','123456'),/invalid code/);assert.equal(bad.accepted(),0);
  console.log('PASS Studio MFA controller: challenge, verified token, stale account, invalid code and missing factor');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+const config=fs.readFileSync(path.join(__dirname,'..','studio','auth-config.js'),'utf8');
+assert.match(config,/turnstileSiteKey:\s*""/,'do not activate with invented credentials');
+assert.match(html,/data-gd-captcha="login"/);
+assert.ok(html.indexOf('src="/auth-config.js"')<html.indexOf('src="/turnstile.js"')&&html.indexOf('src="/turnstile.js"')<html.indexOf('src="/studio.js"'));
+const studioCsp=JSON.parse(fs.readFileSync(path.join(__dirname,'..','studio','vercel.json'),'utf8')).headers[0].headers.find(x=>x.key==='Content-Security-Policy').value;
+assert.match(studioCsp,/script-src 'self' https:\/\/challenges\.cloudflare\.com;/);
+assert.match(studioCsp,/frame-src https:\/\/challenges\.cloudflare\.com;/);
+const captchaStart=app.indexOf('function studioCaptchaPayload('),captchaEnd=app.indexOf('function reset()',captchaStart);
+const payload=new Function('window',app.slice(captchaStart,captchaEnd)+';return studioCaptchaPayload;');
+assert.deepEqual(payload({GOODDINER_PUBLIC_CONFIG:{turnstileSiteKey:''}})({}),{});
+assert.throws(()=>payload({GOODDINER_PUBLIC_CONFIG:{turnstileSiteKey:'fixture'}})({}),/non disponibile/);
+const fakeForm={id:'loginform'},w={GOODDINER_PUBLIC_CONFIG:{turnstileSiteKey:'fixture'},GoodDinerCaptcha:{enabled:()=>true,take:(f,required)=>{assert.equal(f,fakeForm);assert.equal(required,true);return 'fixture-token'}}};
+assert.deepEqual(payload(w)(fakeForm),{gotrue_meta_security:{captcha_token:'fixture-token'}});
+assert.throws(()=>payload({...w,GoodDinerCaptcha:{enabled:()=>true,take:()=>null}})(fakeForm),/Completa/);
+assert.match(app,/grant_type=password[^\n]*\.\.\.protection/);
+console.log('PASS: Studio CAPTCHA password-login contract and fail-closed readiness; no live activation');
