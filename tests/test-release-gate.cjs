@@ -63,3 +63,18 @@ assert.ok(smoke.includes('GOODDINER_EXPECT_INVITE_PILOT')&&smoke.includes("origi
 for(const gate of ['structuredReviewsEnabled','factualNoShowEnabled','mfaSetupEnabled','reputationSharingEnabled','bookingReputationEnabled','rewardsEnabled','businessLeadIntakeEnabled'])assert.ok(smoke.includes("'"+gate+"'"));
 assert.ok(workflow.includes('Published pilot HTTPS smoke (read only)')&&workflow.includes('GOODDINER_EXPECT_INVITE_PILOT: \'true\'')&&workflow.includes('github.event.pull_request.head.repo.full_name == github.repository'));
 console.log('PASS: published pilot smoke is explicit, canonical and separate from candidate checks');
+
+const inviteLine=smoke.match(/const invitationMode=(.*);/);
+assert.ok(inviteLine,'actual live invitation expression found');
+const detectsInvitation=new Function('deployedConfig','return '+inviteLine[1]);
+assert.equal(detectsInvitation(config),true,'live check recognizes approved actual configuration');
+assert.equal(detectsInvitation("registrationMode:   'invite'"),true);
+assert.equal(detectsInvitation('registrationMode: "public"'),false);
+assert.equal(detectsInvitation('registrationMode: "invite-only"'),false);
+const captchaLine=smoke.split('\n').find(line=>line.includes('if(shouldBeOpen&&!invitationMode&&!/turnstileSiteKey:'));
+assert.ok(captchaLine,'actual live CAPTCHA expression found');
+const captchaExpression=captchaLine.slice(captchaLine.indexOf('!/turnstileSiteKey:')+1,captchaLine.indexOf('.test(deployedConfig)')+'.test(deployedConfig)'.length);
+const detectsCaptcha=new Function('deployedConfig','return '+captchaExpression);
+assert.equal(detectsCaptcha('turnstileSiteKey: ""'),false);
+assert.equal(detectsCaptcha("turnstileSiteKey:   'public-test-key'"),true);
+console.log('PASS: live smoke invitation and CAPTCHA regexes evaluated against real and negative fixture configurations');

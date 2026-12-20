@@ -61,8 +61,9 @@ try{
   const deployedConfig=await check('/config.js',project);
   if(!new RegExp('registrationEnabled:\\s*'+String(shouldBeOpen)).test(deployedConfig))
     throw Error('deployed signup gate differs from approved release mode');
-  const invitationMode=/registrationMode:\\s*["']invite["']/.test(deployedConfig);
-  if(shouldBeOpen&&!invitationMode&&!/turnstileSiteKey:\\s*["'][^"']{8,}["']/.test(deployedConfig))
+  // Invite mode covers merchants; it does not prove anti-abuse protection for customer signup.
+  const invitationMode=/registrationMode:\s*["']invite["']/.test(deployedConfig);
+  if(shouldBeOpen&&!invitationMode&&!/turnstileSiteKey:\s*["'][^"']{8,}["']/.test(deployedConfig))
     throw Error('public signup opened without a public Turnstile site key');
   if(shouldBeOpen&&invitationMode&&!script.includes('gd_invite_purpose'))
     throw Error('invite-only UI enabled without invitation token forwarding');
@@ -79,6 +80,7 @@ try{
     await check('/scopri.html','https://www.gooddiner.it/scopri.html');
     await check('/robots.txt','https://www.gooddiner.it/sitemap.xml');
     await check('/sitemap.xml','https://www.gooddiner.it/scopri.html');
+    if(!/turnstileSiteKey:\s*["'][^"']{8,}["']/.test(deployedConfig))console.warn('PILOT LIMIT: public client CAPTCHA key absent; independently verify server signup abuse controls before a public campaign.');
     console.log('PASS published free-pilot configuration (not a backend or legal approval)');
   }
   const expectedLeadIntake=process.env.GOODDINER_EXPECT_LEADS_OPEN==='true';
