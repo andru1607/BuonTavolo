@@ -22,9 +22,25 @@ alter table public.merchant_applications enable row level security;
 \ir gooddiner_signup_captcha.sql
 update gd_private.registration_gate set invite_only_enabled=true,changed_by='qa-fixture',reason='Disposable registration proof integration test';
 set role supabase_auth_admin;
-insert into auth.users(email) values('stage@example.test');
+insert into auth.users(email,raw_user_meta_data) values('stage@example.test','{"gd_signup_receipt":null,"nickname":"Stage"}');
+do $begin
+  if not exists(select 1 from auth.users where email='stage@example.test' and not(raw_user_meta_data?'gd_signup_receipt') and raw_user_meta_data->>'nickname'='Stage') then raise exception 'FAIL: staged empty receipt retained'; end if;
+end$;
 reset role;
 update gd_private.signup_captcha_policy set required=true where singleton;
+-- Use a real auth-role session identity, not merely SET ROLE as postgres.
+set session authorization supabase_auth_admin;
+select set_config('gooddiner.test_fixture','enabled',false);
+do $begin
+  begin
+    insert into auth.users(email) values('bypass@example.test');
+    raise exception 'FAIL: fixture flag allowed public Auth session bypass';
+  exception when sqlstate 'P0001' then
+    if sqlerrm<>'GOODDINER_SIGNUP_PROOF_REQUIRED' then raise; end if;
+  end;
+end$;
+reset session authorization;
+reset gooddiner.test_fixture;
 do $$begin
   if has_function_privilege('anon','public.gd_issue_signup_receipt(text,text)','execute')
     or has_function_privilege('authenticated','public.gd_issue_signup_receipt(text,text)','execute')

@@ -7,6 +7,7 @@ on:
       - 'database/gooddiner_invite_only_beta.sql'
       - 'database/gooddiner_customer_signup_merchant_invite.sql'
       - 'tests/sql/qa-signup-captcha.sql'
+      - 'tests/sql/qa-signup-concurrency.py'
       - '.github/workflows/qa-signup-captcha.yml'
   workflow_dispatch:
 permissions:
@@ -39,3 +40,7 @@ jobs:
             docker cp "$file" "$QA_PG_CONTAINER:/tmp/$(basename "$file")"
           done
           docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d signup_qa -v ON_ERROR_STOP=1 -f /tmp/qa-signup-captcha.sql
+      - name: Competing signup transactions, expiry and provider replay
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: python3 tests/sql/qa-signup-concurrency.py
