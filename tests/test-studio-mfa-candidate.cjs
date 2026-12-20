@@ -38,7 +38,7 @@ function setup(opts={}){
 })().catch(e=>{console.error(e);process.exitCode=1});
 
 const config=fs.readFileSync(path.join(__dirname,'..','studio','auth-config.js'),'utf8');
-assert.match(config,/turnstileSiteKey:\s*""/,'do not activate with invented credentials');
+assert.match(config,/turnstileSiteKey:\s*"0x4AAAAAAG5PEyHsyfL5Anu4"/,'founder-provided public site key only');
 assert.match(html,/data-gd-captcha="login"/);
 assert.ok(html.indexOf('src="/auth-config.js"')<html.indexOf('src="/turnstile.js"')&&html.indexOf('src="/turnstile.js"')<html.indexOf('src="/studio.js"'));
 const studioCsp=JSON.parse(fs.readFileSync(path.join(__dirname,'..','studio','vercel.json'),'utf8')).headers[0].headers.find(x=>x.key==='Content-Security-Policy').value;

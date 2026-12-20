@@ -13,7 +13,8 @@ assert.ok(index.indexOf('<script src="/config.js">') < index.indexOf('<script sr
 assert.ok(index.indexOf('<script src="/turnstile.js">') < index.indexOf('src="/official.js"'));
 assert.match(config, /registrationEnabled:\s*true/,'customer email signup and invited merchants are enabled');
 assert.match(config, /registrationMode:\s*"invite"/,'merchant invitation mode is enabled');
-assert.match(config, /turnstileSiteKey:\s*""/,'no invented site key or secret');
+assert.match(config, /turnstileSiteKey:\s*"0x4AAAAAAG5PEyHsyfL5Anu4"/,'founder-provided public site key only');
+assert.match(read('studio/auth-config.js'), /turnstileSiteKey:\s*"0x4AAAAAAG5PEyHsyfL5Anu4"/,'Studio uses the same authorized public site key');
 assert.match(index, /noindex,nofollow/,'no SEO before approval');
 assert.match(js, /registrationEnabled=cfg\.registrationEnabled===true/,'signup is gated, not merely hidden');
 assert.match(js, /if\(!registrationEnabled\)throw Error\('Registrazioni non ancora disponibili/,'SDK signup calls must be blocked');
