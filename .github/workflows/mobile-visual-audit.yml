@@ -158,6 +158,11 @@ jobs:
             if(failures.length||results.some(r=>r.tinyTargets?.length)||editorialFailures.length||editorial.length!==profiles.length*8)process.exitCode=1;
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS
+      - name: Public onboarding browser audit (isolated fixtures only)
+        shell: bash
+        run: |
+          python3 -m http.server 8767 --bind 127.0.0.1 >/tmp/gd-auth-http.log 2>&1 &
+          node tests/mobile-auth-audit.cjs
       - name: Preserve screenshots and report
         if: always()
         uses: actions/upload-artifact@v4
