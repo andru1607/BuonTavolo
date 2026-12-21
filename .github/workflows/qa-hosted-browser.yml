@@ -1,0 +1,23 @@
+name: GoodDiner hosted QA browser (real Auth and RPC)
+on:
+  push:
+    branches: ['qa/hosted-mobile-dec21']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  hosted-qa:
+    if: github.repository_id == '1462567900' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned browser harness
+        run: npm install --ignore-scripts --no-save --package-lock=false playwright@1.56.1
+      - name: Real browser login, booking, agenda, DinerPass (QA only)
+        run: node tests/hosted-qa-browser.cjs
