@@ -96,6 +96,9 @@ sql("update gd_private.registration_gate set invite_only_enabled=true,changed_by
 existing="existing@example.test"
 require_ok(signup(existing),"staged registration")
 assert count(existing)==1
+assert sql("select count(*) from public.profiles p join auth.users u on u.id=p.id where u.email='existing@example.test' and p.role='customer' and p.nickname like 'ospite_%'")=="1"
+assert sql("select count(*) from gd_private.privacy_choice_events")=="0", "legacy signup must not fabricate consent"
+sql("insert into public.restaurants(id,owner_id,verified_at) select '11111111-1111-4111-8111-111111111111',id,now() from auth.users where email='existing@example.test'")
 require_denied(login(existing),"unconfirmed login")
 verify(existing,"signup")
 require_ok(login(existing),"confirmed login")
@@ -105,14 +108,23 @@ print("PASS: staged signup, confirmation email, existing login without CAPTCHA")
 for email, data in [("missing@example.test",{}),("forged@example.test",{"gd_signup_receipt":"f"*64}),("wrong@example.test",{"gd_signup_receipt":receipt("other@example.test",1)})]:
     require_denied(signup(email,data),"invalid proof")
     assert count(email)==0
-print("PASS: real Auth rejects direct, forged and wrong-email signups")
+assert sql("select count(*) from public.profiles")=="1"
+assert sql("select count(*) from gd_private.marketing_signup_sources")=="0"
+assert sql("select count(*) from gd_private.privacy_choice_events")=="0"
+print("PASS: real Auth rejects direct, forged and wrong-email signups without profile or consent side effects")
 email="customer@example.test"
 proof=receipt(email,2)
-require_ok(signup(email,{"nickname":"Fixture","gd_signup_receipt":proof}),"valid signup")
+venue="11111111-1111-4111-8111-111111111111"
+privacy={"version":"pilot-2026-11-26-v1","terms":True,"privacy":True,"sharing":False}
+require_ok(signup(email,{"nickname":"Fixture","role":"merchant","gd_signup_receipt":proof,"gd_privacy_choices":privacy,"gd_marketing_restaurant":venue,"gd_marketing_channel":"flyer"}),"valid signup")
 assert count(email)==1
 assert sql("select (not(raw_user_meta_data?'gd_signup_receipt'))::text from auth.users where email='%s'"%email)=="true", "receipt persisted after real Auth signup"
 assert sql("select raw_user_meta_data->>'nickname' from auth.users where email='%s'"%email)=="Fixture", "ordinary metadata lost"
 assert sql("select count(*) from gd_private.signup_captcha_receipts where consumed_at is not null")=="1"
+assert sql("select count(*) from public.profiles p join auth.users u on u.id=p.id where u.email='customer@example.test' and p.role='customer' and p.nickname='Fixture'")=="1", "profile or anti-self-promotion contract"
+assert sql("select count(*) from gd_private.privacy_choice_events e join auth.users u on u.id=e.user_id where u.email='customer@example.test' and e.terms_ack and e.privacy_ack and not e.sharing_requested and e.notice_version='pilot-2026-11-26-v1'")=="1"
+assert sql("select count(*) from gd_private.marketing_signup_sources m join auth.users u on u.id=m.user_id where u.email='customer@example.test' and m.restaurant_id='11111111-1111-4111-8111-111111111111' and m.channel='flyer'")=="1"
+print("PASS: actual profile, consent and verified restaurant attribution triggers coexist with signup proof")
 require_denied(login(email),"unconfirmed customer login")
 verify(email,"signup")
 session=require_ok(login(email),"customer login")
@@ -126,10 +138,20 @@ inv=sql("select gd_private.create_signup_invite('merchant','auth-qa',24)")
 p=receipt(merchant,3)
 require_denied(signup(merchant,{"gd_invite_purpose":"merchant","gd_invite":"f"*32,"gd_signup_receipt":p}),"invalid merchant invite")
 assert count(merchant)==0
-require_ok(signup(merchant,{"gd_invite_purpose":"merchant","gd_invite":inv,"gd_signup_receipt":p}),"merchant signup")
+assert sql("select count(*) from public.profiles")=="2", "invalid invite created a profile"
+assert sql("select count(*) from gd_private.marketing_signup_sources")=="1"
+assert sql("select count(*) from gd_private.privacy_choice_events")=="1"
+require_ok(signup(merchant,{"gd_invite_purpose":"merchant","gd_invite":inv,"gd_signup_receipt":p,"gd_merchant_referrer":venue,"gd_privacy_choices":{**privacy,"sharing":True},"role":"merchant"}),"merchant signup")
 assert count(merchant)==1
 assert sql("select (not(raw_user_meta_data ?| array['gd_signup_receipt','gd_invite','gd_invite_purpose']))::text from auth.users where email='%s'"%merchant)=="true", "merchant signup metadata not sanitized"
 assert sql("select count(*) from gd_private.signup_invites i join auth.users u on u.id=i.used_by where u.email='%s' and i.used_at is not null"%merchant)=="1"
+assert sql("select count(*) from public.profiles p join auth.users u on u.id=p.id where u.email='merchant@example.test' and p.role='customer'")=="1", "merchant signup bypassed review"
+assert sql("select count(*) from gd_private.marketing_signup_sources m join auth.users u on u.id=m.user_id where u.email='merchant@example.test' and m.channel='merchant'")=="1"
+assert sql("select count(*) from gd_private.privacy_choice_events e join auth.users u on u.id=e.user_id where u.email='merchant@example.test' and e.sharing_requested")=="1"
+assert sql("select count(*) from public.profiles")=="3"
+assert sql("select count(*) from gd_private.marketing_signup_sources")=="2"
+assert sql("select count(*) from gd_private.privacy_choice_events")=="2"
+print("PASS: invited merchant remains customer until review, attribution and consent recorded once")
 verify(merchant,"signup")
 require_ok(login(merchant),"merchant login")
 print("PASS: real Auth merchant invitation and rollback")

@@ -45,4 +45,5 @@ docker exec -i gd-qa-db psql -X -U postgres -d signup_qa -v ON_ERROR_STOP=1 < te
 for f in gooddiner_registration_gate.sql gooddiner_invite_only_beta.sql gooddiner_customer_signup_merchant_invite.sql gooddiner_signup_captcha.sql; do
   docker exec -i gd-qa-db psql -X -U postgres -d signup_qa -v ON_ERROR_STOP=1 < "database/$f"
 done
+docker exec -i gd-qa-db psql -X -U postgres -d signup_qa -v ON_ERROR_STOP=1 < tests/auth-local/live-trigger-contract.sql
 python3 tests/auth-local/check.py
