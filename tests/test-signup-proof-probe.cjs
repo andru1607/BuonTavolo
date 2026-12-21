@@ -22,5 +22,21 @@ const assert=require('node:assert/strict');
  }
  const noStore=async(url,opts)=>{const r=await fixture(url,opts);if(opts.method==='OPTIONS')return r;const headers=new Headers(r.headers);headers.delete('cache-control');return new Response(await r.text(),{status:r.status,headers});};
  await assert.rejects(()=>probeSignupProof({...options,fetcher:noStore}),/no-store/);
+ // Exercise the exact production smoke guard and key extraction against local fixtures.
+ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+ const smokeSource=fs.readFileSync(path.join(__dirname,'..','scripts','live-smoke.mjs'),'utf8');
+ const guard=smokeSource.split('\n').find(line=>line.includes("throw Error('Signup-only proof client not deployed')"));
+ const keyLine=smokeSource.split('\n').find(line=>line.includes('const publicKey=deployedConfig.match'));
+ assert.ok(guard&&keyLine,'signup release smoke checks missing');
+ const config='signupCaptchaRequired: true, turnstileSiteKey: "fixture-site-key", supabasePublishableKey: "sb_publishable_fixture_only"';
+ const script='gd_signup_receipt:receipt /functions/v1/gooddiner-signup-proof';
+ const run=(deployedConfig,source=script)=>vm.runInNewContext(guard+'\n'+keyLine+'\npublicKey',{deployedConfig,script:source});
+ assert.equal(run(config),'sb_publishable_fixture_only');
+ assert.equal(run(config.replace('Required: true','Required:   true')),'sb_publishable_fixture_only');
+ assert.throws(()=>run(config.replace('Required: true','Required: false')),/Signup-only proof client not deployed/);
+ assert.throws(()=>run(config.replace('fixture-site-key','')),/Signup-only proof client not deployed/);
+ assert.throws(()=>run(config,'gd_signup_receipt:receipt'),/Signup-only proof client not deployed/);
+ assert.equal(run(config.replace('sb_publishable_fixture_only','invalid-key')),undefined);
+ console.log('PASS: exact signup smoke regexes accept a valid fixture and reject disabled or incomplete clients');
  console.log('PASS: canonical negative release probe, opt-in invalid provider challenge, and no positive or database claim');
 })().catch(e=>{console.error(e);process.exitCode=1;});
