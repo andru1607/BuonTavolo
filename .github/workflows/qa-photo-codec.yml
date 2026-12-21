@@ -1,0 +1,37 @@
+name: GoodDiner JPEG sanitizer isolated QA
+on:
+  pull_request:
+    paths:
+      - 'server/candidates/photo-codec/**'
+      - 'server/candidates/profile-photo-codec.cjs'
+      - '.github/workflows/qa-photo-codec.yml'
+permissions:
+  contents: read
+jobs:
+  codec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch patched official Go toolchain and verify pinned SHA-256
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 --fail --location --max-time 120 https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o /tmp/gd-go.tar.gz
+          echo '174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  /tmp/gd-go.tar.gz' | sha256sum -c -
+          mkdir -p /tmp/gd-go
+          tar -xzf /tmp/gd-go.tar.gz -C /tmp/gd-go
+          /tmp/gd-go/go/bin/go version
+      - name: Decode and re-encode real synthetic JPEG fixtures
+        env:
+          GOTOOLCHAIN: local
+          GO111MODULE: 'off'
+          GOPROXY: 'off'
+          CGO_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          cd server/candidates/photo-codec
+          /tmp/gd-go/go/bin/go test -v main.go main_test.go
+          /tmp/gd-go/go/bin/go build -trimpath -o /tmp/gd-photo-codec main.go
+          node ../photo-codec-smoke.cjs /tmp/gd-photo-codec
