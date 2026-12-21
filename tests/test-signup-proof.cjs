@@ -2,6 +2,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const sql=fs.readFileSync(path.join(__dirname,'..','database/gooddiner_signup_captcha.sql'),'utf8');
 assert.match(sql,/before insert on auth\.users/);
+assert.match(sql,/before update of raw_user_meta_data on auth\.users/);
+assert.match(sql,/new\.raw_user_meta_data := new\.raw_user_meta_data - 'gd_signup_receipt' - 'gd_invite' - 'gd_invite_purpose'/);
 assert.match(sql,/consumed_at is null for update/);
 assert.match(sql,/consumed_at is null and expires_at>pg_catalog\.clock_timestamp\(\)/);
 assert.match(sql,/challenge_hash text not null unique/);

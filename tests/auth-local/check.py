@@ -110,12 +110,15 @@ email="customer@example.test"
 proof=receipt(email,2)
 require_ok(signup(email,{"nickname":"Fixture","gd_signup_receipt":proof}),"valid signup")
 assert count(email)==1
-assert sql("select (not(raw_user_meta_data?'gd_signup_receipt'))::text from auth.users where email='%s'"%email)=="true"
+assert sql("select (not(raw_user_meta_data?'gd_signup_receipt'))::text from auth.users where email='%s'"%email)=="true", "receipt persisted after real Auth signup"
+assert sql("select raw_user_meta_data->>'nickname' from auth.users where email='%s'"%email)=="Fixture", "ordinary metadata lost"
 assert sql("select count(*) from gd_private.signup_captcha_receipts where consumed_at is not null")=="1"
 require_denied(login(email),"unconfirmed customer login")
 verify(email,"signup")
 session=require_ok(login(email),"customer login")
 assert session.get("access_token")
+require_ok(request(AUTH,"/user",{"data":{"nickname":"Updated fixture","gd_signup_receipt":"transient-fixture","gd_invite":"transient-fixture","gd_invite_purpose":"merchant"}},session["access_token"],method="PUT"),"update metadata")
+assert sql("select (not(raw_user_meta_data ?| array['gd_signup_receipt','gd_invite','gd_invite_purpose']) and raw_user_meta_data->>'nickname'='Updated fixture')::text from auth.users where email='%s'"%email)=="true", "metadata update retained signup fields or lost nickname"
 require_ok(request(AUTH,"/token?grant_type=refresh_token",{"refresh_token":session["refresh_token"]}),"refresh")
 print("PASS: valid receipt, metadata stripping, email confirmation, login and refresh")
 merchant="merchant@example.test"
@@ -125,6 +128,7 @@ require_denied(signup(merchant,{"gd_invite_purpose":"merchant","gd_invite":"f"*3
 assert count(merchant)==0
 require_ok(signup(merchant,{"gd_invite_purpose":"merchant","gd_invite":inv,"gd_signup_receipt":p}),"merchant signup")
 assert count(merchant)==1
+assert sql("select (not(raw_user_meta_data ?| array['gd_signup_receipt','gd_invite','gd_invite_purpose']))::text from auth.users where email='%s'"%merchant)=="true", "merchant signup metadata not sanitized"
 assert sql("select count(*) from gd_private.signup_invites i join auth.users u on u.id=i.used_by where u.email='%s' and i.used_at is not null"%merchant)=="1"
 verify(merchant,"signup")
 require_ok(login(merchant),"merchant login")

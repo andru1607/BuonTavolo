@@ -97,7 +97,10 @@ do $$begin
     if sqlerrm<>'GOODDINER_SIGNUP_PROOF_INVALID' then raise; end if;
   end;
   -- Existing accounts can update metadata; no creation guard on updates.
-  update auth.users set raw_user_meta_data='{"updated":true}' where email='stage@example.test';
+  update auth.users set raw_user_meta_data='{"updated":true,"gd_signup_receipt":"fixture","gd_invite":"fixture","gd_invite_purpose":"merchant"}' where email='stage@example.test';
+  if not exists(select 1 from auth.users where email='stage@example.test' and raw_user_meta_data='{"updated":true}'::jsonb) then
+    raise exception 'FAIL: Auth metadata update retained transient secrets or lost ordinary metadata';
+  end if;
 end$$;
 reset role;
 set role service_role;

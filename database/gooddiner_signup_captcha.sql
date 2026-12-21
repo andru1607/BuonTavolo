@@ -86,4 +86,20 @@ revoke all on function gd_private.enforce_signup_captcha() from public,anon,auth
 grant execute on function gd_private.enforce_signup_captcha() to supabase_auth_admin;
 create trigger gd_auth_signup_captcha before insert on auth.users
 for each row execute function gd_private.enforce_signup_captcha();
+
+-- GoTrue can save the original user metadata again after its INSERT.
+-- Never persist transient proof or invitation fields on subsequent updates.
+-- No additional verification on login, recovery, or ordinary metadata changes.
+create function gd_private.strip_signup_secrets_on_update()
+returns trigger language plpgsql security invoker set search_path = '' as $cleanup$
+begin
+  new.raw_user_meta_data := new.raw_user_meta_data - 'gd_signup_receipt' - 'gd_invite' - 'gd_invite_purpose';
+  return new;
+end;
+$cleanup$;
+revoke all on function gd_private.strip_signup_secrets_on_update() from public,anon,authenticated,service_role;
+grant execute on function gd_private.strip_signup_secrets_on_update() to supabase_auth_admin;
+create trigger gd_auth_signup_metadata_cleanup before update of raw_user_meta_data on auth.users
+for each row when (new.raw_user_meta_data ?| array['gd_signup_receipt','gd_invite','gd_invite_purpose'])
+execute function gd_private.strip_signup_secrets_on_update();
 commit;
