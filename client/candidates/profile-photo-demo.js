@@ -29,9 +29,11 @@ function mountPreview({allowed,prepare,env=globalThis}){
  let root=null,shared=false,lastSaved=null;
  const editor=createEditor({allowed,prepare,createURL:b=>env.URL.createObjectURL(b),revokeURL:u=>env.URL.revokeObjectURL(u),onChange:paint});
  function paint(s=editor.snapshot()){
-  if(s.saved!==lastSaved){shared=false;lastSaved=s.saved;}
+  const revisionChanged=s.saved!==lastSaved;
+  if(revisionChanged){shared=false;lastSaved=s.saved;}
   if(!root?.isConnected||!allowed())return;
   const share=root.querySelector('[data-photo-share]'),revoke=root.querySelector('[data-photo-revoke]'),consent=root.querySelector('[data-photo-consent]');
+  if(revisionChanged)consent.checked=false;
   share.disabled=!s.saved||s.busy||!!s.draft||shared||!consent.checked;
   revoke.hidden=!shared;
   consent.disabled=!s.saved||s.busy||!!s.draft||shared;

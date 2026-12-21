@@ -31,6 +31,8 @@ const origin='http://127.0.0.1:8768';
    assert.match(await page.locator('[data-photo-sharing-status]').innerText(),/simulata attiva/);
    await pick();await confirm();await click('[data-photo-confirm]');
    assert.match(await page.locator('[data-photo-sharing-status]').innerText(),/non condivisa/);
+   await page.locator('[data-photo-consent]').check();await pick();await confirm();await click('[data-photo-confirm]');
+   assert.equal(await page.locator('[data-photo-consent]').isChecked(),false);assert.equal(await page.locator('[data-photo-share]').isDisabled(),true);
    await click('[data-photo-remove]');assert.equal(await page.locator('[data-photo-initials]').isVisible(),true);
    await page.locator('[data-photo-file]').first().setInputFiles({name:'fake.jpg',mimeType:'image/jpeg',buffer:Buffer.from('not a jpeg')});
    await page.waitForFunction(()=>document.querySelector('[data-photo-status]').textContent.includes('formato'));
