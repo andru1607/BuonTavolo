@@ -238,7 +238,7 @@ async function run(source){
  return {invoke,notices,calls};
  `);
  const checkin=setupClaim(source.slice(claimStart,claimEnd));await checkin.invoke('GD1:00000000-1111-4222-8333-444444444444');
- check(checkin.calls.length===1&&checkin.notices[0].includes('Presenza registrata')&&checkin.notices[0].includes('Registro non aggiornato'),'successful checkin with partial refresh does not invite rescan or shared lookup');
+ check(checkin.calls.length===1&&checkin.notices.length===2&&checkin.notices[0].includes('Presenza registrata')&&checkin.notices[1].includes('Presenza registrata')&&checkin.notices[1].includes('Registro non aggiornato')&&checkin.notices[1].includes('prima di ripetere'),'successful checkin acknowledges immediately and partial refresh warns without rescan or shared lookup');
  const cameraStart=source.indexOf('  async function startCamera()'),cameraEnd=source.indexOf('  function openScanner(',cameraStart);
  const setupCamera=new Function('code',`
  let cameraGeneration=0,scannerOpen=true,lockedScan=false,scanStream=null,scanTimer=null,detector=null,rejectedScanToken='',rejectedScanUntil=0;

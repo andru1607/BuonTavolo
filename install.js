@@ -44,7 +44,7 @@
       if(!['/','/index.html'].includes(w.location.pathname)||d.getElementById?.('gd-update-banner')||!d.body||!d.createElement)return;
       const bar=d.createElement('aside');bar.id='gd-update-banner';bar.className='gd-update-banner';bar.setAttribute('role','status');
       const message=d.createElement('span');message.textContent='Aggiornamento GoodDiner disponibile.';
-      const reload=d.createElement('button');reload.type='button';reload.textContent='Aggiorna';reload.addEventListener('click',()=>w.location.reload());
+      const reload=d.createElement('button');reload.type='button';reload.textContent='Aggiorna';reload.addEventListener('click',()=>{const state=w.GD?.state,editing=Boolean(d.activeElement?.closest?.('form'))||['review-compose','dispute-compose','void-compose','venue-review-compose','venue-page-edit','reset','signup','signup-customer','signup-merchant'].includes(state?.view)||Boolean(state?.bookingDraft||state?.customerBookingEdit);if(state?.busy||editing){message.textContent='Completa o chiudi l’operazione in corso, poi aggiorna GoodDiner.';return;}w.location.reload();});
       const later=d.createElement('button');later.type='button';later.textContent='Dopo';later.addEventListener('click',()=>bar.remove());
       bar.append(message,reload,later);d.body.append(bar);
     };

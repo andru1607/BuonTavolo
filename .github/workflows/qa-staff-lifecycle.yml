@@ -1,0 +1,36 @@
+name: GoodDiner staff lifecycle isolated QA
+on:
+  pull_request:
+    paths:
+      - 'database/candidates/gooddiner_staff*'
+      - 'tests/sql/qa-staff-*'
+      - '.github/workflows/qa-staff-lifecycle.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_fixture_not_a_secret
+          POSTGRES_DB: gooddiner_staff_qa
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gooddiner_staff_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test exact guarded staff lifecycle on disposable schema
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for file in tests/sql/qa-staff-fixture.sql database/candidates/gooddiner_staff_scope_qa_candidate.sql database/candidates/gooddiner_staff_invites_qa_candidate.sql tests/sql/qa-staff-lifecycle.sql; do
+            docker exec -i "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_staff_qa -v ON_ERROR_STOP=1 < "$file"
+          done
