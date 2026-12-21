@@ -21,5 +21,5 @@ jobs:
       - name: Remove disposable containers
         if: always()
         run: |
-          docker rm -f gd-qa-auth gd-qa-mail gd-qa-db 2>/dev/null || true
+          docker rm -f gd-qa-http gd-qa-auth gd-qa-mail gd-qa-db 2>/dev/null || true
           docker network rm gd-qa-auth-net 2>/dev/null || true

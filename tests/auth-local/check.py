@@ -8,24 +8,37 @@ AUTH = "http://127.0.0.1:19999"
 MAIL = "http://127.0.0.1:18025"
 PW = "LocalFixtureOnly-123!"
 NEW = "LocalFixtureOnly-456!"
+# Every HTTP request runs inside the internal Docker network. No ports,
+# external redirects, Docker socket mounts, or hosted credentials.
+HTTP_CLIENT = r'''
+import json, sys, urllib.request, urllib.error
 class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
-opener = urllib.request.build_opener(NoRedirect(), urllib.request.ProxyHandler({}))
-def request(base, path, body=None, token=None, method=None):
-    assert base in (AUTH, MAIL)
-    headers = {"Content-Type":"application/json"}
-    if token: headers["Authorization"] = "Bearer " + token
-    req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), headers=headers, method=method)
-    try:
-        with opener.open(req, timeout=10) as r:
-            raw = r.read()
-            return r.status, json.loads(raw) if raw else {}, r.headers
-    except urllib.error.HTTPError as e:
-        raw = e.read()
-        try: data = json.loads(raw) if raw else {}
-        except ValueError: data = {}
-        return e.code, data, e.headers
+    def redirect_request(self,*args,**kwargs): return None
+opener=urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}))
+args=json.load(sys.stdin)
+base={"auth":"http://gd-qa-auth:9999","mail":"http://gd-qa-mail:8025"}[args["service"]]
+path=args["path"]
+assert path.startswith("/") and not path.startswith("//")
+headers={"Content-Type":"application/json"}
+if args.get("token"): headers["Authorization"]="Bearer "+args["token"]
+body=args.get("body")
+req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers=headers,method=args.get("method"))
+try:
+    result=opener.open(req,timeout=10)
+except urllib.error.HTTPError as error:
+    result=error
+with result:
+    raw=result.read()
+    try: data=json.loads(raw) if raw else {}
+    except ValueError: data={}
+    print(json.dumps([result.status,data,dict(result.headers.items())]))
+'''
+def request(base,path,body=None,token=None,method=None):
+    service={AUTH:"auth",MAIL:"mail"}[base]
+    payload=json.dumps(dict(service=service,path=path,body=body,token=token,method=method))
+    r=subprocess.run(["docker","exec","-i","gd-qa-http","python","-c",HTTP_CLIENT],input=payload,text=True,capture_output=True,timeout=15)
+    assert r.returncode==0, "internal HTTP transport failed: "+service
+    return json.loads(r.stdout)
 
 def sql(q):
     r = subprocess.run(["docker","exec","-i","gd-qa-db","psql","-X","-qAt","-U","postgres","-d","signup_qa","-v","ON_ERROR_STOP=1","-c",q], capture_output=True,text=True,timeout=15)

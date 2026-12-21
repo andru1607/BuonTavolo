@@ -5,7 +5,9 @@ set -euo pipefail
 docker pull postgres:17
 docker pull supabase/gotrue:v2.199.0
 docker pull axllent/mailpit:v1.30.0
+docker pull python:3.12-slim
 docker network create --internal gd-qa-auth-net
+docker run -d --name gd-qa-http --network gd-qa-auth-net --cap-drop ALL --security-opt no-new-privileges python:3.12-slim sleep infinity
 docker run -d --name gd-qa-db --network gd-qa-auth-net \
   -e POSTGRES_PASSWORD=fixture_local_db_only -e POSTGRES_DB=signup_qa postgres:17
 for attempt in $(seq 1 60); do
@@ -13,8 +15,8 @@ for attempt in $(seq 1 60); do
   sleep 1
 done
 docker exec -i gd-qa-db psql -X -U postgres -d signup_qa -v ON_ERROR_STOP=1 < tests/auth-local/bootstrap.sql
-docker run -d --name gd-qa-mail --network gd-qa-auth-net -p 127.0.0.1:18025:8025 axllent/mailpit:v1.30.0
-docker run -d --name gd-qa-auth --network gd-qa-auth-net -p 127.0.0.1:19999:9999 \
+docker run -d --name gd-qa-mail --network gd-qa-auth-net axllent/mailpit:v1.30.0
+docker run -d --name gd-qa-auth --network gd-qa-auth-net \
   -e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_API_PORT=9999 \
   -e API_EXTERNAL_URL=http://127.0.0.1:19999 \
   -e GOTRUE_SITE_URL=http://127.0.0.1:19999 \
@@ -33,11 +35,12 @@ docker run -d --name gd-qa-auth --network gd-qa-auth-net -p 127.0.0.1:19999:9999
   -e GOTRUE_SECURITY_CAPTCHA_ENABLED=false supabase/gotrue:v2.199.0
 ready=false
 for attempt in $(seq 1 90); do
-  if curl -fsS --max-time 2 http://127.0.0.1:19999/health >/dev/null 2>&1; then ready=true; break; fi
+  if docker exec gd-qa-http python -c "import urllib.request; assert urllib.request.urlopen('http://gd-qa-auth:9999/health',timeout=2).status==200" >/dev/null 2>&1; then ready=true; break; fi
   if [ "$(docker inspect -f '{{.State.Running}}' gd-qa-auth)" != true ]; then docker logs gd-qa-auth --tail 60; exit 1; fi
   sleep 1
 done
-if [ "$ready" != true ]; then docker logs gd-qa-auth --tail 60; exit 1; fi
+if [ "$ready" != true ]; then echo 'FAIL: internal Auth health endpoint unreachable'; docker logs gd-qa-auth --tail 60; exit 1; fi
+echo 'PASS: real Auth health endpoint reachable from isolated HTTP client'
 docker exec -i gd-qa-db psql -X -U postgres -d signup_qa -v ON_ERROR_STOP=1 < tests/auth-local/after-auth.sql
 for f in gooddiner_registration_gate.sql gooddiner_invite_only_beta.sql gooddiner_customer_signup_merchant_invite.sql gooddiner_signup_captcha.sql; do
   docker exec -i gd-qa-db psql -X -U postgres -d signup_qa -v ON_ERROR_STOP=1 < "database/$f"
