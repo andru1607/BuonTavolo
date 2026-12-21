@@ -1,6 +1,6 @@
 // GoodDiner v1: production shell. Supabase API/auth data is NEVER cached.
 // Legacy regression marker: gooddiner-demo-v710.
-const CACHE='gooddiner-real-v184-network-shell'; // upgraded from gooddiner-real-v100
+const CACHE='gooddiner-real-v185-mobile-refinement'; // upgraded from gooddiner-real-v100
 const STATIC=['/','/index.html','/official.css','/design-v2.css','/official.js','/config.js','/manifest.webmanifest','/icons/icon.svg','/icons/mark.svg','/icons/mark-light.svg','/qr-core.js','/turnstile.js','/client-export.js','/auth-feedback.js','/install.js','/install.css','/icons/editions/italia-icons-arena-night-minimal.jpg','/icons/editions/italia-icons-italian-rush-minimal.jpg','/icons/editions/italia-icons-golden-brew-minimal.jpg'];
 // HTML and executable shell code must never fall back to an older release.
 const LIVE_SHELL=new Set(STATIC.filter(path=>path==='/'||path.endsWith('.html')||path.endsWith('.js')));
