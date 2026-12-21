@@ -40,8 +40,8 @@ def request(base,path,body=None,token=None,method=None):
     assert r.returncode==0, "internal HTTP transport failed: "+service
     return json.loads(r.stdout)
 
-def sql(q):
-    r = subprocess.run(["docker","exec","-i","gd-qa-db","psql","-X","-qAt","-U","postgres","-d","signup_qa","-v","ON_ERROR_STOP=1","-c",q], capture_output=True,text=True,timeout=15)
+def sql(q, database="signup_qa"):
+    r = subprocess.run(["docker","exec","-i","gd-qa-db","psql","-X","-qAt","-U","postgres","-d",database,"-v","ON_ERROR_STOP=1","-c",q], capture_output=True,text=True,timeout=15)
     assert r.returncode == 0, "local SQL failed"
     return r.stdout.strip()
 def receipt(email, n):
@@ -188,4 +188,57 @@ require_ok(login(existing,NEW),"existing login after enforcement restored")
 assert sql("select count(*) from gd_private.signup_captcha_policy_audit where previous_required<>new_required")=="2"
 assert sql("select count(*) from gd_private.registration_gate where not is_open and invite_only_enabled")=="1"
 print("PASS: reversible operator policy transition, stale-state refusal, audit, preserved records and merchant invitation rules")
-print("LOCAL_AUTH_SUMMARY real GoTrue, real PostgreSQL, local SMTP; no hosted accounts or live Cloudflare")
+# Real TOTP enrollment and challenge on a disposable account only.
+import base64,hmac,struct
+def jwt_claims(token):
+    payload=token.split(".")[1]
+    return json.loads(base64.urlsafe_b64decode(payload+"="*(-len(payload)%4)))
+def totp(secret):
+    key=base64.b32decode(secret.upper()+"="*(-len(secret)%8))
+    counter=int(time.time())//30
+    digest=hmac.new(key,struct.pack(">Q",counter),"sha1").digest()
+    off=digest[-1]&15
+    return str((struct.unpack(">I",digest[off:off+4])[0]&0x7fffffff)%1000000).zfill(6)
+def current_code(secret):
+    if time.time()%30>25: time.sleep(31-time.time()%30)
+    return totp(secret)
+factor_session=require_ok(login(email),"MFA fixture login")
+assert jwt_claims(factor_session["access_token"]).get("aal")=="aal1"
+factor=require_ok(request(AUTH,"/factors",{"factor_type":"totp","friendly_name":"QA authenticator"},factor_session["access_token"]),"TOTP enrollment")
+fid=factor["id"]; secret=factor["totp"]["secret"]
+assert re.fullmatch(r"[a-f0-9-]{36}",fid)
+def challenge(token):
+    return require_ok(request(AUTH,"/factors/"+fid+"/challenge",{},token),"MFA challenge")["id"]
+def verify_factor(token,cid,code):
+    return request(AUTH,"/factors/"+fid+"/verify",{"challenge_id":cid,"code":code},token)
+c=challenge(factor_session["access_token"]);code=current_code(secret)
+wrong=str((int(code)+1)%1000000).zfill(6)
+require_denied(verify_factor(factor_session["access_token"],c,wrong),"wrong MFA code")
+c=challenge(factor_session["access_token"])
+elevated=require_ok(verify_factor(factor_session["access_token"],c,current_code(secret)),"valid MFA code")
+assert jwt_claims(elevated["access_token"]).get("aal")=="aal2","MFA did not issue AAL2"
+assert sql("select count(*) from auth.mfa_factors where id='%s' and status='verified'"%fid)=="1"
+require_denied(verify_factor(elevated["access_token"],c,current_code(secret)),"replayed MFA challenge")
+aal1=require_ok(login(email),"fresh password login")
+assert jwt_claims(aal1["access_token"]).get("aal")=="aal1"
+require_denied(request(AUTH,"/factors/"+fid,None,aal1["access_token"],method="DELETE"),"AAL1 cannot remove verified factor")
+print("PASS: real TOTP wrong code refused, valid enrollment elevates AAL2, replay denied, fresh login AAL1, AAL1 factor removal denied")
+# Test complete logical restore of the disposable Auth database, not production.
+def dbcmd(*args):
+    r=subprocess.run(["docker","exec","gd-qa-db",*args],capture_output=True,timeout=60)
+    assert r.returncode==0,"isolated database restore command failed: "+args[0]
+def manifest(database):
+    q="select jsonb_build_array((select count(*) from auth.users),(select count(*) from auth.identities),(select count(*) from auth.mfa_factors),(select count(*) from public.profiles),(select count(*) from gd_private.privacy_choice_events),(select count(*) from gd_private.signup_captcha_policy_audit),(select required from gd_private.signup_captcha_policy where singleton),(select md5(string_agg(n.nspname||'.'||p.oid::regprocedure::text||':'||md5(pg_get_functiondef(p.oid)),',' order by n.nspname,p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('gd_private','public','auth') and p.prokind='f' and not exists(select 1 from pg_depend d where d.classid='pg_proc'::regclass and d.objid=p.oid and d.deptype='e')),(select md5(string_agg(n.nspname||'.'||c.relname||':'||t.tgname||':'||pg_get_triggerdef(t.oid),',' order by n.nspname,c.relname,t.tgname)) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('gd_private','public','auth') and not t.tgisinternal))::text"
+    return sql(q,database)
+before_restore=manifest("signup_qa")
+dbcmd("pg_dump","-U","postgres","-Fc","-d","signup_qa","-f","/tmp/gd-synthetic-auth.dump")
+dbcmd("createdb","-U","postgres","signup_qa_restore")
+dbcmd("pg_restore","-U","postgres","--exit-on-error","-d","signup_qa_restore","/tmp/gd-synthetic-auth.dump")
+assert manifest("signup_qa_restore")==before_restore,"restored Auth/profile/trigger manifest differs"
+assert sql("select count(*) from auth.mfa_factors where id='%s' and status='verified'"%fid,"signup_qa_restore")=="1"
+dbcmd("rm","-f","/tmp/gd-synthetic-auth.dump")
+print("PASS: real isolated Auth database pg_dump/pg_restore, user/identity/MFA/profile/consent/guard manifest identical")
+require_ok(request(AUTH,"/factors/"+fid,None,elevated["access_token"],method="DELETE"),"AAL2 removes own fixture factor")
+assert sql("select count(*) from auth.mfa_factors where id='%s'"%fid)=="0"
+print("PASS: AAL2 factor removal; not production administrator lost-device recovery")
+print("LOCAL_AUTH_SUMMARY real GoTrue, real PostgreSQL, local SMTP, local TOTP and synthetic restore; no hosted accounts or live Cloudflare")

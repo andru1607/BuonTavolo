@@ -23,6 +23,12 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
           node -e "const {chromium,webkit}=require('playwright'); (async()=>{for(const engine of [chromium,webkit]){const browser=await engine.launch({headless:true});await browser.close()}})().catch(e=>{console.error(e);process.exit(1)})"
+      - name: Isolated staff and optional photo candidate browser controls
+        shell: bash
+        run: |
+          python3 -m http.server 8769 --bind 127.0.0.1 >/tmp/gd-candidate-http.log 2>&1 &
+          for i in {1..20}; do if curl --silent --fail http://127.0.0.1:8769/robots.txt >/dev/null; then break; fi; sleep 0.2; done
+          node tests/test-candidate-panels-browser.cjs
       - name: Targeted screenshot refinement audit (synthetic only)
         shell: bash
         run: |

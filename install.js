@@ -38,6 +38,25 @@
   });
   // Only install the official application shell on the verified domain; no demo or auth query caching.
   if(w.location.hostname==='www.gooddiner.it'&&!w.location.search&&!w.location.hash&&['/','/index.html','/scopri.html'].includes(w.location.pathname)&&'serviceWorker' in n){
-    n.serviceWorker.register('/sw.js',{scope:'/'}).catch(()=>{});
+    const sw=n.serviceWorker;
+    let hadController=Boolean(sw.controller),registration=null,lastCheck=0,checking=false;
+    const showUpdate=()=>{
+      if(!['/','/index.html'].includes(w.location.pathname)||d.getElementById?.('gd-update-banner')||!d.body||!d.createElement)return;
+      const bar=d.createElement('aside');bar.id='gd-update-banner';bar.className='gd-update-banner';bar.setAttribute('role','status');
+      const message=d.createElement('span');message.textContent='Aggiornamento GoodDiner disponibile.';
+      const reload=d.createElement('button');reload.type='button';reload.textContent='Aggiorna';reload.addEventListener('click',()=>{const state=w.GD?.state,editing=Boolean(d.activeElement?.closest?.('form'))||['review-compose','dispute-compose','void-compose','venue-review-compose','venue-page-edit','reset','signup','signup-customer','signup-merchant'].includes(state?.view)||Boolean(state?.bookingDraft||state?.customerBookingEdit);if(state?.busy||editing){message.textContent='Completa o chiudi l’operazione in corso, poi aggiorna GoodDiner.';return;}w.location.reload();});
+      const later=d.createElement('button');later.type='button';later.textContent='Dopo';later.addEventListener('click',()=>bar.remove());
+      bar.append(message,reload,later);d.body.append(bar);
+    };
+    sw.addEventListener?.('controllerchange',()=>{if(hadController&&sw.controller)showUpdate();hadController=Boolean(sw.controller);});
+    async function checkUpdate(){
+      if(!registration?.update||checking||d.visibilityState==='hidden'||n.onLine===false)return;
+      const now=Date.now();if(now-lastCheck<60000)return;lastCheck=now;checking=true;
+      try{await registration.update();}catch{}finally{checking=false;}
+    }
+    n.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).then(reg=>{registration=reg;void checkUpdate();}).catch(()=>{});
+    d.addEventListener('visibilitychange',()=>{if(d.visibilityState==='visible')void checkUpdate();});
+    w.addEventListener('pageshow',()=>void checkUpdate());
+    w.addEventListener('online',()=>void checkUpdate());
   }
 })();
