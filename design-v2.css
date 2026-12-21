@@ -2046,3 +2046,6 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
  .gooddiner-app .gd-booking-manager .gd-agenda-refresh{white-space:normal}
  .gooddiner-app .gd-booking-manager .gd-reception .gd-control-btn{max-width:44%}
 }
+
+/* Photo demo only: no visual change on authenticated screens. */
+.gd-photo-slot{margin:0 0 16px}.gd-photo-editor .gd-photo-preview{width:112px;height:112px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#eadcf1;color:#421c39;font-weight:750;font-size:30px;margin:4px auto}.gd-photo-preview img,.gd-profile-avatar [data-photo-cover]{width:100%;height:100%;object-fit:cover;border-radius:50%}.gd-photo-editor [hidden]{display:none!important}.gd-photo-pick{position:relative;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}.gd-photo-pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.gd-photo-pick:focus-within{outline:2px solid #65356f;outline-offset:3px}.gd-photo-editor button{min-height:44px}.gd-photo-editor [data-photo-status]{min-height:1.4em}

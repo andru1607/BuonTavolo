@@ -1,0 +1,36 @@
+name: GoodDiner profile photo isolated SQL
+on:
+  pull_request:
+    paths:
+      - 'database/candidates/gooddiner_profile_photo*'
+      - 'tests/sql/qa-profile-photo-*'
+      - '.github/workflows/qa-profile-photo.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_fixture_not_a_secret
+          POSTGRES_DB: gooddiner_photo_qa
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gooddiner_photo_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run private photo lifecycle on disposable schema
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for file in tests/sql/qa-profile-photo-fixture.sql database/candidates/gooddiner_profile_photo_private_qa_candidate.sql tests/sql/qa-profile-photo-lifecycle.sql; do
+            docker exec -i "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_photo_qa -v ON_ERROR_STOP=1 < "$file"
+          done

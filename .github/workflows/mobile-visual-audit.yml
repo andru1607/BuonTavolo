@@ -28,6 +28,7 @@ jobs:
         run: |
           python3 -m http.server 8768 --bind 127.0.0.1 >/tmp/gd-refinement-http.log 2>&1 &
           node tests/mobile-refinement-audit.cjs
+          node tests/profile-photo-browser-audit.cjs
       - name: Render isolated previews
         shell: bash
         run: |
