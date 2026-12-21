@@ -36,7 +36,7 @@ function makeHandler({env=process.env,fetchImpl=globalThis.fetch,loadMailer=()=>
     if(!r.ok)throw Error('mail_rpc_failure');
     return await r.json();
    };
-   const result=await processOne({rpc,render:row=>renderBookingEmail(row,{qaOrigin:qa.origin}),send:message=>{if(!qa.allowed.has(String(message.to).toLowerCase()))throw Object.assign(Error('QA recipient blocked'),{permanent:true});return transport.sendMail({from:{name:'GoodDiner',address:'noreply@gooddiner.it'},...message,subject:'[TEST] '+message.subject,attachments:[{filename:'gooddiner.png',content:fs.readFileSync(path.join(__dirname,'../../icons/icon-180.png')),contentType:'image/png',cid:'gooddiner-booking-qa-logo'}]});}});
+   const result=await processOne({rpc,render:row=>renderBookingEmail(row,{qaOrigin:qa.origin}),send:message=>{if(!qa.allowed.has(String(message.to).toLowerCase()))throw Object.assign(Error('QA recipient blocked'),{permanent:true});return transport.sendMail({...message,from:{name:'GoodDiner',address:'info@gooddiner.it'},subject:'[TEST] '+message.subject,attachments:[{filename:'gooddiner.png',content:fs.readFileSync(path.join(__dirname,'../../icons/icon-180.png')),contentType:'image/png',cid:'gooddiner-booking-qa-logo'}]});}});
    return res.status(200).json(result);
   }catch{return res.status(503).json({error:'worker_failure'});}
   finally{try{transport?.close();}catch{}}

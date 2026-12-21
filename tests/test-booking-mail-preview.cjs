@@ -30,6 +30,7 @@ async function invoke(override={},input=row,headers={}){
  ck([no.resp.body.result,no.sent.length,no.rpc[1].p_result],['failed',0,'failed']);
  const yes=await invoke();
  ck([yes.resp.body.result,yes.sent.length,yes.sent[0].subject.startsWith('[TEST] '),yes.sent[0].attachments[0].cid],['accepted',1,true,'gooddiner-booking-qa-logo']);
+ ck(yes.sent[0].from,{name:'GoodDiner',address:'info@gooddiner.it'});
  ck([yes.created[0].host,yes.created[0].port,yes.created[0].requireTLS],['smtp.mail.me.com',587,true]);
  for(const audience of ['merchant','customer']){
    const mail=renderBookingEmail({...row,audience},{qaOrigin:origin});

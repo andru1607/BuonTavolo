@@ -4,6 +4,9 @@ on:
     paths:
       - 'database/gooddiner_booking_email_outbox.sql'
       - 'tests/sql/qa-booking-email-outbox.sql'
+      - 'workers/booking-email/**'
+      - 'tests/test-booking-mail-preview.cjs'
+      - 'tests/test-booking-email.cjs'
       - '.github/workflows/qa-booking-email-outbox.yml'
   workflow_dispatch:
 permissions:
@@ -26,6 +29,10 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - name: Sender, templates and isolated preview contract (no SMTP)
+        run: |
+          node tests/test-booking-email.cjs
+          node tests/test-booking-mail-preview.cjs
       - name: Exact outbox SQL contract, synthetic recipients only
         env:
           QA_PG_CONTAINER: ${{ job.services.postgres.id }}
