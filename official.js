@@ -1203,7 +1203,7 @@ const GD = (() => {
     // operator's personal DinerPass history out of a single 250-row query.
     const visitFields='id,customer_id,restaurant_id,guest_nickname,guest_code,visited_on,checked_in_at,status';
     const reviewFields='id,visit_id,customer_id,restaurant_id,rater_id,rating,comment,status,created_at'+(structuredReviewsEnabled?',courtesy_score,punctuality_score,behavior_score':'');
-    const [applications,restaurants,customerVisits,merchantVisits,customerReviews,merchantReviews,vouchers,disputes,privacyRequests]=await Promise.all([
+    const [applications,restaurants,customerVisits,merchantVisits,customerReviews,merchantReviews,vouchers,disputes,privacyRequests,inviteStatus]=await Promise.all([
       accountRows(()=>sb.from('merchant_applications').select('id,restaurant_name,city,status,created_at').eq('applicant_id',id).order('created_at',{ascending:false})),
       accountRows(()=>sb.from('restaurants').select('id,owner_id,name,city,verified_at,suspended_at')),
       accountRows(()=>sb.from('visits').select(visitFields).eq('customer_id',id).order('checked_in_at',{ascending:false}).limit(250)),
@@ -1212,7 +1212,8 @@ const GD = (() => {
       accountRows(()=>sb.from('reviews').select(reviewFields).eq('rater_id',id).order('created_at',{ascending:false}).limit(250)),
       accountRows(()=>sb.from('vouchers').select('id,customer_id,milestone,status,created_at,voucher_code,reward_restaurant_id,discount_percent,claimed_at,redeemed_at').eq('customer_id',id).order('created_at',{ascending:false}).limit(250)),
       accountRows(()=>sb.from('disputes').select('id,review_id,customer_id,reason,status,created_at,resolved_at').eq('customer_id',id).order('created_at',{ascending:false}).limit(250)),
-      accountRows(()=>sb.from('privacy_requests').select('id,requester_id,request_kind,details,status,created_at,resolved_at').eq('requester_id',id).order('created_at',{ascending:false}).limit(100))
+      accountRows(()=>sb.from('privacy_requests').select('id,requester_id,request_kind,details,status,created_at,resolved_at').eq('requester_id',id).order('created_at',{ascending:false}).limit(100)),
+      typeof sb.rpc==='function'?accountRead(()=>sb.rpc('get_my_merchant_invite_status')):Promise.resolve(null)
     ]);
     if(generation!==accountLoadGeneration)return;
     const failed=[applications,restaurants,customerVisits,merchantVisits,customerReviews,merchantReviews,vouchers,disputes,privacyRequests].filter(x=>x.error);
@@ -1231,18 +1232,18 @@ const GD = (() => {
     state.hasMore={customerVisits:(customerVisits.data||[]).length===250,merchantVisits:(scopedVisits.data||[]).length===250,
       customerReviews:(customerReviews.data||[]).length===250,merchantReviews:(scopedReviews.data||[]).length===250};
     state.historyPages={customerVisits:250,merchantVisits:250,customerReviews:250,merchantReviews:250};
-    state.totals={customer:null,merchant:null};state.merchantLicense=null;state.merchantInviteStatus=null;
+    state.totals={customer:null,merchant:null};state.merchantLicense=null;state.merchantInviteStatus=typeof inviteStatus?.data==='boolean'&&!inviteStatus?.error?inviteStatus.data:null;
+    // A missing role lookup is not evidence of a customer account. Never grant merchant access from cached role or editable metadata.
+    if(!canAccessMerchant()&&(applications.error||restaurants.error||typeof sb.rpc==='function'&&state.merchantInviteStatus!==false)){clearAccountState();state.view='signin';startupError();return false;}
     if(typeof sb.rpc==='function'){
       const restaurant=selectedRestaurant;
       try{
-        const [personal,venue,license,inviteStatus]=await Promise.all([
+        const [personal,venue,license]=await Promise.all([
           accountRead(()=>sb.rpc('get_my_dinerpass_counts')),
           restaurant?accountRead(()=>sb.rpc('get_my_restaurant_counts',{p_restaurant_id:restaurant.id})):Promise.resolve(null),
-          restaurant?accountRead(()=>sb.rpc('get_my_merchant_license',{p_restaurant_id:restaurant.id})):Promise.resolve(null),
-          accountRead(()=>sb.rpc('get_my_merchant_invite_status'))
+          restaurant?accountRead(()=>sb.rpc('get_my_merchant_license',{p_restaurant_id:restaurant.id})):Promise.resolve(null)
         ]);
         if(generation!==accountLoadGeneration)return;
-        state.merchantInviteStatus=typeof inviteStatus?.data==='boolean'&&!inviteStatus?.error?inviteStatus.data:null;
         state.totals.customer=countPayload(personal,['confirmed_visits','published_reviews','positive_reviews','pending_rewards']);
         state.totals.merchant=countPayload(venue,['confirmed_visits','published_reviews','todays_visits']);
         const access=Array.isArray(license?.data)?license.data.length===1?license.data[0]:null:license?.data;
@@ -1256,7 +1257,7 @@ const GD = (() => {
       if(generation!==accountLoadGeneration)return;
       if(!progress?.error&&Number.isSafeInteger(progress?.data)&&progress.data>=0)state.rewardProgress=progress.data;
       if(!collection?.error){const normalized=normalizeDinerpassCollection(collection?.data);if(normalized)state.dinerpassCollection=normalized;}
-    }else state.dinerpassCollection=null;const allowedSections=state.side==='merchant'?['merchant','visits','profile']:['pass','visits','reviews','profile'];if(!allowedSections.includes(state.section))state.section=state.side==='merchant'?'merchant':'pass';await refreshNoticeCenter();if(generation!==accountLoadGeneration)return;if(wantsPush())await loadPushStatus(true);if(generation!==accountLoadGeneration)return;
+    }else state.dinerpassCollection=null;const allowedSections=state.side==='merchant'?['merchant','visits','profile']:['pass','visits','reviews','profile'];if(!allowedSections.includes(state.section))state.section=state.side==='merchant'?'merchant':'pass';await Promise.all([refreshNoticeCenter(),wantsPush()?readWithDeadline(()=>loadPushStatus(true)).catch(()=>null):Promise.resolve()]);if(generation!==accountLoadGeneration)return;
     if(supportOperatorRoute()&&state.view!=='reset'){state.view='support-operator';try{state.supportOperatorRequests=await supportRPC('operator_list');}catch{state.supportOperatorRequests=null;}render();return;}if(marketingAdminRoute()&&state.view!=='reset'){state.view='marketing-admin';try{await marketingAdminRPC();}catch{state.marketingAdmin=null;}render();return;}if(state.side==='customer'&&state.user?.email_confirmed_at){const uid=state.user.id;try{await sb.rpc('marketing_customer',{p_action:'attribute'});if(uid!==state.user?.id)return;if(generation!==accountLoadGeneration||state.side!=='customer')return;const entry=marketingEntry();state.marketingCustomer=null;if(entry){const request=(state.marketingCustomerRequest||0)+1;state.marketingCustomerRequest=request;const x=await sb.rpc('marketing_customer',{p_action:entry.channel==='flyer'?'info':'open_social',p_restaurant:entry.id});if(generation!==accountLoadGeneration||uid!==state.user?.id||state.side!=='customer')return;if(request===state.marketingCustomerRequest&&marketingEntry()?.id===entry.id&&marketingEntry()?.channel===entry.channel&&!x.error)state.marketingCustomer=verifiedMarketingCustomer(x.data,entry);}}catch{}}if(generation!==accountLoadGeneration)return;if(state.view!=='reset'&&state.view!=='reward-map'&&state.view!=='booking-customer'&&state.view!=='booking-merchant'&&state.view!=='booking-notices'&&state.view!=='marketing'&&state.view!=='partner-directory'&&state.view!=='venue-tools'&&state.view!=='merchant-access'&&!['customer-written-reviews','customer-wallet'].includes(state.view)){state.view='app';state.section=state.section||'pass';}if(businessContactEntry()&&state.view==='app')state.view='help';if(/(?:^|[?&])gd_notifications=1(?:&|$)/.test(window.location?.search||'')&&state.view==='app'){state.view='booking-notices';await loadPushStatus();try{window.history?.replaceState(null,'','/');}catch{}}render();
     // Auth metadata is an untrusted editable draft, never proof of ownership or invitation.
     // Restore only for an account with a server-confirmed merchant invitation; the existing application write still checks authorization.
@@ -1412,6 +1413,8 @@ const GD = (() => {
       if(!current())return;
       if(error)throw Error('Recensione non salvata. Verifica che la visita sia ancora recensibile e riprova.');
       state.reviewVisit=null;state.view='app';state.section='visits';
+      // Acknowledge the successful RPC immediately; the independent account refresh can be slow.
+      toast('Recensione inviata. Aggiornamento del registro…');
       const refreshed=await refresh();
       if(sameVenue()&&accountLoadGeneration===generation+1)toast(refreshed===false?'Recensione inviata. Aggiorna il registro per verificarla, senza reinviarla.':'Recensione inviata.');
     }catch(error){if(current())throw error;}
@@ -1709,7 +1712,7 @@ const GD = (() => {
     return generation===accountLoadGeneration&&!result.error&&result.data?.user?.id===uid;
   }
   async function init(){const preview=/(?:^|[?&])gd_preview=(customer|merchant)(?:&|$)/.exec(window.location?.search||'')?.[1];if(preview==='customer'&&/(?:^|[?&])gd_showcase=1(?:&|$)/.test(window.location?.search||'')){let showcase=[];try{showcase=await readWithDeadline(async()=>{const r=await fetch('/preview-catalog.json',{credentials:'omit',cache:'no-store'});if(!r.ok)throw Error('catalog');return r.json();});}catch{}startUIPreview(preview,showcase);return;}if(preview==='customer'||preview==='merchant'){startUIPreview(preview);return;}events();if(marketingAdminRoute()||supportOperatorRoute())state.view='signin';else if(merchantReferralEntry())state.view='signup-merchant';else if(marketingEntry())state.view='signup-customer';const url=String(cfg.supabaseUrl||''),key=String(cfg.supabasePublishableKey||'');if(url!==`https://${PROJECT_REF}.supabase.co`||!key.startsWith('sb_publishable_')){sdkError='Configurazione dell’app incompleta.';dom.app.innerHTML=layout(`<div class="container"><div class="interstitial"><h2>Connessione non disponibile</h2><p>${e(sdkError)}</p></div></div>`);return;}
-    try{const sdk=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm');sb=sdk.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},global:{headers:{'X-Client-Info':'gooddiner-web/1.0'}}});sb.auth.onAuthStateChange(handleAuthEvent);await loadAccount();}
+    try{const sdk=await readWithDeadline(()=>import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm'));sb=sdk.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},global:{headers:{'X-Client-Info':'gooddiner-web/1.0'}}});sb.auth.onAuthStateChange(handleAuthEvent);await loadAccount();}
     catch(error){sdkError='Connessione a GoodDiner non disponibile.';startupError();}finally{starting=false;}
   }
   return {init,render,state,client:()=>sb,setView,resetScanner,version:'1.0'};
