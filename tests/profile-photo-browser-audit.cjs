@@ -8,7 +8,7 @@ const origin='http://127.0.0.1:8768';
   try{
    const ctx=await browser.newContext(device);
    let external=0,errors=[];
-   await ctx.route('**/*',r=>{if(r.request().url().startsWith(origin+'/'))return r.continue();external++;return r.abort();});
+   await ctx.route('**/*',r=>{if(r.request().url().startsWith(origin+'/')||r.request().url().startsWith('blob:'+origin+'/'))return r.continue();external++;return r.abort();});
    const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
    await page.goto(origin+'/?gd_preview=customer&gd_photo_preview=1');
    await page.locator('.mobile-nav [data-section="profile"]').click();
@@ -16,7 +16,7 @@ const origin='http://127.0.0.1:8768';
    const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=128;c.height=192;const x=c.getContext('2d');x.fillStyle='#65356f';x.fillRect(0,0,128,192);return c.toDataURL('image/png').split(',')[1];});
    const pick=()=>page.locator('[data-photo-file]').first().setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
    const click=sel=>page.locator(sel).click();
-   const confirm=()=>page.waitForFunction(()=>!document.querySelector('[data-photo-confirm]').disabled);
+   const confirm=async()=>{try{await page.waitForFunction(()=>!document.querySelector('[data-photo-confirm]').disabled,{},{timeout:20000});}catch(e){const status=await page.locator('[data-photo-status]').textContent();throw Error(name+' photo prepare: '+status+'; page errors: '+errors.join('; '));}};
    assert.equal(await page.locator('[data-photo-share]').isDisabled(),true);
    await pick();await confirm();
    await page.waitForFunction(()=>{const i=document.querySelector('[data-photo-image]');return i?.complete&&i.naturalWidth===128&&i.naturalHeight===128;});
