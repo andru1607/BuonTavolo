@@ -1,0 +1,27 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {makePhotoGateway,makeAuthVerifier,makeSqlAdapter}=require('../server/candidates/profile-photo-gateway.cjs');
+const {createTransport}=require('../client/candidates/profile-photo-transport.js');
+(async()=>{
+ const A='00000000-0000-0000-0000-000000000001',B='00000000-0000-0000-0000-000000000002',S='10000000-0000-0000-0000-000000000001',V='30000000-0000-0000-0000-000000000001';
+ const O='https://qa.example.invalid',J=Uint8Array.of(255,216,255,1,255,217),K=Uint8Array.of(255,216,255,2,255,217);let calls=[],limited=false,codecCalls=0,verifyCalls=0,invalid=false;
+ const db={take:async()=>!limited,call:async(...a)=>{calls.push(a);return a[0]==='put'?V:a[0]==='self'?J:a[0]==='visit'?null:true;}};
+ const verify=async()=>{verifyCalls++;return invalid?null:{id:A,session:S};};
+ const handler=makePhotoGateway({appOrigin:O,verify,db,reencode:async()=>{codecCalls++;return K;}});
+ const req=(op,opts={})=>new Request(O+'/api/profile-photo/'+op,{method:'POST',headers:{origin:O,authorization:'Bearer test.token.fixture',...opts.headers},...Object.fromEntries(Object.entries(opts).filter(([k])=>k!=='headers'))});
+ async function check(op,status,opts){const r=await handler(req(op,opts),op);assert.equal(r.status,status);assert.match(r.headers.get('cache-control'),/no-store/);return r;}
+ await check('self',405,{method:'GET'});await check('unknown',404);await check('self',403,{headers:{origin:'https://other.invalid'}});await check('self',401,{headers:{authorization:''}});assert.equal(verifyCalls,0);
+ invalid=true;await check('self',401);invalid=false;limited=true;await check('put',429,{headers:{'content-type':'image/jpeg'},body:J});assert.equal(codecCalls,0);limited=false;
+ await check('put',415,{body:J});await check('put',422,{headers:{'content-type':'image/jpeg'},body:Uint8Array.of(1,2,3,4,5)});await check('put',413,{headers:{'content-type':'image/jpeg'},body:new Uint8Array(200001)});
+ let r=await check('put',200,{headers:{'content-type':'image/jpeg'},body:J});assert.equal((await r.json()).revision,V);assert.deepEqual([...calls.at(-1)[3]],[...K]);assert.equal(codecCalls,1);
+ await check('grant',400,{headers:{'content-type':'application/json'},body:JSON.stringify({visit_id:V,actor:B})});await check('grant',204,{headers:{'content-type':'application/json'},body:JSON.stringify({visit_id:V})});assert.deepEqual(calls.at(-1),['grant',A,S,V]);
+ await check('revoke',204,{headers:{'content-type':'application/json'},body:JSON.stringify({visit_id:V})});await check('remove',204);r=await check('self',200);assert.equal(r.headers.get('content-type'),'image/jpeg');assert.deepEqual([...new Uint8Array(await r.arrayBuffer())],[...J]);await check('visit',404,{headers:{'content-type':'application/json'},body:JSON.stringify({visit_id:V})});
+ let authCalled=0;const project='https://qa123.supabase.co';const claims={sub:A,session_id:S,iss:project+'/auth/v1',role:'authenticated',aud:'authenticated',exp:2000000000};const token=c=>'a.'+Buffer.from(JSON.stringify(c)).toString('base64url')+'.b';
+ const verifier=makeAuthVerifier({supabaseOrigin:project,publishableKey:'sb_publishable_fixture',now:()=>1700000000000,fetchImpl:async(url,opts)=>{authCalled++;assert.equal(url,project+'/auth/v1/user');assert.match(opts.headers.Authorization,/Bearer a\./);return new Response(JSON.stringify({id:A,email_confirmed_at:'fixture'}),{status:200});}});
+ assert.deepEqual(await verifier(token(claims)),{id:A,session:S});assert.equal(await verifier(token({...claims,sub:B})),null);assert.equal(await verifier(token({...claims,iss:'https://wrong.supabase.co/auth/v1'})),null);assert.equal(await verifier(token({...claims,exp:1})),null);assert.equal(await verifier('not-a-token'),null);assert.equal(authCalled,4);
+ let queries=[];const adapter=makeSqlAdapter({query:async q=>{queries.push(q);return {rows:[{value:true}]};}});await adapter.take(A,S,true);await adapter.call('grant',A,S,V);assert.equal(queries[1].text,'select gd_private.photo_grant_visit($1,$2,$3) as value');assert.deepEqual(queries[1].values,[A,S,V]);assert.throws(()=>adapter.call('invalid',A,S));
+ let actor=A,revoked=[],created=0;const transport=createTransport({origin:O,getIdentity:async()=>({id:actor,token:'test.token.fixture'}),createURL:()=> 'blob:fixture-'+(++created),revokeURL:u=>revoked.push(u),fetchImpl:async(url,opts)=>handler(new Request(url,{...opts,headers:{...opts.headers,origin:O}}),url.split('/').pop())});
+ assert.equal(await transport.run('put',new Blob([J],{type:'image/jpeg'})),V);assert.equal(await transport.run('grant',V),true);assert.equal(await transport.run('self'),'blob:fixture-1');assert.equal(await transport.run('visit',V),null);assert.deepEqual(revoked,['blob:fixture-1']);assert.equal(await transport.run('self'),'blob:fixture-2');transport.clear();assert.deepEqual(revoked,['blob:fixture-1','blob:fixture-2']);
+ let release;const delayed=createTransport({origin:O,getIdentity:async()=>({id:actor,token:'test.token.fixture'}),createURL:()=>{throw Error('stale image visible');},revokeURL:()=>{},fetchImpl:()=>new Promise(resolve=>release=resolve)});const p=delayed.run('self');await new Promise(r=>setImmediate(r));actor=B;release(new Response(J,{headers:{'content-type':'image/jpeg'}}));await assert.rejects(p,/Account cambiato/);
+ console.log('Photo gateway and transport: PASS (HTTP Request/Response fixtures, no real Auth/codec/DB connection)');
+})().catch(e=>{console.error(e);process.exitCode=1;});

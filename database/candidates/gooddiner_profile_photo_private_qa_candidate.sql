@@ -119,4 +119,20 @@ begin
 end;$$;
 revoke all on function gd_private.photo_session_valid(uuid,uuid),gd_private.photo_customer_valid(uuid,uuid),gd_private.photo_put(uuid,uuid,bytea),gd_private.photo_remove(uuid,uuid),gd_private.photo_grant_visit(uuid,uuid,uuid),gd_private.photo_revoke_visit(uuid,uuid,uuid),gd_private.photo_read_self(uuid,uuid),gd_private.photo_read_visit(uuid,uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function gd_private.photo_put(uuid,uuid,bytea),gd_private.photo_remove(uuid,uuid),gd_private.photo_grant_visit(uuid,uuid,uuid),gd_private.photo_revoke_visit(uuid,uuid,uuid),gd_private.photo_read_self(uuid,uuid),gd_private.photo_read_visit(uuid,uuid,uuid) to service_role;
+
+-- Durable per-account budget, private and shared across sessions.
+create table gd_private.customer_photo_rate (customer_id uuid primary key references auth.users(id) on delete cascade,window_start timestamptz not null,reads integer not null check(reads between 0 and 60),writes integer not null check(writes between 0 and 10));
+alter table gd_private.customer_photo_rate enable row level security;
+revoke all on gd_private.customer_photo_rate from public,anon,authenticated,service_role;
+create function gd_private.photo_rate_take(p_actor uuid,p_session uuid,p_write boolean) returns boolean language plpgsql security definer set search_path='' as $
+declare t timestamptz:=clock_timestamp(); ok boolean;
+begin
+ if p_write is null or not gd_private.photo_session_valid(p_actor,p_session) then return false;end if;
+ insert into gd_private.customer_photo_rate as r(customer_id,window_start,reads,writes) values(p_actor,t,case when p_write then 0 else 1 end,case when p_write then 1 else 0 end)
+ on conflict(customer_id) do update set window_start=case when r.window_start<=t-interval '1 minute' then t else r.window_start end,reads=case when r.window_start<=t-interval '1 minute' then excluded.reads else r.reads+excluded.reads end,writes=case when r.window_start<=t-interval '1 minute' then excluded.writes else r.writes+excluded.writes end
+ where r.window_start<=t-interval '1 minute' or (r.reads+excluded.reads<=60 and r.writes+excluded.writes<=10) returning true into ok;
+ return coalesce(ok,false);
+end;$;
+revoke all on function gd_private.photo_rate_take(uuid,uuid,boolean) from public,anon,authenticated,service_role;
+grant execute on function gd_private.photo_rate_take(uuid,uuid,boolean) to service_role;
 commit;

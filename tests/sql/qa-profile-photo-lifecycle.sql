@@ -61,4 +61,19 @@ select public.qa_photo_assert(gd_private.photo_read_self('00000000-0000-0000-000
 reset role;
 select public.qa_photo_assert((select count(*)=0 from gd_private.customer_photo_visit_grant),'grant cascade removed');
 select public.qa_photo_assert((select count(*)=0 from gd_private.customer_photo_private),'no image remains');
+
+select public.qa_photo_assert(not has_function_privilege('authenticated','gd_private.photo_rate_take(uuid,uuid,boolean)','execute'),'rate direct client denied');
+set local role service_role;
+do $declare a uuid:='00000000-0000-0000-0000-000000000001';sa uuid:='10000000-0000-0000-0000-000000000001';i int;begin
+ perform public.qa_photo_assert(not gd_private.photo_rate_take(a,'10000000-0000-0000-0000-000000000002',true),'rate wrong session denied');
+ for i in 1..10 loop if not gd_private.photo_rate_take(a,sa,true) then raise exception 'early write rate deny';end if;end loop;
+ perform public.qa_photo_assert(not gd_private.photo_rate_take(a,sa,true),'write rate capped');
+ for i in 1..60 loop if not gd_private.photo_rate_take(a,sa,false) then raise exception 'early read rate deny';end if;end loop;
+ perform public.qa_photo_assert(not gd_private.photo_rate_take(a,sa,false),'read rate capped');
+end;$;
+reset role;
+update gd_private.customer_photo_rate set window_start=clock_timestamp()-interval '61 seconds';
+set local role service_role;
+select public.qa_photo_assert(gd_private.photo_rate_take('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',true),'rate window renews');
+reset role;
 rollback;
