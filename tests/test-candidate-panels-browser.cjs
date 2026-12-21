@@ -6,8 +6,10 @@ async function run(engine,profile,label){
  const browser=await engine.launch({headless:true});
  try{
   const context=await browser.newContext(profile);
-  await context.route('**/*',r=>r.abort());
+  const origin='http://127.0.0.1:8769';
+  await context.route('**/*',r=>r.request().url().startsWith(origin+'/')||r.request().url().startsWith('blob:'+origin+'/')?r.continue():r.abort());
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(origin+'/robots.txt');
   await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font:16px sans-serif;margin:12px}main{display:grid;gap:12px;max-width:100%}label{display:grid;gap:4px}input,button{box-sizing:border-box;min-height:44px;max-width:100%;font:inherit}code{overflow-wrap:anywhere}img{max-width:100%}</style><main id="panel"></main>');
   for(const f of files)await page.addScriptTag({path:f});
   const photo=await page.evaluate(async()=>{
@@ -18,7 +20,7 @@ async function run(engine,profile,label){
   assert.equal(photo.type,'image/jpeg');assert.equal(photo.w,512);assert.equal(photo.h,512);assert.ok(photo.size>0&&photo.size<=200000);
   await page.evaluate(()=>{window.identity={id:'fixture',epoch:1};window.photoPanel=GoodDinerPhotoPanel.mountPhotoPanel(document.querySelector('#panel'),{prepare:GoodDinerPhotoPreparation.prepareProfilePhoto,session:()=>identity});});
   await page.locator('input[name=profile-gallery]').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(photo.bytes)});
-  await page.getByText('Anteprima pronta.',{exact:false}).waitFor();await page.locator('img').waitFor({state:'visible'});assert.equal(await page.locator('img').evaluate(i=>i.naturalWidth||512),512);
+  await page.getByText('Anteprima pronta.',{exact:false}).waitFor();await page.locator('img').waitFor({state:'visible'});await page.waitForFunction(()=>{const img=document.querySelector('#panel img');return img?.complete&&img.naturalWidth===512&&img.naturalHeight===512;});assert.equal(await page.locator('img').evaluate(i=>i.naturalWidth),512);
   assert.equal(await page.locator('input[name=profile-camera]').getAttribute('capture'),'user');
   await page.getByRole('button',{name:'Rimuovi foto'}).click();await page.getByText('Foto rimossa.',{exact:false}).waitFor();assert.equal(await page.locator('img').getAttribute('src'),null);
   await page.locator('input[name=profile-gallery]').setInputFiles({name:'invalid.jpeg',mimeType:'image/jpeg',buffer:Buffer.from('<svg></svg>')});await page.getByText('Foto non elaborata.',{exact:false}).waitFor();
