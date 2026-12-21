@@ -16,8 +16,9 @@ function run(source){
  win.confirm=()=>false;elements['from-2-0'].value='12:00';check(!g.copyScheduleWeek(form,0)&&elements['from-2-0'].value==='12:00','Cancel preserves edits');
  win.confirm=()=>true;elements['to-0-1'].value='';let rejected=false;try{g.copyScheduleWeek(form,0)}catch{rejected=true}check(rejected,'Incomplete source rejected');
  s.bookingSchedule={capacity:8,duration:90,windows:[{day:1,from:'11:30',to:'14:30'}],overrides:[]};check(g.scheduleForm().includes('Applica a tutta settimana')&&g.scheduleForm().includes('name="closed-1" checked'),'Persisted closures rendered');
- Object.assign(s,{user:{id:'m1'},restaurants:[{id:'v1',owner_id:'m1',verified_at:'2026-01-01'}],merchantLicense:{is_usable:true},bookingSettings:{enabled:true},bookingSchedule:{capacity:0,windows:[]}});
+ Object.assign(s,{user:{id:'m1'},restaurants:[{id:'v1',owner_id:'m1',verified_at:'2026-01-01'}],merchantLicense:{is_usable:true},bookingSettings:{enabled:true,online_paused:false},bookingSchedule:{capacity:0,windows:[]}});
  check(g.bookingVisibilityNotice().includes('Configurazione incompleta'),'Merchant sees actual catalog prerequisite');
+ delete s.bookingSettings.online_paused;check(g.bookingVisibilityNotice().includes('Stato prenotazioni non disponibile'),'Missing reception flag is not an authoritative status');s.bookingSettings.online_paused=false;
  s.bookingCatalogUnavailable=true;check(g.bookingCatalogRows('cantina').includes('Impossibile caricare'),'Failed catalog not mistaken for missing restaurant');
  s.bookingCatalogUnavailable=false;s.bookingCatalog=[{id:'v1',name:'Osteria La Cantina',city:'Torri del Benaco'}];check(g.bookingCatalogRows('cantina torri').includes('Osteria La Cantina'),'Search matches terms across fields');
  elements.capacity={value:'30'};elements.duration={value:'90'};

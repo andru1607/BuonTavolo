@@ -14,6 +14,7 @@ async function testRecovery() {
   let lastInsert = null;
   let profileUpdateError = null;
   const query = {
+    data: [], error: null,
     update() {
       return {eq: () => ({select: () => ({single: async () => ({error: profileUpdateError})})})};
     },
@@ -24,7 +25,7 @@ async function testRecovery() {
   const context = {
     sdk: {createClient: () => ({
       auth: {
-        onAuthStateChange(fn) { fn('PASSWORD_RECOVERY'); },
+        onAuthStateChange(fn) { fn('PASSWORD_RECOVERY',{user}); },
         getUser: async () => ({data: {user}}),
         resetPasswordForEmail: async (email,options) => { recoveryEmails.push({email,redirectTo:options.redirectTo}); return {error:null}; },
         resend: async payload=>{resent.push(payload);return {error:null};},
@@ -40,7 +41,7 @@ async function testRecovery() {
   };
   const js = fs.readFileSync(path.join(__dirname, '../official.js'), 'utf8');
   await vm.runInNewContext(js.replace(/import\('https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase[^']+'\)/, 'Promise.resolve(globalThis.sdk)'), context);
-  const submit = () => events.submit({preventDefault() {}, target: {id: 'reset-form', elements: {password: {value: 'solo-prova-locale'}}}});
+  const submit = () => events.submit({preventDefault() {}, target: {id: 'reset-form', elements: {password: {value: 'solo-prova-locale'},confirmPassword:{value:'solo-prova-locale'}}}});
   assert.match(app.innerHTML, /id="reset-form"/);
   await submit();
   assert.match(app.innerHTML, /id="reset-form"/);

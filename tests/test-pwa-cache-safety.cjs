@@ -7,10 +7,10 @@ async function run(){
  const handlers={},written=[],deleted=[],opened=[],network=[],preloaded=[];
  const origin='https://www.gooddiner.it';
  const self={location:{origin},addEventListener:(name,fn)=>handlers[name]=fn,skipWaiting:async()=>{},clients:{claim:async()=>{claimed=true}}};
- let claimed=false,fail=false,available=true,responseMode='basic',cached={cached:true};
- const cache={addAll:async(paths)=>preloaded.push(...paths),put:async(req)=>written.push(req.url),match:async()=>available?cached:undefined};
+ let claimed=false,fail=false,available=true,responseMode='basic',cached={cached:true},responseHeaders={};
+ const cache={put:async(req)=>{written.push(typeof req==='string'?req:req.url);if(typeof req==='string')preloaded.push(new URL(req).pathname);},match:async()=>available?cached:undefined};
  const caches={open:async(name)=>{opened.push(name);return cache},keys:async()=>['gooddiner-old','unrelated',currentCache],delete:async(name)=>deleted.push(name)};
- const fetch=async(req,options)=>{network.push([req.url,options?.cache]);if(fail)throw Error('offline');return {ok:responseMode!=='error',redirected:responseMode==='redirect',type:responseMode,clone(){return this}}};
+ const fetch=async(req,options)=>{network.push([typeof req==='string'?req:req.url,options?.cache]);if(fail)throw Error('offline');return {ok:responseMode!=='error',redirected:responseMode==='redirect',type:responseMode,headers:{get:n=>responseHeaders[n]||null,has:n=>Object.hasOwn(responseHeaders,n)},clone(){return this}}};
  class Response{constructor(body,options){this.body=body;this.status=options.status}}
  new Function('self','caches','fetch','URL','Response',src)(self,caches,fetch,URL,Response);
  const request=(url,method='GET',auth=false)=>({url,method,headers:{has:n=>auth&&n==='Authorization'}});
@@ -25,11 +25,16 @@ async function run(){
   assert.deepEqual(network.at(-1),[origin+p,'no-store']);
   assert.ok(!written.includes(origin+p));
  }
- await event(request(origin+'/official.css'));await Promise.resolve();await Promise.resolve();
- assert.ok(written.includes(origin+'/official.css'));
+ const beforeStyle=written.length;await event(request(origin+'/official.css'));await Promise.resolve();await Promise.resolve();
+ assert.equal(written.length,beforeStyle+1);assert.ok(written.includes(origin+'/official.css'));
  const initial=written.length;
  for(const mode of ['redirect','opaque','opaqueredirect','error']){responseMode=mode;await event(request(origin+'/official.css'));await Promise.resolve();assert.equal(written.length,initial)}
- fail=true;
+ responseMode='basic';
+ for(const headers of [{'Cache-Control':'private, max-age=60'},{'Cache-Control':'max-age=0, no-store'},{'Vary':'Accept-Encoding, Cookie'},{'Vary':'Authorization'},{'Vary':'*'},{'Set-Cookie':'fixture'}]){
+  responseHeaders=headers;await event(request(origin+'/official.css'));await Promise.resolve();await Promise.resolve();assert.equal(written.length,initial,'private response not cached');
+ }
+ responseHeaders={'Cache-Control':'no-store'};let reinstall;handlers.install({waitUntil:p=>{reinstall=p}});await reinstall;assert.equal(written.length,initial,'precache honors no-store');
+ responseHeaders={};fail=true;
  for(const p of ['/','/index.html','/official.js','/config.js','/client-export.js','/qr-core.js','/turnstile.js','/auth-feedback.js','/install.js']){
   assert.equal((await event(request(origin+p))).status,503,'no stale executable shell: '+p);
  }

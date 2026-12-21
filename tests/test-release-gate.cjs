@@ -13,12 +13,13 @@ assert.ok(index.indexOf('<script src="/config.js">') < index.indexOf('<script sr
 assert.ok(index.indexOf('<script src="/turnstile.js">') < index.indexOf('src="/official.js"'));
 assert.match(config, /registrationEnabled:\s*true/,'customer email signup and invited merchants are enabled');
 assert.match(config, /registrationMode:\s*"invite"/,'merchant invitation mode is enabled');
-assert.match(config, /turnstileSiteKey:\s*""/,'no invented site key or secret');
+assert.match(config, /turnstileSiteKey:\s*"0x4AAAAAAG5PEyHsyfL5Anu4"/,'founder-provided public site key only');
+assert.doesNotMatch(read('studio/index.html'),/turnstile|captcha/i,'Studio is excluded from CAPTCHA');
 assert.match(index, /noindex,nofollow/,'no SEO before approval');
 assert.match(js, /registrationEnabled=cfg\.registrationEnabled===true/,'signup is gated, not merely hidden');
 assert.match(js, /if\(!registrationEnabled\)throw Error\('Registrazioni non ancora disponibili/,'SDK signup calls must be blocked');
-assert.ok(js.includes("captchaToken:captcha"),'signups and anonymous flow pass challenge token');
-assert.ok(js.includes("captchaToken:captchaToken(form)"),'login/recovery pass challenge token');
+assert.ok(js.includes("gd_signup_receipt:receipt"),"only signups pass a server-issued receipt");
+assert.ok(!js.includes("captchaToken:captchaToken(form)"),"login/recovery stay unchanged");
 assert.match(js,/GoodDinerCaptcha\?\.cleanup\(\)/,'widget removed before re-render');
 assert.ok(!helper.includes('Secret key')&&!helper.includes('secretKey'),'client never embeds Turnstile server secret');
 
@@ -57,3 +58,24 @@ assert.equal(reset,1);
 adapter.cleanup();
 assert.equal(removed,1);
 console.log('PASS: controlled invite-only signup, public CAPTCHA readiness and Turnstile widget lifecycle');
+
+const smoke=read('scripts/live-smoke.mjs'), workflow=read('.github/workflows/gooddiner-tests.yml');
+assert.ok(smoke.includes('GOODDINER_EXPECT_INVITE_PILOT')&&smoke.includes("origin!=='https://www.gooddiner.it'"));
+for(const gate of ['structuredReviewsEnabled','factualNoShowEnabled','mfaSetupEnabled','reputationSharingEnabled','bookingReputationEnabled','rewardsEnabled','businessLeadIntakeEnabled'])assert.ok(smoke.includes("'"+gate+"'"));
+assert.ok(workflow.includes('Published pilot HTTPS smoke (read only)')&&workflow.includes('GOODDINER_EXPECT_INVITE_PILOT: \'true\'')&&workflow.includes('github.event.pull_request.head.repo.full_name == github.repository'));
+console.log('PASS: published pilot smoke is explicit, canonical and separate from candidate checks');
+
+const inviteLine=smoke.match(/const invitationMode=(.*);/);
+assert.ok(inviteLine,'actual live invitation expression found');
+const detectsInvitation=new Function('deployedConfig','return '+inviteLine[1]);
+assert.equal(detectsInvitation(config),true,'live check recognizes approved actual configuration');
+assert.equal(detectsInvitation("registrationMode:   'invite'"),true);
+assert.equal(detectsInvitation('registrationMode: "public"'),false);
+assert.equal(detectsInvitation('registrationMode: "invite-only"'),false);
+const captchaLine=smoke.split('\n').find(line=>line.includes('if(shouldBeOpen&&!invitationMode&&!/turnstileSiteKey:'));
+assert.ok(captchaLine,'actual live CAPTCHA expression found');
+const captchaExpression=captchaLine.slice(captchaLine.indexOf('!/turnstileSiteKey:')+1,captchaLine.indexOf('.test(deployedConfig)')+'.test(deployedConfig)'.length);
+const detectsCaptcha=new Function('deployedConfig','return '+captchaExpression);
+assert.equal(detectsCaptcha('turnstileSiteKey: ""'),false);
+assert.equal(detectsCaptcha("turnstileSiteKey:   'public-test-key'"),true);
+console.log('PASS: live smoke invitation and CAPTCHA regexes evaluated against real and negative fixture configurations');
