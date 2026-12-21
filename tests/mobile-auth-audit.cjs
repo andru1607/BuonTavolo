@@ -19,6 +19,7 @@ const profiles=[
  ['android-small',chromium,{...devices['Pixel 7'],viewport:{width:360,height:800},screen:{width:360,height:800}}],
  ['android-pixel',chromium,devices['Pixel 7']]
 ];
+const required=/signupCaptchaRequired:\s*true/.test(fs.readFileSync('config.js','utf8'));
 const reports=[];
 async function run(){
  fs.mkdirSync('mobile-audit',{recursive:true});
@@ -69,7 +70,7 @@ async function run(){
    await page.locator('.gd-auth-shell [data-action="signup"]').click();
    await capture('choice','.gd-auth-choice-client');
    await page.locator('.gd-auth-choice-client').click();
-   await page.locator('.qa-widget').waitFor({state:'visible'});
+   if(required)await page.locator('.qa-widget').waitFor({state:'visible'});else assert.equal(await page.locator('[data-gd-captcha]').count(),0);
    await capture('customer','#signup-customer-form');
    const customer=page.locator('#signup-customer-form');
    await customer.locator('[name=nickname]').fill('Cliente QA');
@@ -78,29 +79,29 @@ async function run(){
    await customer.locator('[name=confirmPassword]').fill('fixture-only-password');
    await customer.locator('[name=termsAck]').check();
    await customer.locator('[name=privacyAck]').check();
-   await customer.locator('[data-gd-captcha-retry]').click();
+   if(required){await customer.locator('[data-gd-captcha-retry]').click();
    assert.ok(await page.evaluate(()=>window.__qaSizes.length>=2),'retry remounted widget');
-   await customer.locator('.qa-widget').click();
+   await customer.locator('.qa-widget').click();}
    await customer.locator('button[type=submit]').click();
    await capture('confirm','#resend-confirm-form');
    assert.equal(await page.locator('[data-gd-captcha]').count(),0);
-   assert.equal(proofCalls.length,1);assert.deepEqual(Object.keys(proofCalls[0]).sort(),['captcha_token','email']);
-   assert.equal(await page.evaluate(()=>window.__qaSignups[0].receipt),'a'.repeat(64));
+   if(required){assert.equal(proofCalls.length,1);assert.deepEqual(Object.keys(proofCalls[0]).sort(),['captcha_token','email']);
+   assert.equal(await page.evaluate(()=>window.__qaSignups[0].receipt),'a'.repeat(64));}else{assert.equal(proofCalls.length,0);assert.equal(await page.evaluate(()=>window.__qaSignups.length),1);assert.equal(await page.evaluate(()=>Object.hasOwn(window.__qaSignups[0],'receipt')&&window.__qaSignups[0].receipt!=null),false);}
    await page.locator('.gd-auth-shell [data-action="signin"]').click();
    await page.locator('.gd-auth-shell [data-action="signup"]').click();
    await page.locator('.gd-auth-choice-merchant').click();
-   await page.locator('.qa-widget').waitFor({state:'visible'});
+   if(required)await page.locator('.qa-widget').waitFor({state:'visible'});else assert.equal(await page.locator('[data-gd-captcha]').count(),0);
    await capture('merchant','#signup-merchant-form');
    const merchant=page.locator('#signup-merchant-form');
    assert.ok(await merchant.locator('[name=inviteCode]').isVisible());
-   assert.equal(await page.locator('[data-gd-captcha]').count(),1);
-   const fit=await page.locator('[data-gd-captcha]').evaluate(x=>({width:x.clientWidth,mode:window.__qaSizes.at(-1)}));
-   assert.equal(fit.mode,fit.width<300?'compact':'flexible');
+   assert.equal(await page.locator('[data-gd-captcha]').count(),required?1:0);
+   if(required){const fit=await page.locator('[data-gd-captcha]').evaluate(x=>({width:x.clientWidth,mode:window.__qaSizes.at(-1)}));
+   assert.equal(fit.mode,fit.width<300?'compact':'flexible');}
    await ctx.close();
   }finally{await browser.close();}
  }
  assert.equal(reports.length,profiles.length*6);
  fs.writeFileSync('mobile-audit/auth-report.json',JSON.stringify(reports,null,2));
- console.log('AUTH_MOBILE_SUMMARY '+JSON.stringify({screens:reports.length,failures:0,profiles:profiles.length,fixtureOnly:true}));
+ console.log('AUTH_MOBILE_SUMMARY '+JSON.stringify({screens:reports.length,failures:0,profiles:profiles.length,fixtureOnly:true,signupProofRequired:required}));
 }
 run().catch(e=>{fs.mkdirSync('mobile-audit',{recursive:true});fs.writeFileSync('mobile-audit/auth-report.json',JSON.stringify(reports,null,2));console.error(e);process.exitCode=1;});

@@ -22,6 +22,6 @@ assert.match(cfg,/registrationEnabled:\s*true/);
 assert.match(cfg,/registrationMode:\s*"invite"/);
 const publicSiteKey = source => source.match(/turnstileSiteKey:\s*"([^"]+)"/)?.[1];
 assert.equal(publicSiteKey(cfg), '0x4AAAAAAG5PEyHsyfL5Anu4', 'authorized public Turnstile site key');
-assert.match(cfg,/signupCaptchaRequired:\s*true/);
+assert.match(cfg,/signupCaptchaRequired:\s*false/,'visual-only release must not call the uninstalled issuer');
 assert.match(read('database/gooddiner_invite_only_beta.sql'),/invite_only_enabled boolean not null default false/);
 console.log('PASS: Supabase still has registration gate; merchant invitation flag is enabled');

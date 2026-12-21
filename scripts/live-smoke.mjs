@@ -91,6 +91,7 @@ try{
     await check('/robots.txt','https://www.gooddiner.it/sitemap.xml');
     await check('/sitemap.xml','https://www.gooddiner.it/scopri.html');
     if(!/turnstileSiteKey:\s*["'][^"']{8,}["']/.test(deployedConfig))console.warn('PILOT LIMIT: public client CAPTCHA key absent; independently verify server signup abuse controls before a public campaign.');
+    if(!/\bsignupCaptchaRequired:\s*true\b/.test(deployedConfig))console.warn('PILOT LIMIT: signup proof enforcement has not been enabled; do not infer anti-bot protection from a public site key.');
     console.log('PASS published free-pilot configuration (not a backend or legal approval)');
   }
   const expectedLeadIntake=process.env.GOODDINER_EXPECT_LEADS_OPEN==='true';
