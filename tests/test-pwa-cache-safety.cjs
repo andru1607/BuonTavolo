@@ -26,6 +26,7 @@ async function run(){
   assert.ok(!written.includes(origin+p));
  }
  const beforeStyle=written.length;await event(request(origin+'/official.css'));await Promise.resolve();await Promise.resolve();
+ assert.deepEqual(network.at(-1),[origin+'/official.css','no-store']);
  assert.equal(written.length,beforeStyle+1);assert.ok(written.includes(origin+'/official.css'));
  const initial=written.length;
  for(const mode of ['redirect','opaque','opaqueredirect','error']){responseMode=mode;await event(request(origin+'/official.css'));await Promise.resolve();assert.equal(written.length,initial)}
