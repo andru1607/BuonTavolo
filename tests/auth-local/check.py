@@ -163,4 +163,29 @@ require_ok(request(AUTH,"/user",{"password":NEW},token,method="PUT"),"update pas
 require_denied(login(existing),"old password")
 require_ok(login(existing,NEW),"new password")
 print("PASS: recovery email and password reset without CAPTCHA")
+# Rehearse the exact operator transition on the disposable database.
+from pathlib import Path
+def transition(expected,target,reason):
+    script=Path("database/set_signup_captcha_policy.sql").read_text()
+    prefix="set gooddiner.expected_signup_policy='%s';set gooddiner.target_signup_policy='%s';set gooddiner.signup_policy_change_reason='%s';\n"%(expected,target,reason)
+    return subprocess.run(["docker","exec","-i","gd-qa-db","psql","-X","-qAt","-U","postgres","-d","signup_qa","-v","ON_ERROR_STOP=1"],input=prefix+script,text=True,capture_output=True,timeout=25)
+def snapshot():
+    return sql("select jsonb_build_array((select count(*) from auth.users),(select count(*) from public.profiles),(select count(*) from gd_private.privacy_choice_events),(select count(*) from gd_private.marketing_signup_sources),(select count(*) from gd_private.signup_invites),(select count(*) from gd_private.signup_captcha_receipts))::text")
+before=snapshot()
+assert transition("required","staged","QA rollback rehearsal").returncode==0
+assert snapshot()==before, "policy transition modified existing records"
+assert transition("required","staged","QA stale state rehearsal").returncode!=0
+assert sql("select count(*) from gd_private.signup_captcha_policy_audit")=="1"
+require_ok(login(existing,NEW),"existing login after rollback")
+require_denied(signup("rollback-invalid-invite@example.test",{"gd_invite_purpose":"merchant","gd_invite":"f"*32}),"rollback keeps merchant invite validation")
+assert count("rollback-invalid-invite@example.test")==0
+require_ok(signup("rollback-customer@example.test"),"staged rollback permits ordinary customer")
+assert count("rollback-customer@example.test")==1
+assert transition("staged","required","QA restore enforcement").returncode==0
+require_denied(signup("reenforced@example.test"),"restored proof guard")
+assert count("reenforced@example.test")==0
+require_ok(login(existing,NEW),"existing login after enforcement restored")
+assert sql("select count(*) from gd_private.signup_captcha_policy_audit where previous_required<>new_required")=="2"
+assert sql("select count(*) from gd_private.registration_gate where not is_open and invite_only_enabled")=="1"
+print("PASS: reversible operator policy transition, stale-state refusal, audit, preserved records and merchant invitation rules")
 print("LOCAL_AUTH_SUMMARY real GoTrue, real PostgreSQL, local SMTP; no hosted accounts or live Cloudflare")

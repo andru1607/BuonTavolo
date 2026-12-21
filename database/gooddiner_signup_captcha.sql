@@ -5,6 +5,16 @@ create table gd_private.signup_captcha_policy (
   required boolean not null default false
 );
 insert into gd_private.signup_captcha_policy(singleton,required) values(true,false);
+create table gd_private.signup_captcha_policy_audit (
+ id bigint generated always as identity primary key,
+ previous_required boolean not null,
+ new_required boolean not null check(new_required<>previous_required),
+ reason text not null check(char_length(btrim(reason)) between 12 and 200),
+ changed_at timestamptz not null default clock_timestamp()
+);
+alter table gd_private.signup_captcha_policy_audit enable row level security;
+revoke all on gd_private.signup_captcha_policy_audit from public,anon,authenticated,service_role,supabase_auth_admin;
+revoke all on sequence gd_private.signup_captcha_policy_audit_id_seq from public,anon,authenticated,service_role,supabase_auth_admin;
 alter table gd_private.signup_captcha_policy enable row level security;
 revoke all on gd_private.signup_captcha_policy from public,anon,authenticated,service_role,supabase_auth_admin;
 create table gd_private.signup_captcha_receipts (

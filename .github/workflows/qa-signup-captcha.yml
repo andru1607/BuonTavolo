@@ -9,6 +9,7 @@ on:
       - 'tests/sql/qa-signup-captcha.sql'
       - 'tests/sql/qa-signup-concurrency.py'
       - 'database/check_signup_captcha_release.sql'
+      - 'database/set_signup_captcha_policy.sql'
       - '.github/workflows/qa-signup-captcha.yml'
   workflow_dispatch:
 permissions:
