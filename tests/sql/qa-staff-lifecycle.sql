@@ -1,0 +1,57 @@
+-- Disposable model only, plus actual SQL privilege checks.
+begin;
+do $qa$
+declare ca uuid:='10000000-0000-4000-8000-000000000003'; cb uuid:='10000000-0000-4000-8000-000000000004'; ma uuid:='10000000-0000-4000-8000-000000000001'; mb uuid:='10000000-0000-4000-8000-000000000002'; ra uuid:='20000000-0000-4000-8000-000000000001'; rb uuid:='20000000-0000-4000-8000-000000000002'; t text; v jsonb; iid uuid; aid uuid; other_token text; day date:=(now() at time zone 'Europe/Rome')::date; n int:=0;
+begin
+ if exists(select 1 from unnest(array['anon','authenticated','service_role']) r where has_table_privilege(r,'gd_private.staff_agenda_invites','SELECT,INSERT,UPDATE,DELETE')) then raise exception 'FAIL_ACL';end if;n:=n+1;
+ if has_function_privilege('anon','public.gooddiner_staff_invite_accept(text)','EXECUTE') or not has_function_privilege('authenticated','public.gooddiner_staff_invite_accept(text)','EXECUTE') then raise exception 'FAIL_RPC_ACL';end if;n:=n+1;
+ perform set_config('request.jwt.claim.sub',ma::text,true);
+ begin perform public.gooddiner_staff_invite_create(rb,'customer-b@gooddiner-qa.invalid');raise exception 'FAIL_OWNER_SCOPE';exception when others then if sqlerrm<>'STAFF_DENIED' then raise;end if;end;n:=n+1;
+ v:=public.gooddiner_staff_invite_create(ra,'customer-b@gooddiner-qa.invalid');t:=v->>'token';iid:=(v->>'invite_id')::uuid;
+ if t !~ '^[a-f0-9]{64}$' or not exists(select 1 from gd_private.staff_agenda_invites where id=iid and token_digest=extensions.digest(t,'sha256')) then raise exception 'FAIL_DIGEST';end if;n:=n+1;
+ begin perform public.gooddiner_staff_invite_create(ra,'customer-b@gooddiner-qa.invalid');raise exception 'FAIL_PENDING';exception when others then if sqlerrm<>'STAFF_INVITE_PENDING' then raise;end if;end;n:=n+1;
+ perform set_config('request.jwt.claim.sub',ca::text,true);
+ begin perform public.gooddiner_staff_invite_accept(t);raise exception 'FAIL_EMAIL_MISMATCH';exception when others then if sqlerrm<>'STAFF_INVITE_INVALID' then raise;end if;end;n:=n+1;
+ begin perform public.gooddiner_staff_agenda(ra,day);raise exception 'FAIL_UNASSIGNED';exception when others then if sqlerrm<>'STAFF_DENIED' then raise;end if;end;n:=n+1;
+ perform set_config('request.jwt.claim.sub',cb::text,true);
+ begin perform public.gooddiner_staff_invite_accept('invalid');raise exception 'FAIL_MALFORMED';exception when others then if sqlerrm<>'STAFF_DENIED' then raise;end if;end;n:=n+1;
+ update gd_private.staff_agenda_invites set created_at=now()-interval '2 days',expires_at=now()-interval '1 day' where id=iid;
+ begin perform public.gooddiner_staff_invite_accept(t);raise exception 'FAIL_EXPIRED';exception when others then if sqlerrm<>'STAFF_INVITE_INVALID' then raise;end if;end;n:=n+1;
+ perform set_config('request.jwt.claim.sub',ma::text,true);
+ v:=public.gooddiner_staff_invite_create(ra,'customer-b@gooddiner-qa.invalid');t:=v->>'token';iid:=(v->>'invite_id')::uuid;
+ if not public.gooddiner_staff_revoke(ra,iid,null) then raise exception 'FAIL_CANCEL';end if;n:=n+1;
+ perform set_config('request.jwt.claim.sub',cb::text,true);
+ begin perform public.gooddiner_staff_invite_accept(t);raise exception 'FAIL_CANCELLED';exception when others then if sqlerrm<>'STAFF_INVITE_INVALID' then raise;end if;end;n:=n+1;
+ perform set_config('request.jwt.claim.sub',ma::text,true);
+ v:=public.gooddiner_staff_invite_create(ra,'customer-b@gooddiner-qa.invalid');t:=v->>'token';
+ perform set_config('request.jwt.claim.sub',cb::text,true);
+ v:=public.gooddiner_staff_invite_accept(t);aid:=(v->>'assignment_id')::uuid;
+ if not gd_private.staff_agenda_allowed(ra) or gd_private.staff_agenda_allowed(rb) then raise exception 'FAIL_ACCEPT_SCOPE';end if;n:=n+1;
+ begin perform public.gooddiner_staff_invite_accept(t);raise exception 'FAIL_REPLAY';exception when others then if sqlerrm<>'STAFF_INVITE_INVALID' then raise;end if;end;n:=n+1;
+ v:=public.gooddiner_staff_agenda(ra,day);
+ if jsonb_array_length(v->'bookings')<>1 or exists(select 1 from jsonb_array_elements(v->'bookings') b where b->>'restaurant_id'<>ra::text or b ?| array['customer_id','voucher_id','discount_percent','no_show_dispute_reason']) then raise exception 'FAIL_AGENDA_FIELDS';end if;n:=n+1;
+ begin perform public.gooddiner_staff_agenda(rb,day);raise exception 'FAIL_FOREIGN_AGENDA';exception when others then if sqlerrm<>'STAFF_DENIED' then raise;end if;end;n:=n+1;
+ perform set_config('request.jwt.claim.sub',mb::text,true);
+ v:=public.gooddiner_staff_invite_create(rb,'customer-b@gooddiner-qa.invalid');other_token:=v->>'token';
+ begin perform public.gooddiner_staff_revoke(ra,null,aid);raise exception 'FAIL_FOREIGN_REVOKE';exception when others then if sqlerrm<>'STAFF_DENIED' then raise;end if;end;n:=n+1;
+ perform set_config('request.jwt.claim.sub',cb::text,true);
+ begin perform public.gooddiner_staff_invite_accept(other_token);raise exception 'FAIL_SECOND_VENUE';exception when others then if sqlerrm<>'STAFF_ALREADY_ASSIGNED' then raise;end if;end;n:=n+1;
+ perform set_config('request.jwt.claim.sub',ma::text,true);
+ if not public.gooddiner_staff_revoke(ra,null,aid) then raise exception 'FAIL_REVOKE';end if;n:=n+1;
+ perform set_config('request.jwt.claim.sub',cb::text,true);
+ begin perform public.gooddiner_staff_agenda(ra,day);raise exception 'FAIL_REVOKED_AGENDA';exception when others then if sqlerrm<>'STAFF_DENIED' then raise;end if;end;n:=n+1;
+ v:=public.gooddiner_staff_invite_accept(other_token);
+ if not gd_private.staff_agenda_allowed(rb) or gd_private.staff_agenda_allowed(ra) then raise exception 'FAIL_REASSIGN';end if;n:=n+1;
+ if n<>20 then raise exception 'ASSERT_COUNT_%',n;end if;
+end $qa$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+do $$begin
+ if jsonb_array_length(public.gooddiner_staff_agenda('20000000-0000-4000-8000-000000000002',(now() at time zone 'Europe/Rome')::date)->'bookings')<>1 then raise exception 'FAIL_AUTHENTICATED_AGENDA';end if;
+ begin perform public.gooddiner_staff_agenda('20000000-0000-4000-8000-000000000001',(now() at time zone 'Europe/Rome')::date);raise exception 'FAIL_AUTHENTICATED_FOREIGN';exception when others then if sqlerrm<>'STAFF_DENIED' then raise;end if;end;
+ begin perform 1 from gd_private.staff_agenda_invites;raise exception 'FAIL_DIRECT_ACCESS';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
+rollback;
+do $$begin if exists(select 1 from gd_private.staff_agenda_invites) or exists(select 1 from gd_private.staff_agenda_assignments) then raise exception 'FAIL_ROLLBACK';end if;end$$;
+select 'PASS 20 lifecycle + 3 authenticated checks + rollback' as result;
