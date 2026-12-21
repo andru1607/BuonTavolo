@@ -70,7 +70,7 @@ async function run(){
  const gd=ctx.window.GD;
  assert.equal(gd.state.visits.length,251,'client and merchant histories initially separated');
  assert.equal(gd.state.totals.customer.confirmed_visits,307);
- assert.deepEqual(JSON.parse(JSON.stringify(rpcCalls.map(r=>r.name))),['get_my_dinerpass_counts','get_my_restaurant_counts','get_my_merchant_license','get_my_merchant_invite_status','gooddiner_activity_notifications','gooddiner_booking_schedule']);
+ assert.deepEqual(rpcCalls.map(r=>r.name).sort(),['get_my_dinerpass_counts','get_my_restaurant_counts','get_my_merchant_license','get_my_merchant_invite_status','gooddiner_activity_notifications','gooddiner_booking_schedule'].sort(),'all six RPCs exactly once; independent requests may run concurrently');
  assert.match(app.innerHTML,/aria-label="Notifiche, 3 non lette"/,'combined notification badge');
  gd.state.side='customer';gd.state.section='pass';gd.render();
  assert.match(app.innerHTML,/<small>Visite confermate<\/small><strong>307<\/strong>/,'personal totals do not cap at 250');
