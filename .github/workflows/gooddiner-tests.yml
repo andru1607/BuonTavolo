@@ -54,6 +54,11 @@ jobs:
           GOODDINER_EXPECT_INVITE_PILOT: 'true'
           GOODDINER_EXPECT_LEADS_OPEN: 'false'
         run: node scripts/live-smoke.mjs
+      # The new endpoint is staged independently of the public app/database.
+      # Only malformed requests and one deliberately invalid provider token.
+      - name: Staged signup proof HTTPS negative smoke
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/gooddiner-discovery-booking-design-dec17' }}
+        run: node scripts/check-staged-signup-proof.mjs
       - name: Explain skipped live smoke
         if: ${{ github.ref == 'refs/heads/main' && vars.GOODDINER_BASE_URL == '' && github.event_name != 'workflow_dispatch' }}
         run: echo "::warning::GOODDINER_BASE_URL not configured; live HTTPS deployment has NOT been verified."
