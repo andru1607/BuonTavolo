@@ -70,25 +70,27 @@ async function uiShell(page){
   stage='Chromium real merchant login';const merchant=await session(browser,devices['Pixel 7'],accounts.merchant,MERCHANT,'merchant');await uiShell(merchant);pass('merchant login and verified venue');
   stage='data isolation';const foreign=await customer.evaluate(async id=>{const r=await GD.client().from('profiles').select('id').eq('id',id);return r.error?null:r.data.length;},OTHER_CUSTOMER);assert.equal(foreign,0);
   assert.equal((await rpc(merchant,'gooddiner_bookings',{p_action:'list',p_payload:{mode:'merchant',restaurant_id:OTHER_VENUE,scope:'service'}})).error,true);pass('real Data API row isolation and foreign venue denial');
-  stage='customer real booking UI';await action(customer,'booking-open');
+  stage='customer opens Esplora from mobile navigation';await customer.locator('.mobile-nav [data-section="bookings"]').click();
+  await customer.waitForFunction(()=>GD.state.view==='booking-customer'&&!GD.state.busy,{},{timeout:25000});
+  const catalog=await rpc(customer,'gooddiner_bookings',{p_action:'catalog',p_payload:{}});assert.equal(catalog.error,false);assert.ok(catalog.data.some(v=>v.id===VENUE));pass('real booking catalog accessible from Esplora');
+  stage='customer selects QA venue';
   await customer.locator('[data-action="booking-select"][data-id="'+VENUE+'"]').first().waitFor({timeout:30000});
   await customer.locator('[data-action="booking-select"][data-id="'+VENUE+'"]').first().click();
-  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+2*86400000));
+  stage='customer selects date and guests';const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+2*86400000));
   await customer.locator('#booking-create-form input[name=day]').fill(day);
   await customer.locator('#booking-create-form select[name=party]').selectOption('2');
   await customer.locator('#booking-create-form button[value=slots]').click();
-  await customer.locator('#booking-create-form input[name=slot]').first().waitFor({timeout:25000});
+  stage='actual slot query';await customer.locator('#booking-create-form input[name=slot]').first().waitFor({timeout:25000});
   await customer.locator('#booking-create-form input[name=slot]').first().check();
   await customer.locator('#booking-create-form input[name=name]').fill('QA Browser 21');
-  await customer.locator('#booking-create-form .gd-booking-checkout button[type=submit]').click();
+  stage='customer submits booking';await customer.locator('#booking-create-form .gd-booking-checkout button[type=submit]').click();
   await customer.waitForFunction(()=>GD.state.bookings.some(b=>b.booking_name==='QA Browser 21'&&b.status==='confirmed'),{},{timeout:35000});
   bookingId=await customer.evaluate(()=>GD.state.bookings.find(b=>b.booking_name==='QA Browser 21'&&b.status==='confirmed').id);pass('real customer form and instant booking');
-  stage='merchant agenda real booking';await action(merchant,'booking-merchant');await merchant.locator('.gd-booking-manager').waitFor();
+  stage='merchant opens actual agenda';await merchant.locator('.mobile-nav [data-section="bookings"]').click();await merchant.locator('.gd-booking-manager').waitFor();
   await action(merchant,'booking-agenda-all');
   await merchant.waitForFunction(id=>GD.state.bookings.some(b=>b.id===id&&b.status==='confirmed'),bookingId,{timeout:35000});
   assert.ok(await merchant.locator('.gd-booking-list').innerText().then(x=>x.includes('QA Browser 21')));pass('merchant agenda receives actual customer booking');
   stage='customer cancellation';customer.on('dialog',d=>d.accept());await customer.locator('[data-action="booking-cancel"][data-id="'+bookingId+'"]:visible').first().click();
-  const rows=await rpc(customer,'gooddiner_bookings',{p_action:'list',p_payload:{mode:'customer',scope:'history',page_size:50}});
   // UI action may still be in flight; wait for its completed state before checking persisted data.
   await customer.waitForFunction(()=>!GD.state.busy,{},{timeout:25000});
   const after=await rpc(customer,'gooddiner_bookings',{p_action:'list',p_payload:{mode:'customer',scope:'history',page_size:50}});
@@ -109,7 +111,7 @@ async function uiShell(page){
   try{const c=await session(wk,devices['iPhone 13'],accounts.customer,CUSTOMER,'customer');await uiShell(c);const m=await session(wk,devices['iPhone 13'],accounts.merchant,MERCHANT,'merchant');await uiShell(m);pass('WebKit iPhone profile authenticated customer and merchant');}finally{for(const p of pages.filter(p=>p.context().browser()===wk)){try{await p.evaluate(()=>GD.client()?.auth.signOut({scope:'local'}));}catch{}}await wk.close();}
   stage='browser errors';assert.ok(events.filter(x=>x==='real auth login').length>=4);assert.equal(events.filter(x=>x==='pageerror').length,0);
   pass('no unhandled browser errors');console.log('HOSTED_QA_SUMMARY '+JSON.stringify({checks:result.length,realAuthLogins:events.filter(x=>x==='real auth login').length,realHostedBackend:true,frontendDelivery:'checked-out static files with QA CSP',failures:0}));
- }catch{console.error('HOSTED_QA_FAIL '+stage);process.exitCode=1;}
+ }catch{console.error('HOSTED_QA_FAIL '+stage);for(const p of pages){try{const diagnostic=await p.evaluate(()=>({side:GD.state.side,view:GD.state.view,section:GD.state.section,busy:GD.state.busy,catalogLength:GD.state.bookingCatalog?.length,catalogUnavailable:GD.state.bookingCatalogUnavailable,bookingCount:GD.state.bookings?.length,partial:GD.state.bookingPartial,nav:!!document.querySelector('.mobile-nav'),bookingForm:!!document.querySelector('#booking-create-form'),slotCount:document.querySelectorAll('input[name=slot]').length}));console.log('SAFE_QA_STATE '+JSON.stringify(diagnostic));}catch{}}process.exitCode=1;}
  finally{
   for(const p of pages){try{await p.evaluate(()=>GD.client()?.auth.signOut({scope:'local'}));}catch{}}
   for(const c of contexts){try{await c.close();}catch{}}
