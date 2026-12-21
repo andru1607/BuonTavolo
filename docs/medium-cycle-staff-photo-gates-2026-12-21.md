@@ -20,3 +20,6 @@ Npm resta irraggiungibile. Alternativa autonoma: Go standard library image/jpeg 
 
 ## Consenso e prova browser dimostrativa
 Editor cliente sintetico: consenso separato non preselezionato per visita fittizia, nessun invio, revoca immediata nella demo; sostituzione/rimozione reset del consenso. Annullamento della nuova foto conserva la precedente e la scelta già espressa. Test WebKit/Chromium con PNG sintetico reale convertito a JPEG, conferma e rimozione, consenso/revoca, formato falso, refresh e ruolo merchant escluso. Non è verifica della persistenza, Auth reale o dispositivo fisico. Nessuna attivazione.
+
+## Consolidamento dei permessi e minimizzazione
+Candidato: ruolo gd_photo_gateway NOLOGIN/NOBYPASSRLS, solo EXECUTE su operazioni foto e rate; ruolo manutenzione separato senza lettura immagini. Grant per visita vincolato alla revisione esatta mostrata al cliente; ritardo o sostituzione non può conferire consenso a foto diversa. Pulizia scadenze e contatori oltre 24h, nessun job programmato o migrazione ospitata. Backup e tempi di conservazione da validare. Fix demo: inizializza pannello account, audit attende input allegato anziché visibilità. Test SQL/HTTP aggiornati; non è integrazione Auth reale.

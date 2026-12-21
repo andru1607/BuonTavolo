@@ -9,7 +9,7 @@ function jpegEnvelope(b){return b instanceof Uint8Array&&b.length>=5&&b.length<=
 function makeSqlAdapter(pool){
  if(!pool||typeof pool.query!=='function')throw Error('Trusted database pool required');
  const query=async(name,args)=>{const marks=args.map((_,i)=>'$'+(i+1)).join(',');const result=await pool.query({text:'select gd_private.'+name+'('+marks+') as value',values:args});if(!Array.isArray(result.rows)||result.rows.length!==1)throw Error('Invalid DB result');return result.rows[0].value;};
- return {take:(id,sid,write)=>query('photo_rate_take',[id,sid,write]),call:(op,id,sid,arg)=>{if(!Object.hasOwn(OPS,op))throw Error('Unknown operation');return query(OPS[op],op==='put'||VISIT.has(op)?[id,sid,arg]:[id,sid]);}};
+ return {take:(id,sid,write)=>query('photo_rate_take',[id,sid,write]),call:(op,id,sid,arg)=>{if(!Object.hasOwn(OPS,op))throw Error('Unknown operation');return query(OPS[op],op==='grant'?[id,sid,arg.visit_id,arg.revision]:op==='put'||VISIT.has(op)?[id,sid,arg]:[id,sid]);}};
 }
 function makeAuthVerifier({supabaseOrigin,publishableKey,fetchImpl=fetch,now=()=>Date.now()}){
  const origin=new URL(supabaseOrigin);
@@ -69,7 +69,7 @@ function makePhotoGateway({appOrigin,verify,db,reencode}){
    }else if(VISIT.has(op)){
     if(req.headers.get('content-type')!=='application/json')throw err(415);
     let data;try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBody(req,256)));}catch(e){if(e.status)throw e;throw err(400);}
-    if(!data||Object.keys(data).length!==1||!validId(data.visit_id))throw err(400);arg=data.visit_id;
+    if(!data||Object.keys(data).length!==(op==='grant'?2:1)||!validId(data.visit_id)||(op==='grant'&&!validId(data.revision)))throw err(400);arg=op==='grant'?{visit_id:data.visit_id,revision:data.revision}:data.visit_id;
    }else{if((await boundedBody(req,0)).length)throw err(400);}
    const result=await db.call(op,identity.id,identity.session,arg);
    if(READ.has(op)){if(result===null)return response(404);if(!jpegEnvelope(result))throw err(503);return response(200,result,'image/jpeg');}

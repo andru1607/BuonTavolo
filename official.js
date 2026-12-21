@@ -1583,7 +1583,7 @@ const GD = (() => {
     const merchant=side==='merchant',uid='preview-only-user',venue={id:'preview-only-venue',owner_id:uid,name:'Ristorante dimostrativo',city:'Città demo',verified_at:'2026-01-01T00:00:00Z'};
     state.user={id:uid,email:'demo@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z',is_anonymous:false};
     state.profile={id:uid,nickname:merchant?'Ristoratore demo':'Cliente demo',customer_code:'GD-DEMO'};
-    state.side=side;state.section=merchant?'merchant':'pass';state.view='app';state.previewVenueReviews=[];
+    state.side=side;state.section=merchant?'merchant':'pass';state.view='app';state.profilePanel='account';state.previewVenueReviews=[];
     state.restaurants=merchant?[venue]:Array.from({length:10},(_,i)=>({id:'preview-venue-'+i,name:'Ristorante demo '+(i+1),city:'Città demo'}));state.merchantLicense=merchant?{is_usable:true,license_status:'trialing',active_until:new Date(Date.now()+12*86400000).toISOString()}:null;
     const featured=!merchant&&Array.isArray(showcase)?showcase.slice(0,8).map((r,i)=>({id:'preview-venue-'+i,name:typeof r?.name==='string'?r.name.slice(0,80):'',city:typeof r?.city==='string'?r.city.slice(0,80):'',description:String(r?.description||'').slice(0,500),menu_text:String(r?.menu_text||'').slice(0,500),credit:String(r?.credit||'').slice(0,120),demo_photo:r?.photo,max_party:Number.isInteger(r?.max_party)&&r.max_party>=1&&r.max_party<=30?r.max_party:8,published:true,booking_available:true})).filter(r=>r.name&&r.city&&demoVenuePhoto(r)):[];
     for(const r of featured)state.restaurants[Number(r.id.split('-').at(-1))]=r;

@@ -2,15 +2,15 @@
 begin;
 -- Test payloads deliberately synthetic markers, not real photos.
 create function public.qa_photo_assert(b boolean,label text) returns void language plpgsql as $$begin if b is distinct from true then raise exception 'FAIL %',label;end if;raise notice 'PASS %',label;end;$$;
-grant execute on function public.qa_photo_assert(boolean,text) to service_role;
+grant execute on function public.qa_photo_assert(boolean,text) to gd_photo_gateway,gd_photo_maintenance;
 select public.qa_photo_assert(not has_table_privilege('authenticated','gd_private.customer_photo_private','select'),'client cannot read table');
 select public.qa_photo_assert(not has_table_privilege('service_role','gd_private.customer_photo_private','insert'),'service cannot directly write table');
 select public.qa_photo_assert(not has_function_privilege('anon','gd_private.photo_read_visit(uuid,uuid,uuid)','execute'),'anonymous denied');
 select public.qa_photo_assert(not has_function_privilege('authenticated','gd_private.photo_put(uuid,uuid,bytea)','execute'),'client cannot bypass gateway');
 select public.qa_photo_assert(not has_function_privilege('authenticated','gd_private.photo_read_visit(uuid,uuid,uuid)','execute'),'client cannot bypass read gateway');
-set local role service_role;
+set local role gd_photo_gateway;
 do $$
-declare a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; m uuid:='00000000-0000-0000-0000-000000000003'; n uuid:='00000000-0000-0000-0000-000000000004'; sa uuid:='10000000-0000-0000-0000-000000000001'; sb uuid:='10000000-0000-0000-0000-000000000002'; sm uuid:='10000000-0000-0000-0000-000000000003'; sn uuid:='10000000-0000-0000-0000-000000000004'; v uuid:='30000000-0000-0000-0000-000000000001'; vb uuid:='30000000-0000-0000-0000-000000000002'; oldv uuid:='30000000-0000-0000-0000-000000000003'; voidv uuid:='30000000-0000-0000-0000-000000000004'; j bytea:=decode('ffd8ff01ffd9','hex'); j2 bytea:=decode('ffd8ff02ffd9','hex'); rev uuid;
+declare a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; m uuid:='00000000-0000-0000-0000-000000000003'; n uuid:='00000000-0000-0000-0000-000000000004'; sa uuid:='10000000-0000-0000-0000-000000000001'; sb uuid:='10000000-0000-0000-0000-000000000002'; sm uuid:='10000000-0000-0000-0000-000000000003'; sn uuid:='10000000-0000-0000-0000-000000000004'; v uuid:='30000000-0000-0000-0000-000000000001'; vb uuid:='30000000-0000-0000-0000-000000000002'; oldv uuid:='30000000-0000-0000-0000-000000000003'; voidv uuid:='30000000-0000-0000-0000-000000000004'; j bytea:=decode('ffd8ff01ffd9','hex'); j2 bytea:=decode('ffd8ff02ffd9','hex'); rev uuid; rev2 uuid;
 begin
  perform public.qa_photo_assert(gd_private.photo_read_self(a,sa) is null,'optional empty');
  begin perform gd_private.photo_put(a,sb,j);raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'PHOTO_DENIED' then raise;end if;raise notice 'PASS forged session denied';end;
@@ -21,10 +21,10 @@ begin
  perform public.qa_photo_assert(rev is not null and gd_private.photo_read_self(a,sa)=j,'private save and self read');
  perform public.qa_photo_assert(gd_private.photo_read_self(b,sb) is null,'other customer no access');
  perform public.qa_photo_assert(gd_private.photo_read_visit(m,sm,v) is null,'default no sharing');
- begin perform gd_private.photo_grant_visit(a,sa,vb);raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'PHOTO_DENIED' then raise;end if;raise notice 'PASS other visit denied';end;
- begin perform gd_private.photo_grant_visit(a,sa,oldv);raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'PHOTO_DENIED' then raise;end if;raise notice 'PASS expired visit denied';end;
- begin perform gd_private.photo_grant_visit(a,sa,voidv);raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'PHOTO_DENIED' then raise;end if;raise notice 'PASS void visit denied';end;
- perform public.qa_photo_assert(gd_private.photo_grant_visit(a,sa,v),'explicit share');
+ begin perform gd_private.photo_grant_visit(a,sa,vb,rev);raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'PHOTO_DENIED' then raise;end if;raise notice 'PASS other visit denied';end;
+ begin perform gd_private.photo_grant_visit(a,sa,oldv,rev);raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'PHOTO_DENIED' then raise;end if;raise notice 'PASS expired visit denied';end;
+ begin perform gd_private.photo_grant_visit(a,sa,voidv,rev);raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'PHOTO_DENIED' then raise;end if;raise notice 'PASS void visit denied';end;
+ perform public.qa_photo_assert(gd_private.photo_grant_visit(a,sa,v,rev),'explicit share');
  perform public.qa_photo_assert(gd_private.photo_read_visit(m,sm,v)=j,'owner of exact visit can read');
  perform public.qa_photo_assert(gd_private.photo_read_visit(n,sn,v) is null,'other venue denied');
  perform public.qa_photo_assert(gd_private.photo_read_visit(m,sn,v) is null,'forged merchant session denied');
@@ -32,29 +32,32 @@ begin
  perform public.qa_photo_assert(gd_private.photo_read_visit(m,sm,v)=j,'foreign revoke cannot affect owner');
  perform gd_private.photo_revoke_visit(a,sa,v);
  perform public.qa_photo_assert(gd_private.photo_read_visit(m,sm,v) is null,'revocation immediate on new read');
- perform gd_private.photo_grant_visit(a,sa,v);
- perform public.qa_photo_assert(gd_private.photo_put(a,sa,j2)<>rev,'replacement new revision');
+ perform gd_private.photo_grant_visit(a,sa,v,rev);
+ rev2:=gd_private.photo_put(a,sa,j2);
+ perform public.qa_photo_assert(rev2<>rev,'replacement new revision');
+ begin perform gd_private.photo_grant_visit(a,sa,v,rev);raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'PHOTO_DENIED' then raise;end if;raise notice 'PASS stale revision cannot grant';end;
+ rev:=rev2;
  perform public.qa_photo_assert(gd_private.photo_read_visit(m,sm,v) is null and gd_private.photo_read_self(a,sa)=j2,'replacement cancels prior grants');
- perform gd_private.photo_grant_visit(a,sa,v);
+ perform gd_private.photo_grant_visit(a,sa,v,rev);
 end;$$;
 reset role;
 update public.restaurants set suspended_at=now() where id='20000000-0000-0000-0000-000000000001';
-set local role service_role;
+set local role gd_photo_gateway;
 select public.qa_photo_assert(gd_private.photo_read_visit('00000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003','30000000-0000-0000-0000-000000000001') is null,'suspension blocks read');
 reset role;
 update public.restaurants set suspended_at=null,owner_id='00000000-0000-0000-0000-000000000005' where id='20000000-0000-0000-0000-000000000001';
-set local role service_role;
+set local role gd_photo_gateway;
 select public.qa_photo_assert(gd_private.photo_read_visit('00000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000005','30000000-0000-0000-0000-000000000001') is null,'new owner no inherited consent');
 select public.qa_photo_assert(gd_private.photo_read_visit('00000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003','30000000-0000-0000-0000-000000000001') is null,'former owner blocked');
 reset role;
 update public.restaurants set owner_id='00000000-0000-0000-0000-000000000003' where id='20000000-0000-0000-0000-000000000001';
 update gd_private.merchant_licenses set active_until=now()-interval '1 second' where restaurant_id='20000000-0000-0000-0000-000000000001';
-set local role service_role;
+set local role gd_photo_gateway;
 select public.qa_photo_assert(gd_private.photo_read_visit('00000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003','30000000-0000-0000-0000-000000000001') is null,'expired license blocks read');
 reset role;
 update gd_private.merchant_licenses set active_until=now()+interval '1 day' where restaurant_id='20000000-0000-0000-0000-000000000001';
 update gd_private.customer_photo_visit_grant set granted_at=now()-interval '2 hours',expires_at=now()-interval '1 second';
-set local role service_role;
+set local role gd_photo_gateway;
 select public.qa_photo_assert(gd_private.photo_read_visit('00000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003','30000000-0000-0000-0000-000000000001') is null,'expired consent blocks read');
 select public.qa_photo_assert(gd_private.photo_remove('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001'),'remove photo');
 select public.qa_photo_assert(gd_private.photo_read_self('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001') is null,'self read empty after remove');
@@ -63,7 +66,7 @@ select public.qa_photo_assert((select count(*)=0 from gd_private.customer_photo_
 select public.qa_photo_assert((select count(*)=0 from gd_private.customer_photo_private),'no image remains');
 
 select public.qa_photo_assert(not has_function_privilege('authenticated','gd_private.photo_rate_take(uuid,uuid,boolean)','execute'),'rate direct client denied');
-set local role service_role;
+set local role gd_photo_gateway;
 do $rate_test$declare a uuid:='00000000-0000-0000-0000-000000000001';sa uuid:='10000000-0000-0000-0000-000000000001';i int;begin
  perform public.qa_photo_assert(not gd_private.photo_rate_take(a,'10000000-0000-0000-0000-000000000002',true),'rate wrong session denied');
  for i in 1..10 loop if not gd_private.photo_rate_take(a,sa,true) then raise exception 'early write rate deny';end if;end loop;
@@ -73,7 +76,23 @@ do $rate_test$declare a uuid:='00000000-0000-0000-0000-000000000001';sa uuid:='1
 end;$rate_test$;
 reset role;
 update gd_private.customer_photo_rate set window_start=clock_timestamp()-interval '61 seconds';
-set local role service_role;
+set local role gd_photo_gateway;
 select public.qa_photo_assert(gd_private.photo_rate_take('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',true),'rate window renews');
 reset role;
+
+select public.qa_photo_assert(not has_function_privilege('service_role','gd_private.photo_put(uuid,uuid,bytea)','execute'),'broad service role not granted');
+select public.qa_photo_assert(not has_table_privilege('gd_photo_gateway','gd_private.customer_photo_private','select'),'gateway no direct image read');
+select public.qa_photo_assert(not has_function_privilege('gd_photo_maintenance','gd_private.photo_read_self(uuid,uuid)','execute'),'maintenance no image read');
+select public.qa_photo_assert(not has_function_privilege('gd_photo_gateway','gd_private.photo_prune_expired()','execute'),'gateway no maintenance privilege');
+-- Create a new expired consent via test fixture, then prune without touching the photo.
+set local role gd_photo_gateway;
+select gd_private.photo_put('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',decode('ffd8ff01ffd9','hex'));
+select gd_private.photo_grant_visit('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001',gd_private.photo_put('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',decode('ffd8ff01ffd9','hex')));
+reset role;
+update gd_private.customer_photo_visit_grant set granted_at=now()-interval '2 hours',expires_at=now()-interval '1 second';
+set local role gd_photo_maintenance;
+select public.qa_photo_assert(gd_private.photo_prune_expired()=1,'expired grant pruned');
+reset role;
+select public.qa_photo_assert((select count(*)=1 from gd_private.customer_photo_private),'prune preserves own image');
+select public.qa_photo_assert((select count(*)=0 from gd_private.customer_photo_visit_grant),'expired grant physically removed');
 rollback;

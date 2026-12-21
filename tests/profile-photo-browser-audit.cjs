@@ -12,7 +12,7 @@ const origin='http://127.0.0.1:8768';
    const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
    await page.goto(origin+'/?gd_preview=customer&gd_photo_preview=1');
    await page.locator('.mobile-nav [data-section="profile"]').click();
-   await page.locator('[data-photo-file]').first().waitFor();
+   await page.locator('[data-photo-file]').first().waitFor({state:'attached',timeout:10000});
    const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=128;c.height=192;const x=c.getContext('2d');x.fillStyle='#65356f';x.fillRect(0,0,128,192);return c.toDataURL('image/png').split(',')[1];});
    const pick=()=>page.locator('[data-photo-file]').first().setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
    const click=sel=>page.locator(sel).click();

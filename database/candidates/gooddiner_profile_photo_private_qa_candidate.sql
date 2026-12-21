@@ -1,6 +1,8 @@
 -- CANDIDATE ONLY. No hosted deployment. Test in disposable DB first.
 -- Private binary persistence avoids bearer URLs and makes replacement/removal atomic.
 begin;
+create role gd_photo_gateway nologin noinherit nobypassrls;
+grant usage on schema gd_private to gd_photo_gateway;
 create table gd_private.customer_photo_private (
  customer_id uuid primary key references auth.users(id) on delete cascade,
  revision uuid not null unique default gen_random_uuid(),
@@ -18,7 +20,7 @@ create table gd_private.customer_photo_visit_grant (
 );
 alter table gd_private.customer_photo_private enable row level security;
 alter table gd_private.customer_photo_visit_grant enable row level security;
-revoke all on gd_private.customer_photo_private,gd_private.customer_photo_visit_grant from public,anon,authenticated,service_role;
+revoke all on gd_private.customer_photo_private,gd_private.customer_photo_visit_grant from public,anon,authenticated,service_role,gd_photo_gateway;
 
 -- Only the future trusted gateway can call these functions. It MUST derive actor/session
 -- from verified Auth, not user input. Do not expose gd_private to PostgREST.
@@ -61,7 +63,7 @@ begin
  delete from gd_private.customer_photo_private where customer_id=p_actor;
  return true;
 end;$$;
-create function gd_private.photo_grant_visit(p_actor uuid,p_session uuid,p_visit uuid)
+create function gd_private.photo_grant_visit(p_actor uuid,p_session uuid,p_visit uuid,p_revision uuid)
 returns boolean language plpgsql security definer set search_path='' as $$
 declare rev uuid; venue uuid; owner_uid uuid; visit_time timestamptz; at_time timestamptz;
 begin
@@ -76,7 +78,7 @@ begin
  and v.checked_in_at<=at_time and v.checked_in_at>at_time-interval '2 hours'
  and r.verified_at is not null and r.suspended_at is null
  and l.status in ('trialing','active') and l.active_until>at_time;
- if rev is null or venue is null then raise exception 'PHOTO_DENIED'; end if;
+ if rev is null or venue is null or p_revision is distinct from rev then raise exception 'PHOTO_DENIED'; end if;
  insert into gd_private.customer_photo_visit_grant(visit_id,customer_id,revision,restaurant_id,owner_id,granted_at,expires_at)
  values(p_visit,p_actor,rev,venue,owner_uid,at_time,visit_time+interval '2 hours')
  on conflict(visit_id) do update set revision=excluded.revision,restaurant_id=excluded.restaurant_id,owner_id=excluded.owner_id,granted_at=excluded.granted_at,expires_at=excluded.expires_at
@@ -117,13 +119,13 @@ begin
  and l.status in ('trialing','active') and l.active_until>at_time;
  return img;
 end;$$;
-revoke all on function gd_private.photo_session_valid(uuid,uuid),gd_private.photo_customer_valid(uuid,uuid),gd_private.photo_put(uuid,uuid,bytea),gd_private.photo_remove(uuid,uuid),gd_private.photo_grant_visit(uuid,uuid,uuid),gd_private.photo_revoke_visit(uuid,uuid,uuid),gd_private.photo_read_self(uuid,uuid),gd_private.photo_read_visit(uuid,uuid,uuid) from public,anon,authenticated,service_role;
-grant execute on function gd_private.photo_put(uuid,uuid,bytea),gd_private.photo_remove(uuid,uuid),gd_private.photo_grant_visit(uuid,uuid,uuid),gd_private.photo_revoke_visit(uuid,uuid,uuid),gd_private.photo_read_self(uuid,uuid),gd_private.photo_read_visit(uuid,uuid,uuid) to service_role;
+revoke all on function gd_private.photo_session_valid(uuid,uuid),gd_private.photo_customer_valid(uuid,uuid),gd_private.photo_put(uuid,uuid,bytea),gd_private.photo_remove(uuid,uuid),gd_private.photo_grant_visit(uuid,uuid,uuid,uuid),gd_private.photo_revoke_visit(uuid,uuid,uuid),gd_private.photo_read_self(uuid,uuid),gd_private.photo_read_visit(uuid,uuid,uuid) from public,anon,authenticated,service_role,gd_photo_gateway;
+grant execute on function gd_private.photo_put(uuid,uuid,bytea),gd_private.photo_remove(uuid,uuid),gd_private.photo_grant_visit(uuid,uuid,uuid,uuid),gd_private.photo_revoke_visit(uuid,uuid,uuid),gd_private.photo_read_self(uuid,uuid),gd_private.photo_read_visit(uuid,uuid,uuid) to gd_photo_gateway;
 
 -- Durable per-account budget, private and shared across sessions.
 create table gd_private.customer_photo_rate (customer_id uuid primary key references auth.users(id) on delete cascade,window_start timestamptz not null,reads integer not null check(reads between 0 and 60),writes integer not null check(writes between 0 and 10));
 alter table gd_private.customer_photo_rate enable row level security;
-revoke all on gd_private.customer_photo_rate from public,anon,authenticated,service_role;
+revoke all on gd_private.customer_photo_rate from public,anon,authenticated,service_role,gd_photo_gateway;
 create function gd_private.photo_rate_take(p_actor uuid,p_session uuid,p_write boolean) returns boolean language plpgsql security definer set search_path='' as $rate$
 declare t timestamptz:=clock_timestamp(); ok boolean;
 begin
@@ -133,6 +135,20 @@ begin
  where r.window_start<=t-interval '1 minute' or (r.reads+excluded.reads<=60 and r.writes+excluded.writes<=10) returning true into ok;
  return coalesce(ok,false);
 end;$rate$;
-revoke all on function gd_private.photo_rate_take(uuid,uuid,boolean) from public,anon,authenticated,service_role;
-grant execute on function gd_private.photo_rate_take(uuid,uuid,boolean) to service_role;
+revoke all on function gd_private.photo_rate_take(uuid,uuid,boolean) from public,anon,authenticated,service_role,gd_photo_gateway;
+grant execute on function gd_private.photo_rate_take(uuid,uuid,boolean) to gd_photo_gateway;
+
+-- Separate maintenance role, no photo read capability. No scheduler activated.
+create role gd_photo_maintenance nologin noinherit nobypassrls;
+grant usage on schema gd_private to gd_photo_maintenance;
+create function gd_private.photo_prune_expired() returns integer language plpgsql security definer set search_path='' as $prune$
+declare n integer;
+begin
+ delete from gd_private.customer_photo_visit_grant where expires_at<=clock_timestamp();
+ get diagnostics n=row_count;
+ delete from gd_private.customer_photo_rate where window_start<clock_timestamp()-interval '1 day';
+ return n;
+end;$prune$;
+revoke all on function gd_private.photo_prune_expired() from public,anon,authenticated,service_role,gd_photo_gateway;
+grant execute on function gd_private.photo_prune_expired() to gd_photo_maintenance;
 commit;

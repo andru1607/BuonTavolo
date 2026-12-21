@@ -13,7 +13,7 @@ function createTransport({getIdentity,fetchImpl=fetch,origin,createURL,revokeURL
   if(g!==generation||!UUID.test(identity?.id||'')||!identity?.token)throw Error('Accedi nuovamente.');
   let body,content;
   if(op==='put'){if(arg?.type!=='image/jpeg'||arg.size<5||arg.size>200000)throw Error('Foto non valida.');body=arg;content='image/jpeg';}
-  if(['grant','revoke','visit'].includes(op)){if(!UUID.test(arg||''))throw Error('Visita non valida.');body=JSON.stringify({visit_id:arg});content='application/json';}
+  if(['grant','revoke','visit'].includes(op)){const visit=op==='grant'?arg?.visit_id:arg;if(!UUID.test(visit||'')||(op==='grant'&&!UUID.test(arg?.revision||'')))throw Error('Visita o foto non valida.');body=JSON.stringify(op==='grant'?{visit_id:visit,revision:arg.revision}:{visit_id:visit});content='application/json';}
   const headers={Authorization:'Bearer '+identity.token};if(content)headers['Content-Type']=content;
   const timer=setTimeout(()=>c.abort(),10000);
   try{
