@@ -1,0 +1,57 @@
+name: GoodDiner photo integrated isolated QA
+on:
+  pull_request:
+    paths:
+      - 'server/candidates/profile-photo-*.cjs'
+      - 'server/candidates/photo-codec/**'
+      - 'database/candidates/gooddiner_profile_photo*'
+      - 'tests/sql/qa-profile-photo-*'
+      - 'tests/qa-photo-integrated.cjs'
+      - '.github/workflows/qa-photo-integrated.yml'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_fixture_not_a_secret
+          POSTGRES_DB: gooddiner_photo_qa
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gooddiner_photo_qa"
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build exact codec from checksum-pinned Go
+        env:
+          GO111MODULE: 'off'
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+          CGO_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 --fail --location --max-time 120 https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o /tmp/gd-go.tar.gz
+          echo '174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  /tmp/gd-go.tar.gz' | sha256sum -c -
+          mkdir -p /tmp/gd-go
+          tar -xzf /tmp/gd-go.tar.gz -C /tmp/gd-go
+          /tmp/gd-go/go/bin/go build -trimpath -o /tmp/gd-photo-codec server/candidates/photo-codec/main.go
+          cat >/tmp/gd-sandbox-codec <<'SH'
+          #!/bin/sh
+          exec /usr/bin/docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 32 --memory 128m --memory-swap 128m --cpus 1 --user 65534:65534 -e GOMEMLIMIT=32MiB -e GOMAXPROCS=1 -v /tmp/gd-photo-codec:/codec:ro --entrypoint /codec postgres:17
+          SH
+          chmod 755 /tmp/gd-sandbox-codec
+      - name: Exercise gateway with actual decoder and disposable DB
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for file in tests/sql/qa-profile-photo-fixture.sql database/candidates/gooddiner_profile_photo_private_qa_candidate.sql; do
+            docker exec -i "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_photo_qa -v ON_ERROR_STOP=1 < "$file"
+          done
+          node tests/qa-photo-integrated.cjs /tmp/gd-sandbox-codec
