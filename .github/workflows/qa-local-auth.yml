@@ -1,0 +1,25 @@
+name: GoodDiner local Auth integration
+on:
+  pull_request:
+    paths:
+      - 'database/gooddiner*signup*.sql'
+      - 'database/gooddiner_registration_gate.sql'
+      - 'database/gooddiner_invite_only_beta.sql'
+      - 'tests/auth-local/**'
+      - '.github/workflows/qa-local-auth.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run real Auth and SMTP sink in disposable containers
+        run: bash tests/auth-local/run.sh
+      - name: Remove disposable containers
+        if: always()
+        run: |
+          docker rm -f gd-qa-http gd-qa-auth gd-qa-mail gd-qa-db 2>/dev/null || true
+          docker network rm gd-qa-auth-net 2>/dev/null || true

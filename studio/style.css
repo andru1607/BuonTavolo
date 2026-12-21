@@ -31,3 +31,39 @@ header :focus-visible{outline-color:#fff}
 @media(max-width:380px){nav button span{font-size:.75rem}}
 
 .edition-form{margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:16px}.edition-form button{width:100%;margin:5px 0}.edition-preview{position:relative;overflow:hidden;aspect-ratio:1.65;display:flex;flex-direction:column;justify-content:space-between;padding:20px;border-radius:17px}.edition-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.24}.edition-preview span,.edition-preview strong,.edition-preview small{position:relative}.edition-preview strong{font-size:26px}.edition-preview span,.edition-preview small{font-size:12px;font-weight:700}
+
+
+/* GoodDiner visual direction · 19 Dec 2026. Preserve private Studio controls. */
+:root{--ink:#421C39;--muted:#625361;--paper:#f7f0fa;--card:#fff;--line:#ded0e5;--accent:#ede1f4;--red:#A33D52}
+body{background:radial-gradient(ellipse at 90% 0%,#e8d8f1 0%,transparent 48%),linear-gradient(180deg,#f7f0fa,#fbf8fc)}
+header{background:linear-gradient(110deg,#421c39,#603267);box-shadow:0 4px 16px #421c391c}
+.mark{border-radius:15px}
+.brand b{white-space:normal;overflow-wrap:anywhere}
+.brand>div{min-width:0}
+header button{flex-shrink:0}
+.top{align-items:flex-start;gap:12px}
+.top>div{min-width:0}
+.top h1{overflow-wrap:anywhere}
+.eyebrow{font-size:.75rem;letter-spacing:.08em;color:#65356f}
+.login{background:#fcf9fe;border-top:4px solid #65356f;box-shadow:0 8px 26px #421c3912}
+.metric,.panel,.item{border-radius:20px;box-shadow:0 4px 14px #421c390c;min-width:0}
+.metric:nth-child(n){background:linear-gradient(145deg,#fff,#efe3f5)}
+.metric strong{font-size:clamp(1.65rem,5vw,2.25rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.15}
+.metric span{font-size:.9rem;overflow-wrap:anywhere}
+.panel{padding:clamp(14px,4vw,22px)}
+.itemhead>*{min-width:0;overflow-wrap:anywhere}
+.itemhead .status{flex-shrink:0;max-width:48%}
+button{border-color:#d3c0dc;border-radius:14px}
+.primary{background:linear-gradient(135deg,#65356f,#421c39);border-color:#65356f}
+header button{border-color:#c8a8c2}
+input,textarea,select{border-color:#d3c0dc;border-radius:14px}
+nav{background:#fcf9fe;border-color:#d3c0dc}
+nav button.active{background:#e8d7f0;color:#421c39}
+nav button span{overflow-wrap:anywhere}
+.bar i{background:#65356f}.bar i+i{background:#c9a9dc}
+dialog{border-radius:24px;box-shadow:0 12px 40px #421c3929}
+dialog::backdrop{background:#421c397d}
+:focus-visible{outline-color:#65356f}
+header :focus-visible{outline-color:#fff}
+@media(max-width:380px){.metric,.item{padding:12px}.itemhead{flex-wrap:wrap}.itemhead .status{max-width:100%}.login{padding:20px}.brand b{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

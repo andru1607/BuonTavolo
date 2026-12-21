@@ -12,6 +12,7 @@ on:
       - 'tests/sql/qa-studio-mfa-*.sql'
       - 'tests/sql/qa-dinerpass-visit-unlock.sql'
       - 'tests/sql/qa-privacy-consent-contract.sql'
+      - 'tests/sql/qa-discovery-map-*.sql'
       - '.github/workflows/qa-compliance-model.yml'
   workflow_dispatch:
 permissions:
@@ -193,3 +194,16 @@ jobs:
           test -n "$QA_PG_CONTAINER"
           docker cp tests/sql/qa-privacy-consent-contract.sql "$QA_PG_CONTAINER:/tmp/privacy-contract.sql"
           docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_qa -v ON_ERROR_STOP=1 -f /tmp/privacy-contract.sql
+      - name: Rehearse exact discovery map candidate in independent disposable database
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker exec "$QA_PG_CONTAINER" createdb -U postgres gooddiner_discovery_qa
+          docker cp tests/sql/qa-discovery-map-fixture.sql "$QA_PG_CONTAINER:/tmp/discovery-fixture.sql"
+          docker cp database/candidates/gooddiner_discovery_map_2026_12_17.sql "$QA_PG_CONTAINER:/tmp/discovery-candidate.sql"
+          docker cp tests/sql/qa-discovery-map-contract.sql "$QA_PG_CONTAINER:/tmp/discovery-contract.sql"
+          for file in discovery-fixture discovery-candidate discovery-contract; do
+            docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_discovery_qa -v ON_ERROR_STOP=1 -f "/tmp/$file.sql"
+          done

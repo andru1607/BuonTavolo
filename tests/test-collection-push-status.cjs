@@ -18,7 +18,7 @@ async function run(source){
  const push=section('  async function loadPushStatus(','  function pushSetupPrompt(');
  const setup=new Function('code',`
  let accountLoadGeneration=1,resolveReg,resolveSub,resolveStatus;
- const state={user:{id:'u1'},pushStatus:{ready:true}},sb={},calls=[];
+ const state={user:{id:'u1'},side:'customer',pushStatus:{ready:true}},sb={},calls=[];
  const window={Notification:{permission:'granted'},GoodDinerAuthUX:{emailConfirmed:()=>true}};
  const pushRegistration=()=>new Promise(r=>resolveReg=r);
  const reg={pushManager:{getSubscription:()=>new Promise(r=>resolveSub=r)}};
@@ -30,6 +30,9 @@ async function run(source){
  let p=setup(push),pending=p.invoke();p.bump();p.resolveReg(p.reg);await pending;check(p.calls.length===0,'stale service worker lookup cannot call new account push RPC');
  p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.bump();p.resolveSub({endpoint:'fake'});await pending;check(!p.calls.length,'stale subscription lookup cannot call new account push RPC');
  p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.resolveSub(null);await Promise.resolve();p.resolveStatus({ready:false,subscribed:false});await pending;check(p.state.pushStatus.ready===false,'current worker unready state displayed');
+ p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.resolveSub(null);await Promise.resolve();p.resolveStatus({ready:'true',subscribed:true});await pending;check(p.state.pushStatus===null,'malformed push status cannot enable controls');
+ p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.resolveSub(null);await Promise.resolve();p.state.pushStatusRequest++;p.resolveStatus({ready:true,subscribed:true});await pending;check(p.state.pushStatus.subscribed===undefined,'invalidated status request cannot overwrite later operation');
+ p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.state.side='merchant';p.resolveSub(null);await pending;check(p.calls.length===0,'role change suppresses pending status request');
  check(source.includes("name==='collection-select'&&!state.dinerpassCollection?.cards?.some(c=>c.code===el.dataset.id&&c.unlocked)"),'collection selection checks server entitlement');
  check(source.includes("normalized.selected!==el.dataset.id"),'selection verifies returned selection');
  check(source.includes("Il servizio push non è al momento operativo"),'unready push notice exists');

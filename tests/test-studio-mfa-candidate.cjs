@@ -36,3 +36,6 @@ function setup(opts={}){
  const bad=setup({bad:true});await bad.api.requireStudioMfa();await assert.rejects(bad.api.verifyStudioMfa('factor','123456'),/invalid code/);assert.equal(bad.accepted(),0);
  console.log('PASS Studio MFA controller: challenge, verified token, stale account, invalid code and missing factor');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+assert.doesNotMatch(html,/turnstile|captcha/i,'Studio remains without CAPTCHA');
+assert.doesNotMatch(app,/captcha_token|studioCaptcha/i);
