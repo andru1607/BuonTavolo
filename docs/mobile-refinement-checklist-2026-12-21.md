@@ -9,3 +9,5 @@ Baseline pubblicata 7b53edce; interventi UI soltanto, nessuna migrazione o featu
 - [ ] Collaudo dei passaggi, focus, overflow del campo data, scorrimento e visibilità dei risultati su WebKit/Chromium. Non dichiarare superato prima dei log.
 - [ ] Verifica esatta del build Vercel; rilascio solo dopo esiti verdi. 
 Non modificare la funzione Turnstile, Studio, permessi, dati, premi o integrazioni. 
+
+The targeted browser suite checks the real render path (not just preview navigation), same-screen scroll retention, date bounds when expanded, filter state and reset, footer clearance, 44px targets, and merchant agenda hierarchy. External requests are blocked.
