@@ -9,7 +9,7 @@ const A='00000000-0000-4000-8000-000000000001', B='00000000-0000-4000-8000-00000
 const ref='aaaaaaaaaaaaaaaaaaaa',host='gooddiner-qa-fixture-alexs-projects-6caacd12.vercel.app',origin='https://'+host;
 const secret='fixture-only-long-enough-secret-value';
 const env={VERCEL_ENV:'preview',VERCEL_PROJECT_ID:'prj_Em2AcB5QM9DLRHbcI8c8hVf0WVzS',VERCEL_URL:host,GD_BOOKING_MAIL_QA_ENABLED:'true',GD_BOOKING_MAIL_ENABLED:'false',GD_BOOKING_MAIL_QA_DB_URL:'https://'+ref+'.supabase.co',GD_BOOKING_MAIL_QA_PROJECT_REF:ref,GD_BOOKING_MAIL_QA_DB_KEY:'fictional-db-key',GD_BOOKING_MAIL_QA_RECIPIENTS:'qa@example.invalid',GD_BOOKING_MAIL_CRON_SECRET:secret,GD_BOOKING_MAIL_SMTP_USER:'fixture@example.invalid',GD_BOOKING_MAIL_SMTP_PASSWORD:'fictional-only'};
-const row={id:'fixture',lease:'lease',restaurant:'Locale A (fittizio)',restaurant_id:A,audience:'merchant',kind:'confirmed',booking_status:'confirmed',starts_at:'2026-12-10T18:00:00Z',party:2,email:'QA@example.invalid'};
+const row={id:'fixture',lease:'lease',restaurant:'Locale A (fittizio)',restaurant_id:A,booking_id:C,audience:'merchant',kind:'confirmed',booking_status:'confirmed',starts_at:'2026-12-10T18:00:00Z',party:2,email:'QA@example.invalid'};
 let n=0;const ck=(x,y)=>{a.deepEqual(x,y);n++;};
 async function invoke(override={},input=row,headers={}){
  const resp={status(s){this.s=s;return this;},json(x){this.body=x;return this;},setHeader(){}};
@@ -38,6 +38,7 @@ async function invoke(override={},input=row,headers={}){
    ck(links.every(u=>u.origin===origin&&u.pathname==='/booking-mail-qa.html'),true);
    ck(mail.text.includes('gooddiner.it'),false);ck(mail.html.includes('src="cid:gooddiner-booking-qa-logo"'),true);
    ck(links[0].searchParams.get('gd_venue'),audience==='merchant'?A:null);
+   ck(links[0].searchParams.get('gd_booking_id'),audience==='customer'?C:null);
  }
  const official=fs.readFileSync('official.js','utf8');
  const start=official.indexOf('  function bookingAgendaRoute('),end=official.indexOf('  function restoreSelectedVenue(',start);
@@ -59,6 +60,20 @@ async function invoke(override={},input=row,headers={}){
  ck((await nav({requested:B})).queries,[[true,B,'']]);
  for(const args of [{requested:C},{requested:A,role:'customer',owned:[]},{requested:A,emailOK:false},{requested:A,owned:[B]},{requested:'bad'},{requested:A,where:'reset'}])
   ck((await nav(args)).queries,[]);
+ async function customerNav({requested=C,role='customer',loaded=true,confirmed=true,owned=[C],changeAccount=false,reset=false}={}){
+   const url=new URL(origin+'/booking-mail-qa.html?gd_booking_id='+requested);
+   let opens=0,focused=[],messages=[],rewritten=[];
+   const state={side:role,view:reset?'reset':'app',user:loaded?{id:'customer',email_confirmed_at:confirmed?'yes':null}:null,bookings:[]};
+   const ctx=vm.createContext({state,accountLoadGeneration:1,URL,URLSearchParams,window:{location:url,history:{replaceState(...q){rewritten.push(q[2]);}},requestAnimationFrame:fn=>fn()},document:{getElementById:id=>({scrollIntoView(){},focus(){focused.push(id);}})},openBookings:async()=>{opens++;state.view='booking-customer';state.bookings=owned.map(id=>({id}));if(changeAccount)state.user={id:'other'};},render(){},toast:m=>messages.push(m)});
+   const route=vm.runInContext(official.slice(official.indexOf('  function bookingCustomerRoute('),end)+';handleBookingCustomerLink',ctx);
+   await route();return {opens,focused,messages,rewritten,tab:state.customerBookingTab};
+ }
+ ck((await customerNav()).focused,['booking-card-'+C]);
+ ck((await customerNav()).tab,'history');
+ ck((await customerNav()).rewritten,['/booking-mail-qa.html']);
+ ck((await customerNav({loaded:false})).rewritten,[]);
+ for(const args of [{role:'merchant'},{confirmed:false},{requested:'bad'},{requested:C+'&gd_booking_id='+A},{reset:true}])ck((await customerNav(args)).opens,0);
+ for(const args of [{owned:[A]},{changeAccount:true}])ck((await customerNav(args)).focused,[]);
  a.ok(official.includes("await handleBookingAgendaLink(requestedAgendaVenue?.id)"));
  a.ok(official.includes("venueId&&venueId!==venue.id"));
  console.log('PASS '+n+' isolated preview, guard and multi-venue agenda checks; zero real sends');

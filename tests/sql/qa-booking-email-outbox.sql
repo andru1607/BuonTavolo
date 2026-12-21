@@ -56,7 +56,7 @@ UPDATE gd_private.bookings SET status='cancelled' WHERE id='30000000-0000-4000-8
 SELECT public.qa_mail_assert((SELECT count(*)=2 FROM gd_private.booking_email_outbox WHERE state='queued' AND kind='cancelled') AND (SELECT count(*)=4 FROM gd_private.booking_email_outbox WHERE state='superseded'),'cancellation supersedes stale modified events');
 DO $$ DECLARE q jsonb; q2 jsonb; BEGIN
  q:=public.gooddiner_booking_email_claim();
- PERFORM public.qa_mail_assert(q IS NOT NULL AND q->>'kind'='cancelled' AND q->>'restaurant_id'='20000000-0000-4000-8000-000000000001' AND (q->>'party')::integer=3,'claim returns current booking and correct venue');
+ PERFORM public.qa_mail_assert(q IS NOT NULL AND q->>'kind'='cancelled' AND q->>'restaurant_id'='20000000-0000-4000-8000-000000000001' AND q->>'booking_id'='30000000-0000-4000-8000-000000000003' AND (q->>'party')::integer=3,'claim returns current booking and correct venue');
  PERFORM public.qa_mail_assert((q->>'audience'='customer' AND q->>'email'='customer@example.invalid') OR (q->>'audience'='merchant' AND q->>'email'='merchant@example.invalid'),'claim routes to correct recipient');
  PERFORM public.qa_mail_assert(NOT public.gooddiner_booking_email_ack((q->>'id')::uuid,gen_random_uuid(),'accepted'),'wrong lease cannot acknowledge');
  PERFORM public.qa_mail_assert(public.gooddiner_booking_email_ack((q->>'id')::uuid,(q->>'lease')::uuid,'accepted'),'correct lease acknowledges');

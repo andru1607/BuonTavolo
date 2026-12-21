@@ -26,13 +26,14 @@ function renderBookingEmail(event,options={}){
  const date=new Intl.DateTimeFormat('it-IT',{dateStyle:'full',timeStyle:'short',timeZone:'Europe/Rome'}).format(when);
  const pending=event.kind==='modified'&&event.booking_status==='pending'?' La modifica è in attesa di conferma.':'';
  const details=event.restaurant+' · '+date+' · '+event.party+' '+(event.party===1?'persona':'persone');
- const action=event.audience==='merchant'?'Apri agenda':'Apri GoodDiner';
+ const action=event.audience==='merchant'?'Apri agenda':'Apri prenotazione';
  const isQA=options.qaOrigin!==undefined;
  const home=isQA?options.qaOrigin+'/booking-mail-qa.html':base;
  if(isQA&&!/^https:\/\/[a-z0-9][a-z0-9-]*\.vercel\.app$/.test(options.qaOrigin))throw Error('Invalid QA origin');
  if(event.audience==='merchant'&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(event.restaurant_id||''))throw Error('Missing booking venue');
+ if(event.audience==='customer'&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(event.booking_id||''))throw Error('Missing booking ID');
  const agenda=new URL(home);
- if(event.audience==='merchant'){agenda.searchParams.set('gd_booking_agenda','1');agenda.searchParams.set('gd_venue',event.restaurant_id);}
+ if(event.audience==='merchant'){agenda.searchParams.set('gd_booking_agenda','1');agenda.searchParams.set('gd_venue',event.restaurant_id);}else{agenda.searchParams.set('gd_booking_id',event.booking_id.toLowerCase());}
  const actionURL=agenda.href;
  const logo=isQA?'cid:gooddiner-booking-qa-logo':base+'icons/icon-180.png';
  const footer=isQA?'Ambiente di prova · <a href="'+escapeHTML(home)+'">GoodDiner QA</a>':'Assistenza: <a href="mailto:assistenza@gooddiner.it">assistenza@gooddiner.it</a><br><a href="'+base+'">gooddiner.it</a> · GoodDiner';

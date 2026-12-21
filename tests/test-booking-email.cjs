@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {renderBookingEmail}=require('../workers/booking-email/templates.cjs');
 const {processOne}=require('../workers/booking-email/worker.cjs');
-const row={id:'a',lease:'b',audience:'customer',kind:'confirmed',booking_status:'confirmed',restaurant:'Locale <test>',restaurant_id:'00000000-0000-4000-8000-000000000003',starts_at:'2026-12-10T18:00:00Z',party:2,email:'qa@example.invalid'};
+const row={id:'a',lease:'b',audience:'customer',kind:'confirmed',booking_status:'confirmed',restaurant:'Locale <test>',restaurant_id:'00000000-0000-4000-8000-000000000003',booking_id:'00000000-0000-4000-8000-000000000004',starts_at:'2026-12-10T18:00:00Z',party:2,email:'qa@example.invalid'};
 (async()=>{
  let n=0;
  for(const audience of ['customer','merchant'])for(const kind of ['pending','confirmed','modified','cancelled','rejected','expired','reminder']){
@@ -12,9 +12,10 @@ const row={id:'a',lease:'b',audience:'customer',kind:'confirmed',booking_status:
    assert.match(o.html,/https:\/\/www\.gooddiner\.it\/icons\/icon-180\.png/);
    assert.match(o.text,/19:00/);
    assert.ok(!o.html.includes('Locale <test>'));
+   if(audience==='customer')assert.match(o.text,/gd_booking_id=00000000-0000-4000-8000-000000000004/);
    n++;
  }
- for(const invalid of [{...row,kind:'bad'},{...row,audience:'merchant',kind:'reminder'},{...row,party:0}]){
+ for(const invalid of [{...row,kind:'bad'},{...row,audience:'merchant',kind:'reminder'},{...row,party:0},{...row,booking_id:null},{...row,booking_id:'https://evil.invalid'}]){
    assert.throws(()=>renderBookingEmail(invalid));n++;
  }
  for(const scenario of ['empty','accepted','failed','uncertain','invalid','auth','ackLost']){
