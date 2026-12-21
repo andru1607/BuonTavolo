@@ -6,9 +6,9 @@ const vm=require('node:vm');
 const {makeHandler,qaConfig}=require('../workers/booking-email/vercel-handler.cjs');
 const {renderBookingEmail}=require('../workers/booking-email/templates.cjs');
 const A='00000000-0000-4000-8000-000000000001', B='00000000-0000-4000-8000-000000000002', C='00000000-0000-4000-8000-000000000003';
-const ref='aaaaaaaaaaaaaaaaaaaa',host='buontavolo-fixture-team.vercel.app',origin='https://'+host;
+const ref='aaaaaaaaaaaaaaaaaaaa',host='gooddiner-qa-fixture-alexs-projects-6caacd12.vercel.app',origin='https://'+host;
 const secret='fixture-only-long-enough-secret-value';
-const env={VERCEL_ENV:'preview',VERCEL_URL:host,GD_BOOKING_MAIL_QA_ENABLED:'true',GD_BOOKING_MAIL_ENABLED:'false',GD_BOOKING_MAIL_QA_DB_URL:'https://'+ref+'.supabase.co',GD_BOOKING_MAIL_QA_PROJECT_REF:ref,GD_BOOKING_MAIL_QA_DB_KEY:'fictional-db-key',GD_BOOKING_MAIL_QA_RECIPIENTS:'qa@example.invalid',GD_BOOKING_MAIL_CRON_SECRET:secret,GD_BOOKING_MAIL_SMTP_USER:'fixture@example.invalid',GD_BOOKING_MAIL_SMTP_PASSWORD:'fictional-only'};
+const env={VERCEL_ENV:'preview',VERCEL_PROJECT_ID:'prj_Em2AcB5QM9DLRHbcI8c8hVf0WVzS',VERCEL_URL:host,GD_BOOKING_MAIL_QA_ENABLED:'true',GD_BOOKING_MAIL_ENABLED:'false',GD_BOOKING_MAIL_QA_DB_URL:'https://'+ref+'.supabase.co',GD_BOOKING_MAIL_QA_PROJECT_REF:ref,GD_BOOKING_MAIL_QA_DB_KEY:'fictional-db-key',GD_BOOKING_MAIL_QA_RECIPIENTS:'qa@example.invalid',GD_BOOKING_MAIL_CRON_SECRET:secret,GD_BOOKING_MAIL_SMTP_USER:'fixture@example.invalid',GD_BOOKING_MAIL_SMTP_PASSWORD:'fictional-only'};
 const row={id:'fixture',lease:'lease',restaurant:'Locale A (fittizio)',restaurant_id:A,audience:'merchant',kind:'confirmed',booking_status:'confirmed',starts_at:'2026-12-10T18:00:00Z',party:2,email:'QA@example.invalid'};
 let n=0;const ck=(x,y)=>{a.deepEqual(x,y);n++;};
 async function invoke(override={},input=row,headers={}){
@@ -21,7 +21,7 @@ async function invoke(override={},input=row,headers={}){
  await h({method:'POST',headers:{host,authorization:'Bearer '+secret,...headers}},resp);return {resp,rpc,sent,created};
 }
 (async()=>{
- for(const override of [{VERCEL_ENV:'production'},{VERCEL_URL:'www.gooddiner.it'},{GD_BOOKING_MAIL_QA_ENABLED:'false'},{GD_BOOKING_MAIL_ENABLED:'true'},{GD_BOOKING_MAIL_QA_PROJECT_REF:'bbbbbbbbbbbbbbbbbbbb'},{GD_BOOKING_MAIL_QA_DB_URL:'https://ixczkhmvbjszgmlqznlk.supabase.co',GD_BOOKING_MAIL_QA_PROJECT_REF:'ixczkhmvbjszgmlqznlk'},{GD_BOOKING_MAIL_QA_RECIPIENTS:''},{GD_BOOKING_MAIL_QA_DB_KEY:''}]){
+ for(const override of [{VERCEL_ENV:'production'},{VERCEL_PROJECT_ID:''},{VERCEL_PROJECT_ID:'prj_wrong'},{VERCEL_URL:'buontavolo-fixture-team.vercel.app'},{VERCEL_URL:'gooddiner-qa-fixture-other-team.vercel.app'},{VERCEL_URL:'www.gooddiner.it'},{GD_BOOKING_MAIL_QA_ENABLED:'false'},{GD_BOOKING_MAIL_ENABLED:'true'},{GD_BOOKING_MAIL_QA_PROJECT_REF:'bbbbbbbbbbbbbbbbbbbb'},{GD_BOOKING_MAIL_QA_DB_URL:'https://ixczkhmvbjszgmlqznlk.supabase.co',GD_BOOKING_MAIL_QA_PROJECT_REF:'ixczkhmvbjszgmlqznlk'},{GD_BOOKING_MAIL_QA_RECIPIENTS:''},{GD_BOOKING_MAIL_QA_DB_KEY:''}]){
   const v=await invoke(override);ck([v.resp.s,v.rpc.length,v.sent.length,v.created.length],[503,0,0,0]);
  }
  ck((await invoke({},row,{authorization:'Bearer wrong'})).resp.s,401);

@@ -1,9 +1,10 @@
 'use strict';
 
 const productionRef = 'ixczkhmvbjszgmlqznlk';
+const qaVercelProject = 'prj_Em2AcB5QM9DLRHbcI8c8hVf0WVzS';
 function previewOrigin(env) {
   const host=env.VERCEL_URL||'';
-  if(env.VERCEL_ENV!=='preview'||!/^buontavolo-[a-z0-9][a-z0-9-]*\.vercel\.app$/.test(host)) return null;
+  if(env.VERCEL_ENV!=='preview'||env.VERCEL_PROJECT_ID!==qaVercelProject||!/^gooddiner(?:-qa)?-[a-z0-9][a-z0-9-]*-alexs-projects-6caacd12\.vercel\.app$/.test(host)) return null;
   return 'https://'+host;
 }
 function previewDatabase(env) {
