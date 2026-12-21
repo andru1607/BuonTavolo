@@ -71,8 +71,8 @@ try{
   if(shouldBeOpen&&invitationMode&&!script.includes('gd_invite_purpose'))
     throw Error('invite-only UI enabled without invitation token forwarding');
   if(expectSignupProof){
-    if(!/\\bsignupCaptchaRequired:\\s*true\\b/.test(deployedConfig)||!/turnstileSiteKey:\\s*["'][^"']{8,}["']/.test(deployedConfig)||!script.includes('gd_signup_receipt:receipt')||!script.includes('/functions/v1/gooddiner-signup-proof'))throw Error('Signup-only proof client not deployed');
-    const publicKey=deployedConfig.match(/supabasePublishableKey:\\s*["'](sb_publishable_[A-Za-z0-9_-]+)["']/)?.[1];
+    if(!/\bsignupCaptchaRequired:\s*true\b/.test(deployedConfig)||!/turnstileSiteKey:\s*["'][^"']{8,}["']/.test(deployedConfig)||!script.includes('gd_signup_receipt:receipt')||!script.includes('/functions/v1/gooddiner-signup-proof'))throw Error('Signup-only proof client not deployed');
+    const publicKey=deployedConfig.match(/supabasePublishableKey:\s*["'](sb_publishable_[A-Za-z0-9_-]+)["']/)?.[1];
     const probe=await probeSignupProof({publishableKey:publicKey,checkProvider:process.env.GOODDINER_PROBE_INVALID_PROVIDER==='true'});
     console.log('PASS signup proof negative endpoint checks: '+probe.checks.join(', '));
     console.warn('LIMIT: negative endpoint probe does not establish positive Siteverify, correct secret or database enforcement. Run the separate private SQL gate.');
