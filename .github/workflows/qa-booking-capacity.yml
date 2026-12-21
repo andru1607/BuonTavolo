@@ -53,3 +53,10 @@ jobs:
           grep -q 'BOOKING_SLOT_FULL' /tmp/gd-booking-a.log /tmp/gd-booking-b.log
           docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_booking_qa -v ON_ERROR_STOP=1 -c "SELECT public.qa_assert((SELECT count(*)=1 AND sum(party)=6 FROM gd_private.bookings WHERE restaurant_id=md5('qa-venue-3')::uuid AND starts_at=public.qa_start(4)) AND gd_private.booking_remaining(md5('qa-venue-3')::uuid,public.qa_start(4))=4,'concurrent bookings cannot exceed capacity');"
           echo "PASS: one concurrent booking committed and one rejected"
+      - name: Twelve simultaneous requests and duplicate submission
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/sql/qa-booking-burst.py

@@ -1,0 +1,38 @@
+name: GoodDiner prelaunch defensive concurrency
+on:
+  pull_request:
+    paths:
+      - 'database/candidates/gooddiner_prelaunch_abuse_2026_12_21*.sql'
+      - 'tests/sql/qa-prelaunch-abuse*'
+      - '.github/workflows/qa-prelaunch-abuse.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_fixture_not_a_secret
+          POSTGRES_DB: gooddiner_abuse_qa
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gooddiner_abuse_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact guarded candidate and test real concurrent transactions
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_abuse_qa -v ON_ERROR_STOP=1 < tests/sql/qa-prelaunch-abuse-fixture.sql
+          docker exec -i "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_abuse_qa -v ON_ERROR_STOP=1 < database/candidates/gooddiner_prelaunch_abuse_2026_12_21.sql
+          python3 tests/sql/qa-prelaunch-abuse-race.py
+          docker exec -i "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_abuse_qa -v ON_ERROR_STOP=1 < database/candidates/gooddiner_prelaunch_abuse_2026_12_21_rollback.sql
+          docker exec -i "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_abuse_qa -v ON_ERROR_STOP=1 < database/candidates/gooddiner_prelaunch_abuse_2026_12_21.sql
+          echo 'PASS exact source rollback and reapplication on isolated schema'

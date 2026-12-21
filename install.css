@@ -14,3 +14,6 @@
 .gd-public :focus-visible,.gd-install-dialog :focus-visible{outline:3px solid #65356f;outline-offset:3px}
 .gd-public-hero:first-child :focus-visible{outline-color:#fff}
 @media(prefers-reduced-motion:reduce){.gd-public .btn{transition:none!important;animation:none!important}}
+
+/* Explicit reload avoids destroying an unfinished reservation or review. */
+.gd-update-banner{position:fixed;z-index:90;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);width:min(calc(100% - 24px),480px);box-sizing:border-box;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;background:#421c39;color:#fff;border-radius:14px;box-shadow:0 6px 24px #421c3940;font:600 14px/1.35 system-ui,sans-serif}.gd-update-banner span{flex:1;min-width:120px}.gd-update-banner button{font:inherit;min-height:44px;border:1px solid #fff;border-radius:8px;padding:6px 12px;color:#421c39;background:#fff}.gd-update-banner button:last-child{background:transparent;color:#fff}.gd-update-banner button:focus-visible{outline:2px solid #fff;outline-offset:3px}

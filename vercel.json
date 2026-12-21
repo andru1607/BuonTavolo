@@ -64,6 +64,15 @@
       ]
     },
     {
+      "source": "/(official.css|design-v2.css|install.css|install.js|qr-core.js|client-export.js|auth-feedback.js|turnstile.js|manifest.webmanifest)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/business.html",
       "headers": [
         {

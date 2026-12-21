@@ -23,7 +23,24 @@ async function run(){
  const installed=harness({standalone:true});await installed.click();assert.equal(installed.classes['gd-installed'],true);assert.equal(installed.alerts.length,0);
  const legacy=harness({legacy:true});legacy.mql.matches=true;legacy.change();assert.equal(legacy.classes['gd-installed'],true);
  assert.equal(ios.registered.length,1);
+ assert.deepEqual(ios.registered[0],['/sw.js',{scope:'/',updateViaCache:'none'}]);
  for(const location of [{search:'?gd_preview=merchant'},{hash:'#access_token=fixture'},{pathname:'/studio/'},{hostname:'preview.invalid'},{pathname:'/account.html'}])assert.equal(harness({location}).registered.length,0);
  assert.equal(harness({location:{pathname:'/scopri.html'}}).registered.length,1);
 }
-run().then(()=>console.log('PASS install lifecycle and device guidance')).catch(e=>{console.error(e);process.exitCode=1;});
+async function updateLifecycle(){
+ const swEvents={},docEvents={},winEvents={},elements=new Map();let updates=0,reloads=0,now=100000;
+ const sw={controller:{id:'old'},addEventListener:(n,f)=>swEvents[n]=f,register:async()=>({update:async()=>{updates++}})};
+ function element(){const node={children:[],listeners:{},setAttribute(){},addEventListener(n,f){this.listeners[n]=f;},append(...x){this.children.push(...x);},remove(){elements.delete(this.id);}};return node;}
+ const body={append(node){elements.set(node.id,node);}};
+ const d={documentElement:{classList:{toggle(){}}},visibilityState:'visible',body,createElement:element,getElementById:id=>elements.get(id),addEventListener:(n,f)=>docEvents[n]=f};
+ const w={location:{hostname:'www.gooddiner.it',pathname:'/',search:'',hash:'',reload(){reloads++;}},addEventListener:(n,f)=>winEvents[n]=f,matchMedia:()=>({matches:false})};
+ const n={serviceWorker:sw,onLine:true};
+ new Function('window','document','navigator','Date',src)(w,d,n,{now:()=>now});await Promise.resolve();await Promise.resolve();
+ assert.equal(updates,1);winEvents.pageshow();assert.equal(updates,1,'resume throttled');
+ now+=61000;d.visibilityState='hidden';docEvents.visibilitychange();assert.equal(updates,1);
+ d.visibilityState='visible';n.onLine=false;docEvents.visibilitychange();assert.equal(updates,1);
+ n.onLine=true;winEvents.online();await Promise.resolve();await Promise.resolve();assert.equal(updates,2);
+ sw.controller={id:'new'};swEvents.controllerchange();assert.equal(reloads,0,'no automatic loss of work');assert.equal(elements.size,1);
+ swEvents.controllerchange();assert.equal(elements.size,1,'one banner');const bar=elements.get('gd-update-banner');assert.equal(bar.children[1].textContent,'Aggiorna');bar.children[1].listeners.click();assert.equal(reloads,1);bar.children[2].listeners.click();assert.equal(elements.size,0);
+}
+run().then(updateLifecycle).then(()=>console.log('PASS install lifecycle, device guidance and safe resume updates')).catch(e=>{console.error(e);process.exitCode=1;});
