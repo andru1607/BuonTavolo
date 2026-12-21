@@ -1189,12 +1189,13 @@ const GD = (() => {
   function setView(view){if(view!=='reset')recoverySession=null;if(view!=='mfa-security')clearMfaFlow();if(view!=='shared-reputation')clearSharedReputation();clearToast();if(view!=='review-compose')state.reviewVisit=null;if(view!=='dispute-compose')state.disputeReview=null;if(view!=='void-compose')state.voidVisitId=null;resetScanner();state.view=view;render();window.scrollTo({top:0,behavior:'instant'});}
   function goSection(section){clearMfaFlow();clearSharedReputation();const allowed=state.side==='merchant'&&canAccessMerchant()?['merchant','visits','profile']:['pass','visits','reviews','profile'];if(!state.user||!allowed.includes(section))return;resetScanner();state.reviewVisit=null;state.disputeReview=null;state.voidVisitId=null;state.view='app';state.section=section;render();window.scrollTo({top:0,behavior:'instant'});}
   async function loadAccount(){const generation=++accountLoadGeneration;if(!sb){render();return;}accountGateMessage='Verifica del profilo in corso…';dom.app.innerHTML=accountGateView();const {data,error}=await accountRead(()=>sb.auth.getUser());if(generation!==accountLoadGeneration)return;if(error&&error.name!=='AuthSessionMissingError'&&![401,403].includes(error.status)&&!['session_not_found','refresh_token_not_found','refresh_token_already_used','user_not_found','bad_jwt'].includes(error.code)){return accountUnavailable('Connessione non disponibile. Riprova.');}if(error||!data?.user){clearAccountState();accountGateMessage='';if(!['signup','signup-customer','signup-merchant','signin','forgot','confirm','recovery-sent'].includes(state.view))state.view='landing';if(state.view==='landing'&&businessContactEntry())state.view='help';render();return;}
-    if(state.user&&state.user.id!==data.user.id)clearAccountState();state.user=data.user;const id=data.user.id;const profile=await accountRead(()=>sb.from('profiles').select('id,nickname,customer_code,role').eq('id',id).single());if(generation!==accountLoadGeneration)return;if(profile.error||!profile.data||profile.data.id!==id)return accountUnavailable('Profilo non disponibile. Controlla la connessione e riprova.');state.profile=profile.data;
+    if(state.user&&state.user.id!==data.user.id)clearAccountState();state.user=data.user;const id=data.user.id;const profileRead=accountRead(()=>sb.from('profiles').select('id,nickname,customer_code,role').eq('id',id).single());
     // Fetch each role independently. A busy restaurant must never push its
     // operator's personal DinerPass history out of a single 250-row query.
     const visitFields='id,customer_id,restaurant_id,guest_nickname,guest_code,visited_on,checked_in_at,status';
     const reviewFields='id,visit_id,customer_id,restaurant_id,rater_id,rating,comment,status,created_at'+(structuredReviewsEnabled?',courtesy_score,punctuality_score,behavior_score':'');
-    const [applications,restaurants,customerVisits,merchantVisits,customerReviews,merchantReviews,vouchers,disputes,privacyRequests,inviteStatus,personal]=await Promise.all([
+    const [profile,applications,restaurants,customerVisits,merchantVisits,customerReviews,merchantReviews,vouchers,disputes,privacyRequests,inviteStatus,personal]=await Promise.all([
+      profileRead,
       accountRows(()=>sb.from('merchant_applications').select('id,restaurant_name,city,status,created_at').eq('applicant_id',id).order('created_at',{ascending:false})),
       accountRows(()=>sb.from('restaurants').select('id,owner_id,name,city,verified_at,suspended_at')),
       accountRows(()=>sb.from('visits').select(visitFields).eq('customer_id',id).order('checked_in_at',{ascending:false}).limit(250)),
@@ -1208,6 +1209,7 @@ const GD = (() => {
       accountRead(()=>sb.rpc('get_my_dinerpass_counts'))
     ]);
     if(generation!==accountLoadGeneration)return;
+    if(profile.error||!profile.data||profile.data.id!==id)return accountUnavailable('Profilo non disponibile. Controlla la connessione e riprova.');state.profile=profile.data;
     const resolvedSide=window.GoodDinerQAStartup.resolvedRole(id,profile.data,applications,restaurants,inviteStatus);if(!resolvedSide)return accountUnavailable('Ruolo non verificabile. Riprova: nessun accesso è stato modificato.');
     const failed=[applications,restaurants,customerVisits,merchantVisits,customerReviews,merchantReviews,vouchers,disputes,privacyRequests].filter(x=>x.error);
     if(failed.length)toast('Alcuni dati non sono disponibili. Riprova più tardi.');
