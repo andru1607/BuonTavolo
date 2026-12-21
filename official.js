@@ -1413,6 +1413,8 @@ const GD = (() => {
       if(!current())return;
       if(error)throw Error('Recensione non salvata. Verifica che la visita sia ancora recensibile e riprova.');
       state.reviewVisit=null;state.view='app';state.section='visits';
+      // Acknowledge the successful RPC immediately; the independent account refresh can be slow.
+      toast('Recensione inviata. Aggiornamento del registro…');
       const refreshed=await refresh();
       if(sameVenue()&&accountLoadGeneration===generation+1)toast(refreshed===false?'Recensione inviata. Aggiorna il registro per verificarla, senza reinviarla.':'Recensione inviata.');
     }catch(error){if(current())throw error;}
