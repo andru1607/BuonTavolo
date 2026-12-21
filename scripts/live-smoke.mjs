@@ -1,5 +1,6 @@
 // Live, public read-only smoke check. Run after setting GOODDINER_BASE_URL.
-// NO signup, database writes, tokens or test users. Uses Node.js built-in fetch.
+// NO signup, database writes, valid tokens or test users. Uses Node.js built-in fetch.
+import {probeSignupProof,signupProofOrigin} from './signup-proof-probe.mjs';
 const raw=process.env.GOODDINER_BASE_URL;
 if(!raw){
   console.error('GOODDINER_BASE_URL not configured. Live deployment was NOT tested.');
@@ -17,6 +18,8 @@ const project='ixczkhmvbjszgmlqznlk';
 const shouldBeOpen=process.env.GOODDINER_EXPECT_REGISTRATION_OPEN==='true';
 // Explicitly check the currently approved free pilot; never infer commercial readiness.
 const expectPilot=process.env.GOODDINER_EXPECT_INVITE_PILOT==='true';
+const expectSignupProof=process.env.GOODDINER_EXPECT_SIGNUP_PROOF==='true';
+if(expectSignupProof&&(!shouldBeOpen||origin!==signupProofOrigin)){console.error('Signup proof smoke requires approved registration and canonical HTTPS origin.');process.exit(2);}
 if(expectPilot&&(!shouldBeOpen||origin!=='https://www.gooddiner.it')){console.error('Pilot check requires the canonical HTTPS origin and explicit signup expectation.');process.exit(2);}
 async function check(path,expected){
   const url=origin+path;
@@ -67,6 +70,13 @@ try{
     throw Error('public signup opened without a public Turnstile site key');
   if(shouldBeOpen&&invitationMode&&!script.includes('gd_invite_purpose'))
     throw Error('invite-only UI enabled without invitation token forwarding');
+  if(expectSignupProof){
+    if(!/\\bsignupCaptchaRequired:\\s*true\\b/.test(deployedConfig)||!/turnstileSiteKey:\\s*["'][^"']{8,}["']/.test(deployedConfig)||!script.includes('gd_signup_receipt:receipt')||!script.includes('/functions/v1/gooddiner-signup-proof'))throw Error('Signup-only proof client not deployed');
+    const publicKey=deployedConfig.match(/supabasePublishableKey:\\s*["'](sb_publishable_[A-Za-z0-9_-]+)["']/)?.[1];
+    const probe=await probeSignupProof({publishableKey:publicKey,checkProvider:process.env.GOODDINER_PROBE_INVALID_PROVIDER==='true'});
+    console.log('PASS signup proof negative endpoint checks: '+probe.checks.join(', '));
+    console.warn('LIMIT: negative endpoint probe does not establish positive Siteverify, correct secret or database enforcement. Run the separate private SQL gate.');
+  }
   if(!deployedConfig.includes('personalReviewsEnabled: true'))
     throw Error('authorized private review feature not enabled');
   if(expectPilot){

@@ -25,7 +25,7 @@ export function signupProofHandler({secret,issue,fetcher=fetch,now=Date.now}){
     const email=payload.email.trim().toLowerCase(), token=payload.captcha_token;
     if(email.length<5||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||token.length<10||token.length>2048)return respond(400,{error:'Richiesta non valida'});
     try{
-      const answer=await fetcher(VERIFY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret,response:token}),signal:AbortSignal.timeout(5000)});
+      const answer=await fetcher(VERIFY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({secret,response:token}),redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(5000)});
       if(!answer.ok)return respond(503,{error:'Verifica non disponibile'});
       const verdict=await answer.json(), time=Date.parse(verdict?.challenge_ts), checkedAt=now();
       if(verdict?.success!==true||verdict.hostname!=='www.gooddiner.it'||verdict.action!=='signup'||!Number.isFinite(time)||checkedAt-time>=300000||time>checkedAt+10000)

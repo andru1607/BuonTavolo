@@ -12,7 +12,7 @@ assert.match(sql,/revoke all on function public\.gd_issue_signup_receipt\(text,t
  const {signupProofHandler}=await import('../supabase/functions/gooddiner-signup-proof/handler.mjs');
  const now=Date.now(),receipt='a'.repeat(64),origin='https://www.gooddiner.it';
  let issued=0,verdict={success:true,hostname:'www.gooddiner.it',action:'signup',challenge_ts:new Date(now).toISOString()},fail=false;
- const fetcher=async(url,opts)=>{assert.equal(url,'https://challenges.cloudflare.com/turnstile/v0/siteverify');assert.equal(JSON.parse(opts.body).response,'fixture-token');if(fail)throw Error('offline');return new Response(JSON.stringify(verdict));};
+ const fetcher=async(url,opts)=>{assert.equal(url,'https://challenges.cloudflare.com/turnstile/v0/siteverify');assert.equal(JSON.parse(opts.body).response,'fixture-token');assert.equal(opts.redirect,'error');assert.equal(opts.credentials,'omit');assert.equal(opts.cache,'no-store');if(fail)throw Error('offline');return new Response(JSON.stringify(verdict));};
  const handler=signupProofHandler({secret:'fixture-only',now:()=>now,fetcher,issue:async(email,hash)=>{assert.equal(email,'a@example.test');assert.match(hash,/^[a-f0-9]{64}$/);issued++;return receipt;}});
  const req=(o=origin,p={email:' A@example.test ',captcha_token:'fixture-token'})=>new Request('https://example.test',{method:'POST',headers:{origin:o,'content-type':'application/json'},body:JSON.stringify(p)});
  let r=await handler(req());assert.equal(r.status,200);assert.equal((await r.json()).receipt,receipt);assert.equal(issued,1);
