@@ -32,6 +32,7 @@ docker run -d --name gd-qa-auth --network gd-qa-auth-net \
   -e GOTRUE_SMTP_ADMIN_EMAIL=auth@example.test -e GOTRUE_SMTP_SENDER_NAME=GoodDiner-QA \
   -e GOTRUE_SMTP_MAX_FREQUENCY=1s -e GOTRUE_RATE_LIMIT_EMAIL_SENT=100 \
   -e GOTRUE_MAILER_URLPATHS_CONFIRMATION=/verify -e GOTRUE_MAILER_URLPATHS_RECOVERY=/verify \
+  -e GOTRUE_MFA_TOTP_ENROLL_ENABLED=true -e GOTRUE_MFA_TOTP_VERIFY_ENABLED=true \
   -e GOTRUE_SECURITY_CAPTCHA_ENABLED=false supabase/gotrue:v2.199.0
 ready=false
 for attempt in $(seq 1 90); do

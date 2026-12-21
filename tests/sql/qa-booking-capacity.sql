@@ -144,3 +144,5 @@ SELECT public.qa_assert(gd_private.booking_remaining(md5('qa-venue-3')::uuid,pub
 SELECT public.qa_assert(gd_private.booking_remaining(md5('qa-venue-3')::uuid,public.qa_start(3))=6,'blocked covers reduce available capacity');
 -- Two sessions compete for a new slot (capacity 10; each asks 6).
 SELECT public.qa_assert(gd_private.booking_remaining(md5('qa-venue-3')::uuid,public.qa_start(4))=10,'concurrent fixture starts empty');
+
+-- Burst and duplicate tests run in independent sessions after this fixture.
