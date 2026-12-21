@@ -8,9 +8,9 @@ do $$ begin
  or to_regclass('gd_private.staff_agenda_assignments') is null then raise exception 'SYNTHETIC_QA_ONLY';end if;
 end $$;
 -- License predicate matches the existing merchant access contract; no billing data is exposed.
-create function gd_private.staff_venue_licensed(p_restaurant uuid) returns boolean language sql stable security invoker set search_path='' as $
+create function gd_private.staff_venue_licensed(p_restaurant uuid) returns boolean language sql stable security invoker set search_path='' as $$
  select exists(select 1 from gd_private.merchant_licenses m where m.restaurant_id=p_restaurant and m.status in ('trialing','active') and m.active_until>now());
-$;
+$$;
 revoke all on function gd_private.staff_venue_licensed(uuid) from public,anon,authenticated,service_role;
 create table gd_private.staff_agenda_invites(
  id uuid primary key default gen_random_uuid(),
@@ -92,15 +92,15 @@ end $$;
 -- Dedicated context and owner roster return only identifiers and operational state.
 -- Never use a client-supplied role or venue to authorize an assignment.
 create function public.gooddiner_staff_context() returns jsonb
-language plpgsql stable security definer set search_path='' as $
+language plpgsql stable security definer set search_path='' as $$
 declare v uuid;
 begin
  if not gd_private.staff_actor_valid() then raise exception 'STAFF_DENIED';end if;
  select s.restaurant_id into v from gd_private.staff_agenda_assignments s where s.staff_user_id=auth.uid() and s.revoked_at is null and gd_private.staff_agenda_allowed(s.restaurant_id) and gd_private.staff_venue_licensed(s.restaurant_id);
  return jsonb_build_object('restaurant_id',v);
-end $;
+end $$;
 create function public.gooddiner_staff_roster(p_restaurant uuid) returns jsonb
-language plpgsql stable security definer set search_path='' as $
+language plpgsql stable security definer set search_path='' as $$
 declare result jsonb;
 begin
  -- A former/expired license must not block removal of existing delegated access.
@@ -111,7 +111,7 @@ begin
  'assignments',coalesce((select jsonb_agg(to_jsonb(x) order by x.accepted_at,x.id) from (select s.id,s.accepted_at,coalesce(nullif(btrim(p.nickname),''),'Responsabile di sala') as display_name from gd_private.staff_agenda_assignments s left join public.profiles p on p.id=s.staff_user_id where s.restaurant_id=p_restaurant and s.granted_by=auth.uid() and s.revoked_at is null order by s.accepted_at,s.id limit 100) x),'[]'::jsonb)
  ) into result;
  return result;
-end $;
+end $$;
 revoke all on function public.gooddiner_staff_context(),public.gooddiner_staff_roster(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.gooddiner_staff_context(),public.gooddiner_staff_roster(uuid) to authenticated;
 revoke all on function public.gooddiner_staff_invite_create(uuid,text),public.gooddiner_staff_invite_accept(text),public.gooddiner_staff_revoke(uuid,uuid,uuid),public.gooddiner_staff_agenda(uuid,date) from public,anon,authenticated,service_role;
