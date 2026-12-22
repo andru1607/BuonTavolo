@@ -26,3 +26,6 @@ Customer viewport allows pinch zoom. Touch manipulation suppresses accidental do
 
 ## Studio session persistence
 New Studio login defaults to a non-persistent session. Administrators may explicitly opt in on their personal device; previously stored sessions are not revoked by this change. MFA and physical recovery remain separate gates.
+
+## Hosted push readiness
+QA-only RPC candidate and reproducible SQL test: incomplete key configuration, missing/stale heartbeat and exact 15-minute boundary must reject subscription and report not ready. Complete synthetic metadata reaches normal subscription validation. The hosted QA migration was applied using the reviewed source hash; the repository adds an explicit QA-schema marker guard for future use. The test rolls back all settings; it does not register a device, send push, verify vault secret contents or verify a real worker. Keep production unchanged and delivery gate open.
