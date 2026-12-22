@@ -162,7 +162,7 @@ jobs:
             }
             fs.writeFileSync('mobile-audit/report.json',JSON.stringify(results,null,2));
             console.log('MOBILE_REPORT '+JSON.stringify(results));
-            const failures=results.filter(r=>r.error||!r.viewportMeta?.includes('maximum-scale=1,user-scalable=no')||(!r.mapPresent&&!['pan-x pan-y','pan-y pan-x'].includes(r.touchPolicy))||r.overflow||r.navOutside||r.navButtons!==4||(r.screen==='notices'?(r.activeButtons!==0||r.bellActive!==true):(r.activeButtons!==1||r.bellActive===true))||r.errors?.length||!r.heading);
+            const failures=results.filter(r=>r.error||!r.viewportMeta?.includes('viewport-fit=cover')||/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:,|$)/i.test(r.viewportMeta)||(!r.mapPresent&&r.touchPolicy!=='manipulation')||r.overflow||r.navOutside||r.navButtons!==4||(r.screen==='notices'?(r.activeButtons!==0||r.bellActive!==true):(r.activeButtons!==1||r.bellActive===true))||r.errors?.length||!r.heading);
             console.log('MOBILE_SUMMARY '+JSON.stringify({screens:results.length,failures:failures.length,touchWarnings:results.filter(r=>r.tinyTargets?.length).length}));
             const editorialFailures=editorial.filter(r=>r.error||r.overflow||r.errors?.length||!r.heading);
             fs.writeFileSync('mobile-audit/editorial-report.json',JSON.stringify(editorial,null,2));
