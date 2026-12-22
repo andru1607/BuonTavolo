@@ -31,10 +31,17 @@ const origin='http://127.0.0.1:8768';
    // user action on hide/show even if the same merchant and venue are still selected.
    // Keep the isolated runtime fixture off the demo's fixed mobile navigation.
    const fixtureUrl=origin+'/__welcome-runtime-fixture.html';
-   await ctx.route(fixtureUrl,route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:'<!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>'}));
+   await ctx.route(fixtureUrl,route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:'<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>'}));
    await page.goto(fixtureUrl);
    assert.equal(await page.evaluate(()=>document.contentType),'text/html');
-   for(const file of ['welcome-qr-attribution.js','welcome-reward-demo.js','welcome-reward-runtime.js'])await page.addScriptTag({url:origin+'/client/candidates/'+file});
+   // Serve the repository scripts with an explicit UTF-8 charset. WebKit otherwise
+   // decodes the isolated fixture scripts as Windows-1252.
+   const fs=require('node:fs'),path=require('node:path');
+   for(const file of ['welcome-qr-attribution.js','welcome-reward-demo.js','welcome-reward-runtime.js']){
+    const url=origin+'/client/candidates/'+file;
+    await ctx.route(url,route=>route.fulfill({status:200,contentType:'application/javascript; charset=utf-8',body:fs.readFileSync(path.join(__dirname,'../client/candidates',file))}));
+    await page.addScriptTag({url});
+   }
    await page.evaluate(()=>{
     const venue='30000000-0000-4000-8000-000000000001',campaign='40000000-0000-4000-8000-000000000001',scope={id:'10000000-0000-4000-8000-000000000001',epoch:1,role:'merchant',venue};
     const link=window.GoodDinerWelcomeQR.makeLink(venue,'a'.repeat(64));
