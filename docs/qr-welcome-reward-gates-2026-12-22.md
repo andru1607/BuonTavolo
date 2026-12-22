@@ -30,3 +30,5 @@ Modulo runtime condiviso con scope account/epoch/ruolo/sede verificato prima e d
 
 ## Compatibilità signup e protezione visualizzazione
 Il primo quality check del collegamento applicativo (51030407015) ha rilevato che lo spread condizionale sostituiva la forma storica della metadata di registrazione attesa dalla suite. Ripristinata identica metadata preesistente, aggiunta solo estensione gated; non modificato il test. Il PDF bonus ricontrolla la campagna lato server immediatamente prima dell'esportazione; risposta pendente invalidata su nascondimento della pagina e codici rimossi. Resta necessario collaudo UI abilitata con backend reale, ancora gate chiuso.
+
+Regressione harness signup (51030693172): il test estrae signupCustomer senza le costanti del modulo. Controllo esistenza del gate prima di usarlo, mantiene gate false e payload storico, senza modificare il test. Richiesta nuova verifica CI.
