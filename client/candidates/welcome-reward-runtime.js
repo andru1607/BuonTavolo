@@ -30,11 +30,11 @@ function mount(root,{client,mode,printFlyer,confirmedVisits=[]}){
  function button(label,fn){const b=el('button',label,'btn btn-outline btn-block');b.type='button';b.disabled=busy;b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();if(active()&&!busy)void fn();});return b;}
  function field(label,type){const wrap=el('label',label,'gd-welcome-optin'),input=doc.createElement('input');input.type=type;wrap.append(input);return {wrap,input};}
  async function run(task,{write=false,refresh=false}={}){
-  if(!active()||busy)return;busy=true;const ticket=visibilityEpoch;
+  if(!active()||busy)return;busy=true;const ticket=visibilityEpoch,stillActive=()=>active()&&ticket===visibilityEpoch;
   for(const x of root.querySelectorAll('button,input,select'))x.disabled=true;
   const live=root.querySelector('[role=status]');if(live)live.textContent='Verifica in corso…';
   let committed=false;
-  try{await task();committed=true;if(refresh)data=mode==='wallet'?await client.progress():await client.marketing();message=write?'Operazione confermata.':'Dati verificati.';}
+  try{await task(stillActive);committed=true;if(refresh)data=mode==='wallet'?await client.progress():await client.marketing();message=write?'Operazione confermata.':'Dati verificati.';}
   catch{data=null;flyer=null;message=committed?'Operazione confermata; stato da aggiornare.':'Esito da verificare. Aggiorna lo stato prima di riprovare.';}
   finally{busy=false;if(active()&&ticket===visibilityEpoch)draw();else{clear();if(active()){message='Aggiorna per consultare i premi.';draw();}}}
  }
@@ -73,7 +73,7 @@ function mount(root,{client,mode,printFlyer,confirmedVisits=[]}){
    }
    if(flyer&&flyer.campaign_id===data.campaign_id){
     const link=el('p',flyer.link,'small');link.style.overflowWrap='anywhere';card.append(link);
-    if(typeof printFlyer==='function')for(const [format,label] of [['flyer','Locandina A5'],['sticker','Adesivo vetrina']])for(const vector of [false,true])card.append(button('Scarica '+label+' bonus '+(vector?'SVG':'PDF'),()=>{const link=QR.materialLink(format,scope.venue,flyer.link);return run(async()=>{const receipt=await client.reprint(link);if(!active())throw Error('WELCOME_STALE');await printFlyer(receipt.link,format,vector);});}));
+    if(typeof printFlyer==='function')for(const [format,label] of [['flyer','Locandina A5'],['sticker','Adesivo vetrina']])for(const vector of [false,true])card.append(button('Scarica '+label+' bonus '+(vector?'SVG':'PDF'),()=>{const link=QR.materialLink(format,scope.venue,flyer.link);return run(async(stillActive)=>{const receipt=await client.reprint(link);if(!stillActive())throw Error('WELCOME_STALE');await printFlyer(receipt.link,format,vector,stillActive);});}));
    }
    return;
   }
