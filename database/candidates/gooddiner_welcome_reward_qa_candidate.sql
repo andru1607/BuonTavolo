@@ -32,8 +32,46 @@ $$;
 create function gd_private.welcome_venue_ok(v uuid,o uuid) returns boolean language sql stable security definer set search_path='' as $$
  select exists(select 1 from public.restaurants r join gd_private.merchant_licenses l on l.restaurant_id=r.id where r.id=v and r.owner_id=o and r.verified_at is not null and r.suspended_at is null and l.status in ('trialing','active') and l.active_until>now())
 $$;
+
+-- Campaign code is a server-issued public flyer token, not proof of physical attendance.
+-- Only a digest is kept. Rotation must be explicit, affects future signups only.
+create table gd_private.welcome_qr_campaigns(id uuid primary key default gen_random_uuid(),restaurant_id uuid not null references public.restaurants(id),owner_id uuid not null references auth.users(id),token_digest bytea not null unique check(octet_length(token_digest)=32),issued_at timestamptz not null,revoked_at timestamptz);
+create unique index welcome_qr_one_active on gd_private.welcome_qr_campaigns(restaurant_id) where revoked_at is null;
+create table gd_private.welcome_qr_signup_proof(user_id uuid primary key references auth.users(id) on delete cascade deferrable initially deferred,campaign_id uuid not null references gd_private.welcome_qr_campaigns(id),restaurant_id uuid not null references public.restaurants(id),captured_at timestamptz not null);
+alter table gd_private.welcome_qr_campaigns enable row level security;
+alter table gd_private.welcome_qr_signup_proof enable row level security;
+revoke all on gd_private.welcome_qr_campaigns,gd_private.welcome_qr_signup_proof from public,anon,authenticated,service_role;
+create function public.gooddiner_welcome_campaign_qa(p_venue uuid,p_replace boolean default false) returns jsonb language plpgsql security definer set search_path='' as $$
+declare u uuid:=gd_private.welcome_actor();t timestamptz:=clock_timestamp();token text;cid uuid;
+begin
+ if not gd_private.welcome_active() or p_replace is null or not gd_private.welcome_venue_ok(p_venue,u) then raise exception 'WELCOME_DENIED';end if;
+ perform 1 from public.restaurants r where r.id=p_venue and r.owner_id=u for update;
+ if not found or not exists(select 1 from gd_private.welcome_offers o where o.restaurant_id=p_venue and o.owner_id=u and (o.coffee or o.discount)) then raise exception 'WELCOME_DENIED';end if;
+ if exists(select 1 from gd_private.welcome_qr_campaigns c where c.restaurant_id=p_venue and c.revoked_at is null) and not p_replace then raise exception 'WELCOME_CAMPAIGN_EXISTS';end if;
+ if (select count(*) from gd_private.welcome_qr_campaigns c where c.restaurant_id=p_venue and c.issued_at>t-interval '24 hours')>=5 then raise exception 'WELCOME_CAMPAIGN_LIMIT';end if;
+ update gd_private.welcome_qr_campaigns set revoked_at=t where restaurant_id=p_venue and revoked_at is null;
+ token:=encode(extensions.gen_random_bytes(32),'hex');
+ insert into gd_private.welcome_qr_campaigns(restaurant_id,owner_id,token_digest,issued_at) values(p_venue,u,extensions.digest(token,'sha256'),t) returning id into cid;
+ return jsonb_build_object('campaign_id',cid,'restaurant_id',p_venue,'token',token);
+end$$;
+create function gd_private.welcome_capture_signup_qa() returns trigger language plpgsql security definer set search_path='' as $$
+declare m jsonb:=new.raw_user_meta_data;rid text:=m->>'gd_marketing_restaurant';token text:=m->>'gd_welcome_campaign';c gd_private.welcome_qr_campaigns%rowtype;
+begin
+ -- Do not retain the token in Auth metadata (even for an invalid campaign).
+ new.raw_user_meta_data:=coalesce(m,'{}'::jsonb)-'gd_welcome_campaign';
+ if not gd_private.welcome_active() or coalesce(new.is_anonymous,false) or new.created_at is null or new.created_at>clock_timestamp()+interval '5 minutes' or not exists(select 1 from gd_private.welcome_program p where p.singleton and new.created_at>=p.starts_at) or (m->>'gd_marketing_channel') is distinct from 'flyer' or rid is null or rid !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' or token is null or token !~ '^[a-f0-9]{64}$' then return new;end if;
+ select q.* into c from gd_private.welcome_qr_campaigns q join gd_private.welcome_offers o on o.restaurant_id=q.restaurant_id and o.owner_id=q.owner_id
+ where q.restaurant_id=rid::uuid and q.token_digest=extensions.digest(token,'sha256') and q.revoked_at is null and q.owner_id<>new.id and q.issued_at<=new.created_at and (o.coffee or o.discount) and gd_private.welcome_venue_ok(q.restaurant_id,q.owner_id) for share of q,o;
+ if found then insert into gd_private.welcome_qr_signup_proof(user_id,campaign_id,restaurant_id,captured_at) values(new.id,c.id,c.restaurant_id,clock_timestamp()) on conflict(user_id) do nothing;end if;
+ return new;
+end$$;
+-- Deferred FK makes capture before insertion possible while stripping token. No UPDATE hook.
+create trigger welcome_capture_signup_fixture before insert on auth.users for each row execute function gd_private.welcome_capture_signup_qa();
+revoke all on function gd_private.welcome_capture_signup_qa(),public.gooddiner_welcome_campaign_qa(uuid,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.gooddiner_welcome_campaign_qa(uuid,boolean) to authenticated;
+
 -- Enroll only post-cutover verified customers with no legacy rewards/carry.
--- Captured flyer attribution is a signup-link marker, NOT physical proof. Signed attribution still a deployment gate.
+-- Proof is captured at Auth insert, never from mutable metadata, a late scan or the URL alone.
 create function gd_private.welcome_enroll(u uuid) returns boolean language plpgsql security definer set search_path='' as $$
 declare created timestamptz;source uuid;cutoff timestamptz;
 begin
@@ -43,8 +81,7 @@ begin
  select starts_at into cutoff from gd_private.welcome_program where singleton;
  select created_at into created from auth.users where id=u;
  if created is null or created<cutoff or exists(select 1 from public.vouchers where customer_id=u) or exists(select 1 from gd_private.review_reward_carry where customer_id=u and expired_positive>0) then return false;end if;
- select s.restaurant_id into source from gd_private.marketing_signup_sources s join gd_private.marketing_referrals f on f.customer_id=s.user_id and f.restaurant_id=s.restaurant_id and f.channel=s.channel and f.created_at=s.created_at join public.restaurants r on r.id=s.restaurant_id
- where s.user_id=u and s.channel='flyer' and s.created_at between created-interval '1 minute' and created+interval '5 minutes' and r.owner_id<>u and r.verified_at is not null and r.verified_at<=s.created_at;
+ select p.restaurant_id into source from gd_private.welcome_qr_signup_proof p where p.user_id=u;
  insert into gd_private.welcome_accounts(customer_id,qr_source,enrolled_at,cycle_start,welcome_available) values(u,source,clock_timestamp(),created,source is not null);
  return true;
 end$$;

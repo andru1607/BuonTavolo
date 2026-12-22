@@ -1,8 +1,8 @@
 -- Ephemeral CI only; schema projections match verified QA metadata, not a production dump.
 do $$begin if current_database()<>'gooddiner_welcome_qa' then raise exception 'FIXTURE_ONLY';end if;end$$;
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-create schema auth;create schema gd_private;
-create table auth.users(id uuid primary key,created_at timestamptz not null,email_confirmed_at timestamptz,is_anonymous boolean default false,banned_until timestamptz,deleted_at timestamptz);
+create schema auth;create schema gd_private;create schema extensions;create extension pgcrypto with schema extensions;
+create table auth.users(id uuid primary key,created_at timestamptz not null,email_confirmed_at timestamptz,is_anonymous boolean default false,banned_until timestamptz,deleted_at timestamptz,raw_user_meta_data jsonb default '{}'::jsonb);
 create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id),not_after timestamptz);
 create function auth.uid() returns uuid language sql stable set search_path='' as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 create function auth.jwt() returns jsonb language sql stable set search_path='' as $$select jsonb_build_object('session_id',nullif(current_setting('request.jwt.claim.session_id',true),''))$$;
@@ -21,10 +21,10 @@ create table gd_private.review_reward_carry(customer_id uuid primary key referen
 create table gd_private.business_features(singleton boolean primary key,personal_reviews_enabled boolean,rewards_enabled boolean);
 insert into gd_private.business_features values(true,true,true);
 -- Synthetic identities: 1/2/3 merchant owners; 4/5 QR customers; 6 ordinary; 7 legacy; 8 unverified; 9 forged late source.
-insert into auth.users(id,created_at,email_confirmed_at) select ('10000000-0000-4000-8000-00000000000'||n)::uuid,clock_timestamp()-interval '30 days',clock_timestamp()-interval '29 days' from generate_series(1,9)n;
+insert into auth.users(id,created_at,email_confirmed_at) select ('10000000-0000-4000-8000-00000000000'||n)::uuid,clock_timestamp()-interval '30 days',clock_timestamp()-interval '29 days' from generate_series(1,9)n where n in (1,2,3,7);
 update auth.users set created_at=now()-interval '90 days' where id='10000000-0000-4000-8000-000000000007';
 update auth.users set email_confirmed_at=null where id='10000000-0000-4000-8000-000000000008';
-insert into auth.sessions select ('20000000-0000-4000-8000-00000000000'||n)::uuid,('10000000-0000-4000-8000-00000000000'||n)::uuid,null from generate_series(1,9)n;
+insert into auth.sessions select ('20000000-0000-4000-8000-00000000000'||n)::uuid,('10000000-0000-4000-8000-00000000000'||n)::uuid,null from generate_series(1,9)n where n in (1,2,3,7);
 insert into public.profiles select id,case when right(id::text,1) in ('1','2','3') then 'merchant' else 'customer' end from auth.users;
 insert into public.restaurants select ('30000000-0000-4000-8000-00000000000'||n)::uuid,('10000000-0000-4000-8000-00000000000'||n)::uuid,'Ristorante QA '||n,now()-interval '90 days',null from generate_series(1,3)n;
 insert into gd_private.merchant_licenses select id,'active',now()+interval '30 days' from public.restaurants;
