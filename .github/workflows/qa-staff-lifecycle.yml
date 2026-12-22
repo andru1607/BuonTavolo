@@ -2,6 +2,7 @@ name: GoodDiner staff lifecycle isolated QA
 on:
   pull_request:
     paths:
+      - 'docs/release-candidate-gates.md'
       - 'database/candidates/gooddiner_staff*'
       - 'tests/sql/qa-staff-*'
       - '.github/workflows/qa-staff-lifecycle.yml'

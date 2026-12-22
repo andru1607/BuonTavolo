@@ -2,7 +2,9 @@ name: GoodDiner booking capacity isolated SQL
 on:
   pull_request:
     paths:
+      - 'docs/release-candidate-gates.md'
       - 'tests/sql/qa-booking-capacity.sql'
+      - 'tests/sql/qa-booking-burst.py'
       - '.github/workflows/qa-booking-capacity.yml'
   workflow_dispatch:
 permissions:
@@ -24,7 +26,9 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Exact production capacity and notice function snapshots on synthetic schema
         env:
           QA_PG_CONTAINER: ${{ job.services.postgres.id }}

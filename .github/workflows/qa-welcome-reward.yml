@@ -2,6 +2,7 @@ name: GoodDiner welcome reward isolated SQL
 on:
   pull_request:
     paths:
+      - 'docs/release-candidate-gates.md'
       - 'database/candidates/gooddiner_welcome_reward_qa_candidate.sql'
       - 'tests/sql/qa-welcome-*'
       - 'database/candidates/gooddiner_welcome_cutover_qa_candidate.sql'
