@@ -30,8 +30,10 @@ const origin='http://127.0.0.1:8768';
    // Mount the gated runtime with synthetic merchant receipts. Invalidate the original
    // user action on hide/show even if the same merchant and venue are still selected.
    // Keep the isolated runtime fixture off the demo's fixed mobile navigation.
-   await page.goto(origin+'/robots.txt');
-   await page.setContent('<!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>');
+   const fixtureUrl=origin+'/__welcome-runtime-fixture.html';
+   await ctx.route(fixtureUrl,route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:'<!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>'}));
+   await page.goto(fixtureUrl);
+   assert.equal(await page.evaluate(()=>document.contentType),'text/html');
    for(const file of ['welcome-qr-attribution.js','welcome-reward-demo.js','welcome-reward-runtime.js'])await page.addScriptTag({url:origin+'/client/candidates/'+file});
    await page.evaluate(()=>{
     const venue='30000000-0000-4000-8000-000000000001',campaign='40000000-0000-4000-8000-000000000001',scope={id:'10000000-0000-4000-8000-000000000001',epoch:1,role:'merchant',venue};
@@ -44,7 +46,7 @@ const origin='http://127.0.0.1:8768';
     window.welcomeRace={link,delay:()=>{delay=true;},pending:()=>!!release,release:()=>release(),flip:()=>{hidden=true;document.dispatchEvent(new Event('visibilitychange'));hidden=false;document.dispatchEvent(new Event('visibilitychange'));},prints:()=>prints,dispose:()=>{mounted.dispose();root.remove();delete document.hidden;delete window.welcomeRace;}};
    });
    const runtime=page.locator('#welcome-runtime-race');
-   const verify=async()=>{await runtime.getByLabel('Link promozionale già salvato').fill(await page.evaluate(()=>window.welcomeRace.link));await runtime.getByRole('button',{name:'Verifica link per ristampa'}).click();await runtime.getByRole('button',{name:'Scarica Locandina A5 bonus PDF'}).waitFor();};
+   const verify=async()=>{await runtime.getByText('Dati verificati.',{exact:true}).waitFor({timeout:10000});await runtime.getByLabel('Link promozionale già salvato').fill(await page.evaluate(()=>window.welcomeRace.link));await runtime.getByRole('button',{name:'Verifica link per ristampa'}).click();await runtime.getByRole('button',{name:'Scarica Locandina A5 bonus PDF'}).waitFor();};
    await verify();
    await page.evaluate(()=>window.welcomeRace.delay());
    await runtime.getByRole('button',{name:'Scarica Locandina A5 bonus PDF'}).click();
