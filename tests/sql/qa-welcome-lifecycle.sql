@@ -19,9 +19,17 @@ do $$declare receipt jsonb;begin
  receipt:=public.gooddiner_welcome_campaign_qa('30000000-0000-4000-8000-000000000001',false);
  perform set_config('qa.campaign_token',receipt->>'token',true);
  perform public.qa_welcome_assert(length(receipt->>'token')=64,'server-issued random campaign');
+ perform set_config('qa.campaign_id',receipt->>'campaign_id',true);
 end$$;
 do $$begin perform public.gooddiner_welcome_campaign_qa('30000000-0000-4000-8000-000000000001',false);raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'WELCOME_CAMPAIGN_EXISTS' then raise;end if;raise notice 'PASS no accidental campaign rotation';end$$;
 do $$begin perform public.gooddiner_welcome_campaign_qa('30000000-0000-4000-8000-000000000002',true);raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'WELCOME_DENIED' then raise;end if;raise notice 'PASS other venue campaign denied';end$$;
+select public.qa_welcome_assert(public.gooddiner_welcome_marketing_qa('30000000-0000-4000-8000-000000000001')->>'campaign_id'=current_setting('qa.campaign_id'),'marketing shows active campaign');
+select public.qa_welcome_assert(not (public.gooddiner_welcome_marketing_qa('30000000-0000-4000-8000-000000000001') ? 'token'),'marketing never returns stored token');
+select public.qa_welcome_assert(public.gooddiner_welcome_reprint_qa('30000000-0000-4000-8000-000000000001',current_setting('qa.campaign_token'))->>'campaign_id'=current_setting('qa.campaign_id'),'reprint validates without rotation');
+do $$begin perform public.gooddiner_welcome_reprint_qa('30000000-0000-4000-8000-000000000001',repeat('f',64));raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'WELCOME_UNAVAILABLE' then raise;end if;raise notice 'PASS wrong reprint token denied';end$$;
+select public.qa_welcome_login(2);
+do $$begin perform public.gooddiner_welcome_marketing_qa('30000000-0000-4000-8000-000000000001');raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'WELCOME_DENIED' then raise;end if;raise notice 'PASS cross-venue marketing denied';end$$;
+do $$begin perform public.gooddiner_welcome_reprint_qa('30000000-0000-4000-8000-000000000001',current_setting('qa.campaign_token'));raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'WELCOME_DENIED' then raise;end if;raise notice 'PASS cross-venue reprint denied';end$$;
 reset role;
 -- Backdated fixture history is synthetic; campaign precedes simulated signup.
 update gd_private.welcome_qr_campaigns set issued_at=now()-interval '31 days';
@@ -43,6 +51,7 @@ select public.qa_welcome_assert(not exists(select 1 from gd_private.welcome_qr_s
 set local role authenticated;
 select public.qa_welcome_login(1);
 do $$begin perform public.gooddiner_welcome_campaign_qa('30000000-0000-4000-8000-000000000001',true);end$$;
+do $$begin perform public.gooddiner_welcome_reprint_qa('30000000-0000-4000-8000-000000000001',current_setting('qa.campaign_token'));raise exception 'unexpected';exception when raise_exception then if sqlerrm<>'WELCOME_UNAVAILABLE' then raise;end if;raise notice 'PASS revoked campaign cannot be reprinted as bonus';end$$;
 reset role;
 insert into auth.users(id,created_at,email_confirmed_at,raw_user_meta_data) values('10000000-0000-4000-8000-000000000010',clock_timestamp(),clock_timestamp(),jsonb_build_object('gd_marketing_restaurant','30000000-0000-4000-8000-000000000001','gd_marketing_channel','flyer','gd_welcome_campaign',current_setting('qa.campaign_token')));
 select public.qa_welcome_assert(not exists(select 1 from gd_private.welcome_qr_signup_proof where user_id='10000000-0000-4000-8000-000000000010'),'revoked flyer token rejected for new signup');

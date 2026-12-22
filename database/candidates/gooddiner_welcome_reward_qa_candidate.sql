@@ -70,6 +70,29 @@ create trigger welcome_capture_signup_fixture before insert on auth.users for ea
 revoke all on function gd_private.welcome_capture_signup_qa(),public.gooddiner_welcome_campaign_qa(uuid,boolean) from public,anon,authenticated,service_role;
 grant execute on function public.gooddiner_welcome_campaign_qa(uuid,boolean) to authenticated;
 
+
+-- Owner-facing marketing receipt. Existing printed material is not rotated by reads.
+create function public.gooddiner_welcome_marketing_qa(p_venue uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=gd_private.welcome_actor();o gd_private.welcome_offers%rowtype;c uuid;
+begin
+ if not gd_private.welcome_active() or not gd_private.welcome_venue_ok(p_venue,u) then raise exception 'WELCOME_DENIED';end if;
+ select * into o from gd_private.welcome_offers where restaurant_id=p_venue and owner_id=u;
+ select id into c from gd_private.welcome_qr_campaigns where restaurant_id=p_venue and owner_id=u and revoked_at is null;
+ return jsonb_build_object('restaurant_id',p_venue,'coffee',coalesce(o.coffee,false),'discount',coalesce(o.discount,false),'campaign_id',c);
+end$$;
+-- A previously saved public flyer link can be revalidated for reprinting.
+-- The database retains only the digest, so this never reveals the original token.
+create function public.gooddiner_welcome_reprint_qa(p_venue uuid,p_token text) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=gd_private.welcome_actor();c uuid;
+begin
+ if not gd_private.welcome_active() or not gd_private.welcome_venue_ok(p_venue,u) or p_token is null or p_token !~ '^[a-f0-9]{64}$' then raise exception 'WELCOME_DENIED';end if;
+ select q.id into c from gd_private.welcome_qr_campaigns q join gd_private.welcome_offers o on o.restaurant_id=q.restaurant_id and o.owner_id=q.owner_id where q.restaurant_id=p_venue and q.owner_id=u and q.revoked_at is null and q.token_digest=extensions.digest(p_token,'sha256') and (o.coffee or o.discount);
+ if c is null then raise exception 'WELCOME_UNAVAILABLE';end if;
+ return jsonb_build_object('restaurant_id',p_venue,'campaign_id',c);
+end$$;
+revoke all on function public.gooddiner_welcome_marketing_qa(uuid),public.gooddiner_welcome_reprint_qa(uuid,text) from public,anon,authenticated,service_role;
+grant execute on function public.gooddiner_welcome_marketing_qa(uuid),public.gooddiner_welcome_reprint_qa(uuid,text) to authenticated;
+
 -- Enroll only post-cutover verified customers with no legacy rewards/carry.
 -- Proof is captured at Auth insert, never from mutable metadata, a late scan or the URL alone.
 create function gd_private.welcome_enroll(u uuid) returns boolean language plpgsql security definer set search_path='' as $$
