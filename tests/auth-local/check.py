@@ -286,6 +286,7 @@ def welcome_signup(address,seq,token_value,channel="flyer",attributed=True):
     response=require_ok(signup(address,payload),"real welcome signup")
     assert not response.get("access_token"),"unverified signup returned session"
     assert count(address)==1
+    assert sql("select count(*) from gd_private.welcome_qr_signup_proof p join auth.users u on u.id=p.user_id where u.email='%s' and p.slot_number is not null"%address)=="0","slot assigned before confirmation"
     assert sql("select count(*) from auth.users where email='%s' and raw_user_meta_data ? 'gd_welcome_campaign'"%address)=="0","campaign persisted in Auth metadata"
     require_denied(login(address),"unverified welcome login")
     verify(address,"signup")
@@ -299,7 +300,8 @@ def welcome_signup(address,seq,token_value,channel="flyer",attributed=True):
     return auth,ident
 welcome_email="welcome-qr@example.test"
 welcome_token,welcome_uid=welcome_signup(welcome_email,81,campaign["token"])
-assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%welcome_uid)=="1"
+assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s' and slot_number=1"%welcome_uid)=="1"
+assert sql("select allocated_slots from gd_private.welcome_program where singleton")=="1"
 assert sql("select count(*) from gd_private.marketing_signup_sources where user_id='%s' and channel='flyer'"%welcome_uid)=="1"
 assert sql("select count(*) from gd_private.privacy_choice_events where user_id='%s'"%welcome_uid)=="1"
 assert json.loads(welcome_rpc(welcome_token,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==5
@@ -315,7 +317,8 @@ assert sql("select count(*) from gd_private.marketing_signup_sources where user_
 social,social_uid=welcome_signup("welcome-social@example.test",85,campaign["token"],channel="social")
 assert json.loads(welcome_rpc(social,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
 assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%social_uid)=="0"
-print("PASS WELCOME_AUTH direct site and social with valid token remain ordinary threshold ten")
+assert sql("select allocated_slots from gd_private.welcome_program where singleton")=="1"
+print("PASS WELCOME_AUTH direct site and social with valid token remain ordinary threshold ten; no quota consumed")
 forged,forged_uid=welcome_signup("welcome-forged@example.test",83,"f"*64)
 assert json.loads(welcome_rpc(forged,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
 assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%forged_uid)=="0"

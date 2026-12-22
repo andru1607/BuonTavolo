@@ -87,5 +87,36 @@ function check(condition,label){assert.ok(condition,label);passed++;console.log(
  who=4;epoch++;const verifiedProgress=await scoped.progress();
  check(verifiedProgress.available&&verifiedProgress.threshold===10&&verifiedProgress.awards.length===2,'app adapter validates actual customer wallet receipt');
 
+
+ // Fill 498 genuine fixture signup proofs; no fake counter mutation.
+ const venueB='30000000-0000-4000-8000-000000000002';
+ await ok(as(2,"select public.gooddiner_welcome_offer_qa('"+venueB+"',true,true);"));
+ const campaignB=JSON.parse(await ok(as(2,"select public.gooddiner_welcome_campaign_qa('"+venueB+"',false);")));
+ check(await ok("select allocated_slots from gd_private.welcome_program;")==='1','only first confirmed QR customer occupied one slot');
+ const meta=(v,t)=>"jsonb_build_object('gd_marketing_restaurant','"+v+"','gd_marketing_channel','flyer','gd_welcome_campaign','"+t+"')";
+ await ok("insert into auth.users(id,created_at,email_confirmed_at,raw_user_meta_data) select gen_random_uuid(),clock_timestamp(),clock_timestamp(),"+meta(venue,campaign.token)+" from generate_series(1,498);");
+ check(await ok("select allocated_slots from gd_private.welcome_program;")==='499','499 global slots assigned by real signup triggers');
+ const finalA='60000000-0000-4000-8000-000000000001',finalB='60000000-0000-4000-8000-000000000002',finalC='60000000-0000-4000-8000-000000000003';
+ await ok("insert into auth.users(id,created_at,email_confirmed_at,raw_user_meta_data) values('"+finalA+"',clock_timestamp(),null,"+meta(venue,campaign.token)+"),('"+finalB+"',clock_timestamp(),null,"+meta(venueB,campaignB.token)+");");
+ check(await ok("select allocated_slots from gd_private.welcome_program;")==='499','pending signups do not consume remaining place');
+ const confirm=id=>"begin;update auth.users set email_confirmed_at=clock_timestamp() where id='"+id+"';select pg_sleep(.25);commit;";
+ const confirmations=await Promise.all([query(confirm(finalA)),query(confirm(finalB))]);
+ check(confirmations.every(r=>r.ok),'both concurrent email confirmations succeed across venues');
+ check(await ok("select allocated_slots from gd_private.welcome_program;")==='500','global cap exactly 500');
+ check(await ok("select count(*) from gd_private.welcome_qr_signup_proof where user_id in ('"+finalA+"','"+finalB+"') and slot_number=500;")==='1','only one concurrent signup receives final promotional slot');
+ const winner=await ok("select user_id from gd_private.welcome_qr_signup_proof where slot_number=500;");assert.match(winner,/^[a-f0-9-]{36}$/);
+ const loser=winner===finalA?finalB:finalA;
+ await ok("insert into public.profiles values('"+winner+"','customer'),('"+loser+"','customer');insert into gd_private.review_eligibility values('"+winner+"',now(),now()),('"+loser+"',now(),now());");
+ check(await ok("select gd_private.welcome_enroll('"+winner+"');select welcome_available from gd_private.welcome_accounts where customer_id='"+winner+"';")==='t\nt','500th customer retains five-visit eligibility');
+ check(await ok("select gd_private.welcome_enroll('"+loser+"');select welcome_available from gd_private.welcome_accounts where customer_id='"+loser+"';")==='t\nf','501st customer remains ordinary program');
+ check(JSON.parse(await ok(as(1,"select public.gooddiner_welcome_marketing_qa('"+venue+"');"))).slots_remaining===0,'merchant sees exhausted global promotion');
+ const noPrint=await query(as(1,"select public.gooddiner_welcome_reprint_qa('"+venue+"','"+campaign.token+"');"));
+ check(!noPrint.ok&&noPrint.stderr.includes('WELCOME_QUOTA_FULL'),'no new promotional export after exhaustion');
+ await ok("delete from gd_private.review_eligibility where customer_id='"+winner+"';delete from public.profiles where id='"+winner+"';delete from auth.users where id='"+winner+"';");
+ await ok("insert into auth.users(id,created_at,email_confirmed_at,raw_user_meta_data) values('"+finalC+"',clock_timestamp(),clock_timestamp(),"+meta(venueB,campaignB.token)+");");
+ check(await ok("select allocated_slots from gd_private.welcome_program;")==='500','deleted account does not reopen quota');
+ check(await ok("select slot_number is null from gd_private.welcome_qr_signup_proof where user_id='"+finalC+"';")==='t','later QR signup succeeds without bonus');
+ check(await ok("select count(*) from gd_private.welcome_qr_signup_proof where slot_number is not null;")==='499','deleted proof removed, global allocation retained');
+
  console.log('WELCOME_CONCURRENCY_PASS '+passed+' actual separate-session assertions; database discarded by CI');
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

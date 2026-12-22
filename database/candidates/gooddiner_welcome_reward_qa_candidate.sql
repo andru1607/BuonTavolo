@@ -2,8 +2,8 @@
 -- No activation, no modifications to legacy vouchers, no live publication trigger.
 begin;
 do $$begin if not (current_database()='gooddiner_welcome_qa' or (current_database()='signup_qa' and to_regclass('gd_private.welcome_auth_fixture_only') is not null)) or to_regprocedure('gd_private.award_dinerpass_on_review()') is not null then raise exception 'WELCOME_DISPOSABLE_ONLY';end if;end$$;
-create table gd_private.welcome_program(singleton boolean primary key check(singleton),enabled boolean not null default false,starts_at timestamptz not null);
-insert into gd_private.welcome_program values(true,false,clock_timestamp());
+create table gd_private.welcome_program(singleton boolean primary key check(singleton),enabled boolean not null default false,starts_at timestamptz not null,allocated_slots integer not null default 0 check(allocated_slots between 0 and 500));
+insert into gd_private.welcome_program(singleton,enabled,starts_at) values(true,false,clock_timestamp());
 create table gd_private.welcome_offers(restaurant_id uuid primary key references public.restaurants(id),owner_id uuid not null references auth.users(id),coffee boolean not null,discount boolean not null,updated_at timestamptz not null);
 create table gd_private.welcome_accounts(customer_id uuid primary key references auth.users(id) on delete cascade,qr_source uuid references public.restaurants(id),enrolled_at timestamptz not null,cycle_start timestamptz not null,cycle_no int not null default 1 check(cycle_no>0),welcome_available boolean not null);
 create table gd_private.welcome_awards(id uuid primary key default gen_random_uuid(),customer_id uuid not null references gd_private.welcome_accounts(customer_id) on delete cascade,cycle_no int not null,kind text not null check(kind in ('coffee','discount20')),threshold int not null check(threshold in (5,10)),matured_at timestamptz not null,expires_at timestamptz not null,selected_venue uuid references public.restaurants(id),code text unique,redeemed_at timestamptz,redeemed_visit_id uuid unique references public.visits(id),unique(customer_id,cycle_no),check(expires_at=matured_at+interval '60 days'),check((selected_venue is null)=(code is null)),check((redeemed_at is null)=(redeemed_visit_id is null)),check(redeemed_at is null or code is not null));
@@ -37,7 +37,7 @@ $$;
 -- Only a digest is kept. Rotation must be explicit, affects future signups only.
 create table gd_private.welcome_qr_campaigns(id uuid primary key default gen_random_uuid(),restaurant_id uuid not null references public.restaurants(id),owner_id uuid not null references auth.users(id),token_digest bytea not null unique check(octet_length(token_digest)=32),issued_at timestamptz not null,revoked_at timestamptz);
 create unique index welcome_qr_one_active on gd_private.welcome_qr_campaigns(restaurant_id) where revoked_at is null;
-create table gd_private.welcome_qr_signup_proof(user_id uuid primary key references auth.users(id) on delete cascade deferrable initially deferred,campaign_id uuid not null references gd_private.welcome_qr_campaigns(id),restaurant_id uuid not null references public.restaurants(id),captured_at timestamptz not null);
+create table gd_private.welcome_qr_signup_proof(user_id uuid primary key references auth.users(id) on delete cascade deferrable initially deferred,campaign_id uuid not null references gd_private.welcome_qr_campaigns(id),restaurant_id uuid not null references public.restaurants(id),captured_at timestamptz not null,slot_number integer unique check(slot_number between 1 and 500),slot_assigned_at timestamptz,check((slot_number is null)=(slot_assigned_at is null)));
 alter table gd_private.welcome_qr_campaigns enable row level security;
 alter table gd_private.welcome_qr_signup_proof enable row level security;
 revoke all on gd_private.welcome_qr_campaigns,gd_private.welcome_qr_signup_proof from public,anon,authenticated,service_role;
@@ -45,6 +45,7 @@ create function public.gooddiner_welcome_campaign_qa(p_venue uuid,p_replace bool
 declare u uuid:=gd_private.welcome_actor();t timestamptz:=clock_timestamp();token text;cid uuid;
 begin
  if not gd_private.welcome_active() or p_replace is null or not gd_private.welcome_venue_ok(p_venue,u) then raise exception 'WELCOME_DENIED';end if;
+ if exists(select 1 from gd_private.welcome_program where singleton and allocated_slots>=500) then raise exception 'WELCOME_QUOTA_FULL';end if;
  perform 1 from public.restaurants r where r.id=p_venue and r.owner_id=u for update;
  if not found or not exists(select 1 from gd_private.welcome_offers o where o.restaurant_id=p_venue and o.owner_id=u and (o.coffee or o.discount)) then raise exception 'WELCOME_DENIED';end if;
  if exists(select 1 from gd_private.welcome_qr_campaigns c where c.restaurant_id=p_venue and c.revoked_at is null) and not p_replace then raise exception 'WELCOME_CAMPAIGN_EXISTS';end if;
@@ -59,7 +60,7 @@ declare m jsonb:=new.raw_user_meta_data;rid text:=m->>'gd_marketing_restaurant';
 begin
  -- Do not retain the token in Auth metadata (even for an invalid campaign).
  new.raw_user_meta_data:=coalesce(m,'{}'::jsonb)-'gd_welcome_campaign';
- if not gd_private.welcome_active() or coalesce(new.is_anonymous,false) or new.created_at is null or new.created_at>clock_timestamp()+interval '5 minutes' or not exists(select 1 from gd_private.welcome_program p where p.singleton and new.created_at>=p.starts_at) or (m->>'gd_marketing_channel') is distinct from 'flyer' or rid is null or rid !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' or token is null or token !~ '^[a-f0-9]{64}$' then return new;end if;
+ if not gd_private.welcome_active() or coalesce(new.is_anonymous,false) or (m->>'gd_invite_purpose')='merchant' or new.created_at is null or new.created_at>clock_timestamp()+interval '5 minutes' or not exists(select 1 from gd_private.welcome_program p where p.singleton and new.created_at>=p.starts_at) or (m->>'gd_marketing_channel') is distinct from 'flyer' or rid is null or rid !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' or token is null or token !~ '^[a-f0-9]{64}$' then return new;end if;
  select q.* into c from gd_private.welcome_qr_campaigns q join gd_private.welcome_offers o on o.restaurant_id=q.restaurant_id and o.owner_id=q.owner_id
  where q.restaurant_id=rid::uuid and q.token_digest=extensions.digest(token,'sha256') and q.revoked_at is null and q.owner_id<>new.id and q.issued_at<=new.created_at and (o.coffee or o.discount) and gd_private.welcome_venue_ok(q.restaurant_id,q.owner_id) for share of q,o;
  if found then insert into gd_private.welcome_qr_signup_proof(user_id,campaign_id,restaurant_id,captured_at) values(new.id,c.id,c.restaurant_id,clock_timestamp()) on conflict(user_id) do nothing;end if;
@@ -67,6 +68,28 @@ begin
 end$$;
 -- Deferred FK makes capture before insertion possible while stripping token. UPDATE only strips metadata, never grants proof.
 create trigger welcome_capture_signup_fixture before insert on auth.users for each row execute function gd_private.welcome_capture_signup_qa();
+
+-- One global, non-recycling promotion quota; allocate only on confirmed signup.
+-- Atomic UPDATE serializes concurrent confirmations across all restaurants.
+create function gd_private.welcome_allocate_slot_qa() returns trigger language plpgsql security definer set search_path='' as $$
+declare assigned integer;
+begin
+ if new.email_confirmed_at is null or coalesce(new.is_anonymous,false) or new.deleted_at is not null or (new.banned_until is not null and new.banned_until>now()) then return new;end if;
+ if tg_op='UPDATE' and old.email_confirmed_at is not null then return new;end if;
+ if not gd_private.welcome_active() then return new;end if;
+ perform 1 from gd_private.welcome_qr_signup_proof p where p.user_id=new.id and p.slot_number is null for update;
+ if not found then return new;end if;
+ update gd_private.welcome_program set allocated_slots=allocated_slots+1
+ where singleton and enabled and allocated_slots<500 and new.created_at>=starts_at
+ returning allocated_slots into assigned;
+ if assigned is not null then
+  update gd_private.welcome_qr_signup_proof set slot_number=assigned,slot_assigned_at=clock_timestamp() where user_id=new.id;
+ end if;
+ return new;
+end$$;
+create trigger welcome_allocate_slot_fixture after insert or update of email_confirmed_at on auth.users for each row execute function gd_private.welcome_allocate_slot_qa();
+revoke all on function gd_private.welcome_allocate_slot_qa() from public,anon,authenticated,service_role;
+
 
 -- GoTrue may write its original metadata again after INSERT. Never recapture on UPDATE.
 create function gd_private.welcome_cleanup_metadata_qa() returns trigger language plpgsql security invoker set search_path='' as $$
@@ -88,7 +111,7 @@ begin
  if not gd_private.welcome_active() or not gd_private.welcome_venue_ok(p_venue,u) then raise exception 'WELCOME_DENIED';end if;
  select * into o from gd_private.welcome_offers where restaurant_id=p_venue and owner_id=u;
  select id into c from gd_private.welcome_qr_campaigns where restaurant_id=p_venue and owner_id=u and revoked_at is null;
- return jsonb_build_object('restaurant_id',p_venue,'coffee',coalesce(o.coffee,false),'discount',coalesce(o.discount,false),'campaign_id',c);
+ return jsonb_build_object('restaurant_id',p_venue,'coffee',coalesce(o.coffee,false),'discount',coalesce(o.discount,false),'campaign_id',c,'slots_remaining',(select 500-allocated_slots from gd_private.welcome_program where singleton));
 end$$;
 -- A previously saved public flyer link can be revalidated for reprinting.
 -- The database retains only the digest, so this never reveals the original token.
@@ -98,6 +121,7 @@ begin
  if not gd_private.welcome_active() or not gd_private.welcome_venue_ok(p_venue,u) or p_token is null or p_token !~ '^[a-f0-9]{64}$' then raise exception 'WELCOME_DENIED';end if;
  select q.id into c from gd_private.welcome_qr_campaigns q join gd_private.welcome_offers o on o.restaurant_id=q.restaurant_id and o.owner_id=q.owner_id where q.restaurant_id=p_venue and q.owner_id=u and q.revoked_at is null and q.token_digest=extensions.digest(p_token,'sha256') and (o.coffee or o.discount);
  if c is null then raise exception 'WELCOME_UNAVAILABLE';end if;
+ if exists(select 1 from gd_private.welcome_program where singleton and allocated_slots>=500) then raise exception 'WELCOME_QUOTA_FULL';end if;
  return jsonb_build_object('restaurant_id',p_venue,'campaign_id',c);
 end$$;
 revoke all on function public.gooddiner_welcome_marketing_qa(uuid),public.gooddiner_welcome_reprint_qa(uuid,text) from public,anon,authenticated,service_role;
@@ -114,7 +138,7 @@ begin
  select starts_at into cutoff from gd_private.welcome_program where singleton;
  select created_at into created from auth.users where id=u;
  if created is null or created<cutoff or exists(select 1 from public.vouchers where customer_id=u) or exists(select 1 from gd_private.review_reward_carry where customer_id=u and expired_positive>0) then return false;end if;
- select p.restaurant_id into source from gd_private.welcome_qr_signup_proof p where p.user_id=u;
+ select p.restaurant_id into source from gd_private.welcome_qr_signup_proof p where p.user_id=u and p.slot_number is not null;
  insert into gd_private.welcome_accounts(customer_id,qr_source,enrolled_at,cycle_start,welcome_available) values(u,source,clock_timestamp(),created,source is not null);
  return true;
 end$$;

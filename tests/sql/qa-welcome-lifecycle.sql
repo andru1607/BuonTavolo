@@ -43,6 +43,9 @@ insert into gd_private.review_eligibility select id,now()-interval '29 days',now
 insert into gd_private.marketing_signup_sources select id,'30000000-0000-4000-8000-000000000001','flyer',case when right(id::text,1)='9' then now() else created_at end from auth.users where right(id::text,1) in ('4','5','8','9');
 insert into gd_private.marketing_referrals select user_id,restaurant_id,channel,created_at from gd_private.marketing_signup_sources where right(user_id::text,1) in ('4','5','8','9');
 select public.qa_welcome_assert((select count(*)=3 from gd_private.welcome_qr_signup_proof),'verified campaign captured at signup only');
+select public.qa_welcome_assert((select allocated_slots=2 from gd_private.welcome_program),'only confirmed QR signups consume quota');
+select public.qa_welcome_assert((select slot_number is null from gd_private.welcome_qr_signup_proof where user_id='10000000-0000-4000-8000-000000000008'),'unconfirmed QR holds no slot');
+select public.qa_welcome_assert(not has_table_privilege('authenticated','gd_private.welcome_program','update'),'customer cannot alter global quota');
 select public.qa_welcome_assert(not exists(select 1 from auth.users where raw_user_meta_data ? 'gd_welcome_campaign'),'campaign token stripped from Auth metadata');
 select public.qa_welcome_assert(not has_table_privilege('authenticated','gd_private.welcome_qr_signup_proof','insert'),'cannot forge campaign proof');
 update auth.users set raw_user_meta_data=jsonb_build_object('gd_marketing_restaurant','30000000-0000-4000-8000-000000000001','gd_marketing_channel','flyer','gd_welcome_campaign',current_setting('qa.campaign_token')) where id='10000000-0000-4000-8000-000000000009';

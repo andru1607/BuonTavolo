@@ -21,7 +21,7 @@ const render=new Function('marketingFormats','state','welcomeReleaseGate','windo
 for(const format of ['flyer','sticker']){
  const svg=render({id:A,name:'Ristorante QA'},format,link);
  assert.match(svg,/Primo premio da 5 presenze positive/);
- assert.match(svg,/SOLO NUOVI ISCRITTI/);
+ assert.match(svg,/SOLO PRIMI 500 NUOVI ISCRITTI QR/);
  assert.match(svg,/Scansiona e registrati per il bonus/);
  const encoded=globalThis.GoodDinerQR.svg(link);assert.ok(svg.includes(encoded.slice(encoded.indexOf('>')+1)), 'complete identical encoded QR body');
  assert.doesNotMatch(render({id:A,name:'Ristorante QA'},format),/Primo premio da 5 presenze positive/);
@@ -34,9 +34,9 @@ assert.deepEqual(signupMetadata(link,{id:A,channel:'social'}),{gd_marketing_rest
 let c={id:U,epoch:1,role:'merchant',venue:A},calls=[],reply,hold;
 const client=createClient({context:()=>c,rpc:async(name,args)=>{calls.push({name,args});if(hold)await hold;return {data:reply,error:null};}});
 (async()=>{
- reply={restaurant_id:A,coffee:true,discount:false,campaign_id:C};assert.equal((await client.marketing()).campaign_id,C);
- reply={restaurant_id:B,coffee:true,discount:false,campaign_id:C};await assert.rejects(client.marketing(),/WELCOME_RECEIPT/);
- reply={restaurant_id:A,coffee:true,discount:false,campaign_id:C,token:'a'.repeat(64)};await assert.rejects(client.marketing(),/WELCOME_RECEIPT/);
+ reply={restaurant_id:A,coffee:true,discount:false,campaign_id:C,slots_remaining:499};assert.equal((await client.marketing()).campaign_id,C);
+ reply={restaurant_id:B,coffee:true,discount:false,campaign_id:C,slots_remaining:499};await assert.rejects(client.marketing(),/WELCOME_RECEIPT/);
+ reply={restaurant_id:A,coffee:true,discount:false,campaign_id:C,slots_remaining:499,token:'a'.repeat(64)};await assert.rejects(client.marketing(),/WELCOME_RECEIPT/);
  reply={restaurant_id:A,campaign_id:C,token:'a'.repeat(64)};assert.equal((await client.campaign()).link,link);assert.equal(calls.at(-1).args.p_replace,false);
  reply={restaurant_id:A,campaign_id:C};assert.equal((await client.reprint(link)).link,link);
  const count=calls.length;await assert.rejects(client.reprint(QR.makeLink(B,'a'.repeat(64))),/WELCOME_INPUT/);assert.equal(calls.length,count);
