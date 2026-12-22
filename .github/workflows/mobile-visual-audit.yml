@@ -37,6 +37,7 @@ jobs:
           node tests/welcome-reward-browser-audit.cjs
           node tests/structured-review-browser-audit.cjs
           node tests/partner-directory-browser-audit.cjs
+          node tests/editorial-workspace-browser-audit.cjs
       - name: Render isolated previews
         shell: bash
         run: |
