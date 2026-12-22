@@ -4,6 +4,9 @@ on:
     paths:
       - 'database/candidates/gooddiner_welcome_reward_qa_candidate.sql'
       - 'tests/sql/qa-welcome-*'
+      - 'database/candidates/gooddiner_welcome_cutover_qa_candidate.sql'
+      - 'client/candidates/welcome-qa-qr.js'
+      - 'tests/test-welcome-qa-qr.cjs'
       - 'tests/qa-welcome-concurrency.cjs'
       - 'client/candidates/welcome-qr-attribution.js'
       - 'tests/test-welcome-qr-attribution.cjs'
@@ -41,4 +44,6 @@ jobs:
           done
           node tests/test-welcome-qr-attribution.cjs
           node tests/test-welcome-runtime.cjs
+          node tests/test-welcome-qa-qr.cjs
+          cat tests/sql/qa-welcome-cutover-fixture.sql database/candidates/gooddiner_welcome_cutover_qa_candidate.sql tests/sql/qa-welcome-cutover-tests.sql | docker exec -i "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_welcome_qa -v ON_ERROR_STOP=1
           node tests/qa-welcome-concurrency.cjs

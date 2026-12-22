@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict');
+const qa=require('../client/candidates/welcome-qa-qr.js'),prod=require('../client/candidates/welcome-qr-attribution.js');
+require('../qr-core.js');
+const id='30000000-0000-4000-8000-000000000001',token='a'.repeat(64),link=qa.makeLink(id,token);
+assert.deepEqual(qa.parse(link),{gd_marketing_restaurant:id,gd_marketing_channel:'flyer',gd_welcome_campaign:token});
+assert.equal(prod.parse(link),null);
+assert.equal(qa.parse(prod.makeLink(id,token)),null);
+for(const value of [link.replace('127.0.0.1','localhost'),link.replace(':8768',':8769'),link.replace('gd_qa=1','gd_qa=0'),link+'&gd_campaign='+token,link.replace('flyer','social'),link.replace(token,'invalid'),link+'#x'])assert.equal(qa.parse(value),null);
+assert.match(globalThis.GoodDinerQR.svg(link),/<svg/);
+console.log('WELCOME_QA_ORIGIN_PASS local QR encodes and decodes metadata; production and foreign origins rejected');

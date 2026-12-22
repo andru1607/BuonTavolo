@@ -282,7 +282,13 @@ def welcome_signup(address,seq,token_value,channel="flyer",attributed=True):
     payload={"nickname":"Welcome QA","gd_signup_receipt":receipt(address,seq),"gd_privacy_choices":privacy,"gd_marketing_restaurant":welcome_venue,"gd_marketing_channel":channel}
     if not attributed:
         payload.pop("gd_marketing_restaurant"); payload.pop("gd_marketing_channel")
-    if token_value is not None: payload["gd_welcome_campaign"]=token_value
+    if token_value is not None:
+        if channel=="flyer" and attributed:
+            qr=subprocess.run(["node","tests/auth-local/welcome-qr-metadata.cjs"],input=json.dumps({"restaurant_id":welcome_venue,"token":token_value}),text=True,capture_output=True,timeout=10)
+            assert qr.returncode==0,"isolated QR metadata adapter failed"
+            payload.update(json.loads(qr.stdout))
+        else:
+            payload["gd_welcome_campaign"]=token_value
     response=require_ok(signup(address,payload),"real welcome signup")
     assert not response.get("access_token"),"unverified signup returned session"
     assert count(address)==1
@@ -305,7 +311,7 @@ assert sql("select allocated_slots from gd_private.welcome_program where singlet
 assert sql("select count(*) from gd_private.marketing_signup_sources where user_id='%s' and channel='flyer'"%welcome_uid)=="1"
 assert sql("select count(*) from gd_private.privacy_choice_events where user_id='%s'"%welcome_uid)=="1"
 assert json.loads(welcome_rpc(welcome_token,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==5
-print("PASS WELCOME_AUTH real signup, captcha receipt, email verification, existing triggers and QR threshold; consent separate")
+print("PASS WELCOME_AUTH isolated QR codec to real signup, captcha receipt, email verification, existing triggers and QR threshold; consent separate")
 old_link,old_uid=welcome_signup("welcome-legacy-link@example.test",82,None)
 assert json.loads(welcome_rpc(old_link,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
 assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%old_uid)=="0"
