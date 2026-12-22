@@ -63,15 +63,15 @@ function mount(root,{client,mode,printFlyer,confirmedVisits=[]}){
   }
   if(mode==='marketing'){
    const c=field('Offro un espresso','checkbox'),d=field('Offro il 20% di sconto','checkbox');c.input.checked=data.coffee;d.input.checked=data.discount;
-   card.append(c.wrap,d.wrap,el('p','Adesione facoltativa; costo a carico del locale. Rispetta gli impegni già maturati.','small muted'),button('Salva adesione',()=>{const coffee=c.input.checked,discount=d.input.checked;if(!doc.defaultView.confirm('Confermi le condizioni di partecipazione?'))return;return run(()=>client.offer(coffee,discount),{write:true,refresh:true});}));
-   if(!data.campaign_id&&(data.coffee||data.discount))card.append(button('Crea locandina bonus',()=>{if(!doc.defaultView.confirm('Crea una nuova campagna QR per il tuo locale?'))return;return run(async()=>{flyer=await client.campaign();},{write:true,refresh:true});}));
+   card.append(c.wrap,d.wrap,el('p','Adesione facoltativa; costo a carico del locale. Rispetta gli impegni già maturati.','small muted'),el('p','Bonus solo per nuove iscrizioni da QR promozionale. Sito e link social mantengono la soglia 10.','small muted'),button('Salva adesione',()=>{const coffee=c.input.checked,discount=d.input.checked;if(!doc.defaultView.confirm('Confermi le condizioni di partecipazione?'))return;return run(()=>client.offer(coffee,discount),{write:true,refresh:true});}));
+   if(!data.campaign_id&&(data.coffee||data.discount))card.append(button('Crea campagna QR bonus',()=>{if(!doc.defaultView.confirm('Crea una nuova campagna QR per il tuo locale?'))return;return run(async()=>{flyer=await client.campaign();},{write:true,refresh:true});}));
    if(data.campaign_id){
-    card.append(el('p','Campagna attiva. Conserva il PDF o il link originario; la ristampa non cambia il QR.','small muted'));
-    const f=field('Link della locandina già salvata','url');f.input.maxLength=2048;f.input.autocomplete='off';f.input.spellcheck=false;card.append(f.wrap,button('Verifica link per ristampa',()=>{const link=f.input.value.trim();return run(async()=>{flyer=await client.reprint(link);},{refresh:true});}));
+    card.append(el('p','Campagna attiva. Usa lo stesso QR per locandine A5 e adesivi. Conserva PDF o link originario. Sostituisci i vecchi QR stampati: restano validi solo per iscrizioni ordinarie.','small muted'));
+    const f=field('Link promozionale già salvato','url');f.input.maxLength=2048;f.input.autocomplete='off';f.input.spellcheck=false;card.append(f.wrap,button('Verifica link per ristampa',()=>{const link=f.input.value.trim();return run(async()=>{flyer=await client.reprint(link);},{refresh:true});}));
    }
    if(flyer&&flyer.campaign_id===data.campaign_id){
     const link=el('p',flyer.link,'small');link.style.overflowWrap='anywhere';card.append(link);
-    if(typeof printFlyer==='function')card.append(button('Scarica locandina bonus PDF',()=>{const link=flyer.link;return run(async()=>{const receipt=await client.reprint(link);if(!active())throw Error('WELCOME_STALE');await printFlyer(receipt.link);});}));
+    if(typeof printFlyer==='function')for(const [format,label] of [['flyer','Locandina A5'],['sticker','Adesivo vetrina']])for(const vector of [false,true])card.append(button('Scarica '+label+' bonus '+(vector?'SVG':'PDF'),()=>{const link=QR.materialLink(format,scope.venue,flyer.link);return run(async()=>{const receipt=await client.reprint(link);if(!active())throw Error('WELCOME_STALE');await printFlyer(receipt.link,format,vector);});}));
    }
    return;
   }

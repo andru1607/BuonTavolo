@@ -7,6 +7,27 @@ const A='30000000-0000-4000-8000-000000000001',B='30000000-0000-4000-8000-000000
 const link=QR.makeLink(A,'a'.repeat(64));
 assert.ok(link.length<=170);
 assert.match(globalThis.GoodDinerQR.svg(link),/<svg/);
+assert.equal(QR.materialLink('flyer',A,link),link);
+assert.equal(QR.materialLink('sticker',A,link),link);
+for(const format of ['instagram','facebook','story','unknown'])assert.throws(()=>QR.materialLink(format,A,link));
+assert.throws(()=>QR.materialLink('flyer',B,link));
+assert.throws(()=>QR.materialLink('sticker',A,'https://www.gooddiner.it/?gd_invite='+A+'&gd_source=flyer'));
+assert.deepEqual(signupMetadata('https://www.gooddiner.it/',null),{});
+assert.deepEqual(signupMetadata(link.replace('flyer','social'),{id:A,channel:'social'}),{gd_marketing_restaurant:A,gd_marketing_channel:'social'});
+// Execute the actual artwork function using synthetic venue, actual QR encoder, and no DOM/network.
+const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../official.js'),'utf8');
+const artwork=source.slice(source.indexOf('function marketingArt('),source.indexOf('function marketingPreview('));
+const render=new Function('marketingFormats','state','welcomeReleaseGate','window','marketingLink','marketingWatermarkPaths',artwork+';return marketingArt;')({flyer:{w:1748,h:2480},sticker:{w:1181,h:1181},story:{w:1080,h:1920}},{},true,{GoodDinerQR:globalThis.GoodDinerQR,GoodDinerWelcomeQR:QR},(r,c)=>'https://www.gooddiner.it/?gd_invite='+r.id+'&gd_source='+c,'');
+for(const format of ['flyer','sticker']){
+ const svg=render({id:A,name:'Ristorante QA'},format,link);
+ assert.match(svg,/Primo premio da 5 presenze positive/);
+ assert.match(svg,/SOLO NUOVI ISCRITTI/);
+ assert.match(svg,/Scansiona e registrati per il bonus/);
+ assert.ok(svg.includes(globalThis.GoodDinerQR.svg(link).split('>')[1]||''));
+ assert.doesNotMatch(render({id:A,name:'Ristorante QA'},format),/Primo premio da 5 presenze positive/);
+}
+assert.throws(()=>render({id:A,name:'Ristorante QA'},'story',link));
+console.log('WELCOME_MATERIAL_PASS actual artwork for A5 and sticker; social and legacy excluded; QR encoder executed');
 assert.deepEqual(signupMetadata(link,{id:A,channel:'flyer'}),QR.metadata(link));
 assert.deepEqual(signupMetadata(link,{id:B,channel:'flyer'}),{gd_marketing_restaurant:B,gd_marketing_channel:'flyer'});
 assert.deepEqual(signupMetadata(link,{id:A,channel:'social'}),{gd_marketing_restaurant:A,gd_marketing_channel:'social'});

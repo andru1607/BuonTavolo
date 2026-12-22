@@ -13,5 +13,7 @@ function parse(href){
 }
 function metadata(href){const p=parse(href);return p?{gd_marketing_restaurant:p.restaurant_id,gd_marketing_channel:'flyer',gd_welcome_campaign:p.token}:{};}
 function makeLink(id,code){if(typeof id!=='string'||typeof code!=='string'||!uuid.test(id)||!token.test(code))throw Error('Invalid campaign receipt');const u=new URL('https://www.gooddiner.it/');u.searchParams.set('gd_invite',id.toLowerCase());u.searchParams.set('gd_source','flyer');u.searchParams.set('gd_campaign',code);return u.href;}
-return {parse,metadata,makeLink};
+// Only physical restaurant materials carry the welcome campaign. Social QR/link stays ordinary.
+function materialLink(format,id,href){if(!['flyer','sticker'].includes(format)||typeof id!=='string')throw Error('Invalid bonus material');const p=parse(href);if(!p||p.restaurant_id!==id.toLowerCase())throw Error('Invalid campaign link');return makeLink(p.restaurant_id,p.token);}
+return {parse,metadata,makeLink,materialLink};
 });

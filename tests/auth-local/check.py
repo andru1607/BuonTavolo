@@ -278,8 +278,10 @@ assert welcome_rpc(owner,"select public.gooddiner_welcome_offer_qa('%s',true,tru
 campaign=json.loads(welcome_rpc(owner,"select public.gooddiner_welcome_campaign_qa('%s',false);"%welcome_venue))
 assert campaign["restaurant_id"]==welcome_venue and re.fullmatch("[a-f0-9]{64}",campaign["token"])
 print("PASS WELCOME_AUTH verified owner campaign after opt-in")
-def welcome_signup(address,seq,token_value,channel="flyer"):
+def welcome_signup(address,seq,token_value,channel="flyer",attributed=True):
     payload={"nickname":"Welcome QA","gd_signup_receipt":receipt(address,seq),"gd_privacy_choices":privacy,"gd_marketing_restaurant":welcome_venue,"gd_marketing_channel":channel}
+    if not attributed:
+        payload.pop("gd_marketing_restaurant"); payload.pop("gd_marketing_channel")
     if token_value is not None: payload["gd_welcome_campaign"]=token_value
     response=require_ok(signup(address,payload),"real welcome signup")
     assert not response.get("access_token"),"unverified signup returned session"
@@ -306,6 +308,14 @@ old_link,old_uid=welcome_signup("welcome-legacy-link@example.test",82,None)
 assert json.loads(welcome_rpc(old_link,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
 assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%old_uid)=="0"
 print("PASS WELCOME_AUTH previously printed link still registers, no invented bonus")
+direct,direct_uid=welcome_signup("welcome-direct@example.test",84,None,attributed=False)
+assert json.loads(welcome_rpc(direct,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
+assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%direct_uid)=="0"
+assert sql("select count(*) from gd_private.marketing_signup_sources where user_id='%s'"%direct_uid)=="0"
+social,social_uid=welcome_signup("welcome-social@example.test",85,campaign["token"],channel="social")
+assert json.loads(welcome_rpc(social,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
+assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%social_uid)=="0"
+print("PASS WELCOME_AUTH direct site and social with valid token remain ordinary threshold ten")
 forged,forged_uid=welcome_signup("welcome-forged@example.test",83,"f"*64)
 assert json.loads(welcome_rpc(forged,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
 assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%forged_uid)=="0"
