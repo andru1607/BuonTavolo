@@ -1,5 +1,7 @@
 -- Hosted GoodDiner QA only: stage 3, atomic routing and trigger wiring.
 -- Original disposable candidate unchanged; no client grants or activation.
+-- Check the hosted QA marker before taking any lock; recheck after locks below.
+do $preflight$begin if to_regclass('gd_qa.browser_test_lease') is null then raise exception 'WELCOME_HOSTED_QA_ONLY';end if;end $preflight$;
 lock table auth.users in share row exclusive mode;
 lock table public.reviews in share row exclusive mode;
 do $guard$
