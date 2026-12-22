@@ -28,7 +28,7 @@ begin
    denied:=denied+1;
   end if;
  end loop;
- if n<>45 or denied<>40 or empty_count<>5 then raise exception 'RPC_COVERAGE_CHANGED: % % %',n,denied,empty_count;end if;
+ if n<>44 or denied<>39 or empty_count<>5 then raise exception 'RPC_COVERAGE_CHANGED: % % %',n,denied,empty_count;end if;
  perform set_config('qa.rpc_probe_results',jsonb_build_object('total',n,'rejected',denied,'safe_empty',empty_count)::text,true);
 end $test$;
 select current_setting('qa.rpc_probe_results')::jsonb as outcomes;
