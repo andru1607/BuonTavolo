@@ -4,6 +4,7 @@ set -euo pipefail
 # Pull exact versions before creating an internal, isolated network.
 docker pull postgres:17
 docker pull supabase/gotrue:v2.199.0
+docker pull postgrest/postgrest:v16.7
 docker pull axllent/mailpit:v1.30.0
 docker pull python:3.12-slim
 docker network create --internal gd-qa-auth-net
