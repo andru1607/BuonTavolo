@@ -4,6 +4,9 @@ on:
     paths:
       - 'database/candidates/gooddiner_welcome_reward_qa_candidate.sql'
       - 'tests/sql/qa-welcome-*'
+      - 'tests/qa-welcome-concurrency.cjs'
+      - 'client/candidates/welcome-qr-attribution.js'
+      - 'tests/test-welcome-qr-attribution.cjs'
       - '.github/workflows/qa-welcome-reward.yml'
 permissions:
   contents: read
@@ -34,3 +37,5 @@ jobs:
           for file in tests/sql/qa-welcome-fixture.sql database/candidates/gooddiner_welcome_reward_qa_candidate.sql tests/sql/qa-welcome-lifecycle.sql; do
             docker exec -i "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_welcome_qa -v ON_ERROR_STOP=1 < "$file"
           done
+          node tests/test-welcome-qr-attribution.cjs
+          node tests/qa-welcome-concurrency.cjs
