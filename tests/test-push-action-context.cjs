@@ -11,13 +11,13 @@ async function run(source){
  const sub={endpoint:'fake',toJSON:()=>({endpoint:'fake'}),unsubscribe:async()=>{unsubs.push(true);}};
  const reg={pushManager:{getSubscription:()=>new Promise(r=>resolveSub=r),subscribe:async()=>sub}};
  const sb={auth:{updateUser:args=>{calls.push({action:'metadata',args});return new Promise(r=>resolveAuth=r);}}};
- const window={Notification:{requestPermission:()=>new Promise(r=>resolvePermission=r)},confirm:()=>true};
+ const window={Notification:{permission:'granted',requestPermission:()=>new Promise(r=>resolvePermission=r)},confirm:()=>true};
  const pushRegistration=()=>new Promise(r=>resolveReg=r);
  const pushDeviceRPC=(action,payload)=>{calls.push({action,payload});return new Promise(r=>resolveRPC=r);};
  const pushSupported=()=>true,iosPushNeedsInstall=()=>false,pushKey=()=>new Uint8Array();
  const setPushDeviceOptOut=(off,uid)=>opts.push({off,uid}),render=()=>renders.push(true),toast=x=>toasts.push(x),loadPushStatus=async()=>{};
  const invoke=eval('(function(){'+code+';return handlePushAction;})()');
- return {state,invoke,reg,sub,calls,toasts,opts,renders,unsubs,bump:()=>accountLoadGeneration++,resolveReg:x=>resolveReg(x),resolveSub:x=>resolveSub(x),resolveRPC:x=>resolveRPC(x),resolveAuth:x=>resolveAuth(x),resolvePermission:x=>resolvePermission(x)};
+ return {state,invoke,reg,sub,calls,toasts,opts,renders,unsubs,setPermission:p=>window.Notification.permission=p,bump:()=>accountLoadGeneration++,resolveReg:x=>resolveReg(x),resolveSub:x=>resolveSub(x),resolveRPC:x=>resolveRPC(x),resolveAuth:x=>resolveAuth(x),resolvePermission:x=>resolvePermission(x)};
  `);
  let h=setup(source.slice(i,j)),p;
  for(const status of [{ready:false,subscribed:true},{ready:true,subscribed:false}]){
@@ -46,6 +46,14 @@ async function run(source){
  h=setup(source.slice(i,j));p=h.invoke('push-off');h.resolveReg(h.reg);await Promise.resolve();h.resolveSub(h.sub);await Promise.resolve();h.resolveRPC({ready:true,subscribed:true});let unverified=false;try{await p}catch{unverified=true}check(unverified&&h.state.pushStatus===null&&!h.unsubs.length,'single-device unsubscribe requires confirmed server receipt');
  h=setup(source.slice(i,j));p=h.invoke('push-off-all');h.resolveAuth({data:{user:{id:'foreign',user_metadata:{gd_push_wanted:false}}}});let wrong=false;try{await p}catch{wrong=true}check(wrong&&h.state.user.id==='u1'&&h.calls.length===1,'wrong auth receipt cannot replace current account or revoke subscriptions');
  h=setup(source.slice(i,j));p=h.invoke('push-off-all');h.resolveAuth({data:{user:{id:'u1',user_metadata:{gd_push_wanted:false}}}});await Promise.resolve();h.resolveRPC({ready:true,subscribed:false,devices:0});await Promise.resolve();h.resolveReg(h.reg);await Promise.resolve();h.resolveSub(h.sub);await p;check(h.unsubs.length===1&&h.state.pushStatus.devices===0,'verified zero devices permits local unsubscribe');
+ for(const permission of ['default','denied']){
+  h=setup(source.slice(i,j));h.setPermission(permission);let refused=false;try{await h.invoke('push-test')}catch(e){refused=e.message.includes('permesso')}
+  check(refused&&!h.calls.length,'test requires granted device permission: '+permission);
+ }
+ h=setup(source.slice(i,j));p=h.invoke('push-test');h.resolveReg(h.reg);await Promise.resolve();h.setPermission('default');h.resolveSub(h.sub);let lostPermission=false;try{await p}catch(e){lostPermission=e.message.includes('permesso')}
+ check(lostPermission&&!h.calls.length&&!h.toasts.length,'permission revoked during lookup prevents test');
+ h=setup(source.slice(i,j));p=h.invoke('push-on');h.resolvePermission('granted');await Promise.resolve();h.resolveReg(h.reg);await Promise.resolve();h.resolveSub(h.sub);await Promise.resolve();h.resolveRPC({ready:false,subscribed:true});await p;
+ check(h.toasts.length===1&&h.toasts[0].includes('non è al momento operativo'),'registered but unavailable service does not claim activation');
  check(!source.includes('<h2>Pagamenti</h2><p>GoodDiner Base')&&source.includes('<h2>Accesso gratuito</h2>'),'pilot conditions aligned with free access');
  return passed;
 }

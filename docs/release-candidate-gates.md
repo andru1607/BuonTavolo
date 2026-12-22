@@ -17,3 +17,6 @@ Changing this gate intentionally requests all six isolated integration workflows
 Run tests/sql/hosted-release-readiness.sql read-only against the identified QA project; the summary is not a security certification. Never make a real operator enroll MFA via a fixture or simulate a physical push receipt. Never remove the disposable-only guards in the reward candidates. The hosted rewards migration, admin MFA, device push, booking email delivery, offsite production backup/restore, physical iOS/Android, and legal validation must have separate evidence. A successful CI run is not authorization to release.
 
 No changes to production, billing, credentials, or real customer records. Search Console remains separate pending authorized access.
+
+## Push device permission regression
+Registered devices require granted OS/browser permission before sending a test; repeat the check after asynchronous lookup. The UI distinguishes a registered device from an operational push service and offers permission restoration or in-app notifications when appropriate. Regression tests use synthetic browser state; no delivery or device enrollment is claimed.
