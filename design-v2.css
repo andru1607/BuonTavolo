@@ -2046,3 +2046,6 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
  .gooddiner-app .gd-booking-manager .gd-agenda-refresh{white-space:normal}
  .gooddiner-app .gd-booking-manager .gd-reception .gd-control-btn{max-width:44%}
 }
+
+/* Welcome reward: explicit synthetic panel only. */
+.gd-welcome-slot{min-width:0;margin:12px 0}.gd-welcome-card{min-width:0;gap:12px}.gd-welcome-card h2{margin:0}.gd-welcome-head,.gd-welcome-venue{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.gd-welcome-card progress{display:block;width:100%;height:12px;accent-color:#754a92;grid-column:1/-1}.gd-welcome-award{border:1px solid #e6dce9;border-radius:16px;padding:14px;min-width:0}.gd-welcome-optin{display:grid;gap:6px;min-width:0}.gd-welcome-optin:has(input[type=checkbox]){grid-template-columns:auto minmax(0,1fr);align-items:center;min-height:44px}.gd-welcome-optin input[type=checkbox]{width:22px;height:22px}.gd-welcome-card select{min-width:0;max-width:100%;width:100%;min-height:44px}.gd-welcome-card button{min-height:44px;white-space:normal}.gd-welcome-card .pill{justify-self:start;white-space:normal}.gd-welcome-card strong{overflow-wrap:anywhere}
