@@ -30,8 +30,8 @@ def manifest(d):
         out[t]=digest(payload)
     # Restore retains ACLs, RLS flags/policies, function bodies, constraints, indexes and triggers.
     catalog=[
-    """select n.nspname,c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity,coalesce(c.relacl::text,''),pg_get_userbyid(c.relowner) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','gd_private','auth') and c.relkind in ('r','p','v','S') order by 1,2;""",
-    """select n.nspname,p.oid::regprocedure::text,p.prosecdef,coalesce(p.proacl::text,''),pg_get_functiondef(p.oid) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','gd_private','auth') and p.prokind='f' order by 1,2;""",
+    """select n.nspname,c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity,coalesce((select string_agg(format('%s:%s:%s:%s',a.grantor,a.grantee,a.privilege_type,a.is_grantable),',' order by a.grantor,a.grantee,a.privilege_type,a.is_grantable) from aclexplode(coalesce(c.relacl,acldefault(case when c.relkind='S' then 'S'::"char" else 'r'::"char" end,c.relowner))) a),''),pg_get_userbyid(c.relowner) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','gd_private','auth') and c.relkind in ('r','p','v','S') order by 1,2;""",
+    """select n.nspname,p.oid::regprocedure::text,p.prosecdef,coalesce((select string_agg(format('%s:%s:%s:%s',a.grantor,a.grantee,a.privilege_type,a.is_grantable),',' order by a.grantor,a.grantee,a.privilege_type,a.is_grantable) from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a),''),pg_get_functiondef(p.oid) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','gd_private','auth') and p.prokind='f' order by 1,2;""",
     """select schemaname,tablename,policyname,permissive,roles::text,cmd,qual,with_check from pg_policies where schemaname in ('public','gd_private','auth') order by 1,2,3;""",
     """select n.nspname,c.relname,t.tgname,pg_get_triggerdef(t.oid),t.tgenabled from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','gd_private','auth') and not t.tgisinternal order by 1,2,3;""",
     """select n.nspname,c.relname,k.conname,pg_get_constraintdef(k.oid) from pg_constraint k join pg_class c on c.oid=k.conrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','gd_private','auth') order by 1,2,3;""",
@@ -64,7 +64,9 @@ with tempfile.TemporaryDirectory(prefix="gd-recovery-") as tmp:
     db("createdb","-U","postgres",DEST)
     assert read("select current_database()",DEST)==DEST
     db("pg_restore","-U","postgres","--exit-on-error","--single-transaction","-d",DEST,data=decrypted)
-    assert manifest(DEST)==before,"restored data/security manifest differs"
+    after=manifest(DEST)
+    differences=sorted(k for k in before.keys()|after.keys() if before.get(k)!=after.get(k))
+    assert not differences,"restored data/security manifest differs: "+", ".join(differences)
     print("PASS BACKUP separate database restored with identical table and security manifests")
     assert read("select allocated_slots from gd_private.welcome_program;",DEST)=="500"
     assert read("select count(*) from public.vouchers where status='available';",DEST)=="1"
