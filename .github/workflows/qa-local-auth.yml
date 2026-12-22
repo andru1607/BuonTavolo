@@ -2,6 +2,7 @@ name: GoodDiner local Auth integration
 on:
   pull_request:
     paths:
+      - 'docs/release-candidate-gates.md'
       - 'database/gooddiner*signup*.sql'
       - 'database/gooddiner_registration_gate.sql'
       - 'database/gooddiner_invite_only_beta.sql'

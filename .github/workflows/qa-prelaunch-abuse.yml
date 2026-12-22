@@ -2,6 +2,7 @@ name: GoodDiner prelaunch defensive concurrency
 on:
   pull_request:
     paths:
+      - 'docs/release-candidate-gates.md'
       - 'database/candidates/gooddiner_prelaunch_abuse_2026_12_21*.sql'
       - 'tests/sql/qa-prelaunch-abuse*'
       - '.github/workflows/qa-prelaunch-abuse.yml'
@@ -24,7 +25,9 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Apply exact guarded candidate and test real concurrent transactions
         env:
           QA_PG_CONTAINER: ${{ job.services.postgres.id }}

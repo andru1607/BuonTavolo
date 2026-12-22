@@ -36,6 +36,13 @@ async function run(source){
  check(source.includes("name==='collection-select'&&!state.dinerpassCollection?.cards?.some(c=>c.code===el.dataset.id&&c.unlocked)"),'collection selection checks server entitlement');
  check(source.includes("normalized.selected!==el.dataset.id"),'selection verifies returned selection');
  check(source.includes("Il servizio push non è al momento operativo"),'unready push notice exists');
+ const panelCode=section('  function pushDeliveryStatus(','  async function handlePushAction(');
+ const panel=new Function('d','permission',`const state={user:{id:'u1'},pushStatus:d},window={Notification:{permission}},iosPushNeedsInstall=()=>false,pushSupported=()=>true,notice=x=>x,button=(label,action)=>'['+action+']'+label,e=x=>x,date=x=>x;`+panelCode+'return pushSettingsPanel();');
+ check(panel({ready:true,subscribed:true},'granted').includes('[push-test]'),'test button for granted permission and ready registered device');
+ check(!panel({ready:true,subscribed:true},'default').includes('[push-test]')&&panel({ready:true,subscribed:true},'default').includes('[push-on]'),'default permission offers restoration instead of test');
+ check(!panel({ready:true,subscribed:true},'denied').includes('[push-test]'),'denied permission cannot offer test');
+ check(!panel({ready:true,subscribed:true,test_pending:true},'granted').includes('[push-test]'),'pending test cannot offer another test');
+ check(panel({ready:false,subscribed:false},'granted').includes('direttamente nell’app')&&panel(null,'granted').includes('non verificato'),'unavailable and unknown service have distinct states and in-app alternative');
  check(!source.includes("Accesso iniziale gratuito di almeno sei mesi"),'obsolete commercial wording removed');
  return passed;
 }
