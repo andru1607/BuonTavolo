@@ -70,5 +70,22 @@ function check(condition,label){assert.ok(condition,label);passed++;console.log(
  const progress=JSON.parse(await ok(as(4,"select public.gooddiner_welcome_progress_qa();")));
  check(progress.awards.some(a=>a.id===ordinary&&a.status==='expired'&&a.code===null),'expired award shown without redemption code');
  check(await ok("select count(*) from public.vouchers where status='available';")==='1','legacy voucher remains unchanged');
+
+ // Use the very same client adapter intended for app slots, against real PostgreSQL fixture RPCs.
+ const {createClient}=require('../client/candidates/welcome-reward-runtime.js');
+ let who=1,epoch=1;
+ const scoped=createClient({context:()=>({id:uid(who),epoch,role:who===1?'merchant':'customer',venue:who===1?venue:null}),rpc:async(name,args)=>{
+  const allowed={gooddiner_welcome_marketing_qa:['p_venue'],gooddiner_welcome_reprint_qa:['p_venue','p_token'],gooddiner_welcome_progress_qa:[]};
+  const fields=allowed[name];assert.ok(fields&&Object.keys(args).length===fields.length&&fields.every(k=>Object.hasOwn(args,k)));
+  const vals=fields.map(k=>{assert.match(args[k],k==='p_token'?/^[a-f0-9]{64}$/:/^[a-f0-9-]{36}$/);return "'"+args[k]+"'";});
+  const result=await query(as(who,"select public."+name+"("+vals.join(",")+");"));
+  return result.ok?{data:JSON.parse(result.stdout),error:null}:{data:null,error:{message:'fixture denied'}};
+ }});
+ check((await scoped.marketing()).campaign_id===campaign.campaign_id,'app adapter receives actual owner-scoped campaign');
+ const link=require('../client/candidates/welcome-qr-attribution.js').makeLink(venue,campaign.token);
+ check((await scoped.reprint(link)).campaign_id===campaign.campaign_id,'app adapter validates reprint without token rotation');
+ who=4;epoch++;const verifiedProgress=await scoped.progress();
+ check(verifiedProgress.available&&verifiedProgress.threshold===10&&verifiedProgress.awards.length===2,'app adapter validates actual customer wallet receipt');
+
  console.log('WELCOME_CONCURRENCY_PASS '+passed+' actual separate-session assertions; database discarded by CI');
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

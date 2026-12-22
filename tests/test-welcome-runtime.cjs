@@ -1,0 +1,27 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {createClient,signupMetadata}=require('../client/candidates/welcome-reward-runtime.js');
+const QR=require('../client/candidates/welcome-qr-attribution.js');
+require('../qr-core.js');
+const A='30000000-0000-4000-8000-000000000001',B='30000000-0000-4000-8000-000000000002',U='10000000-0000-4000-8000-000000000001',C='40000000-0000-4000-8000-000000000001';
+const link=QR.makeLink(A,'a'.repeat(64));
+assert.ok(link.length<=170);
+assert.match(globalThis.GoodDinerQR.svg(link),/<svg/);
+assert.deepEqual(signupMetadata(link,{id:A,channel:'flyer'}),QR.metadata(link));
+assert.deepEqual(signupMetadata(link,{id:B,channel:'flyer'}),{gd_marketing_restaurant:B,gd_marketing_channel:'flyer'});
+assert.deepEqual(signupMetadata(link,{id:A,channel:'social'}),{gd_marketing_restaurant:A,gd_marketing_channel:'social'});
+let c={id:U,epoch:1,role:'merchant',venue:A},calls=[],reply,hold;
+const client=createClient({context:()=>c,rpc:async(name,args)=>{calls.push({name,args});if(hold)await hold;return {data:reply,error:null};}});
+(async()=>{
+ reply={restaurant_id:A,coffee:true,discount:false,campaign_id:C};assert.equal((await client.marketing()).campaign_id,C);
+ reply={restaurant_id:B,coffee:true,discount:false,campaign_id:C};await assert.rejects(client.marketing(),/WELCOME_RECEIPT/);
+ reply={restaurant_id:A,coffee:true,discount:false,campaign_id:C,token:'a'.repeat(64)};await assert.rejects(client.marketing(),/WELCOME_RECEIPT/);
+ reply={restaurant_id:A,campaign_id:C,token:'a'.repeat(64)};assert.equal((await client.campaign()).link,link);assert.equal(calls.at(-1).args.p_replace,false);
+ reply={restaurant_id:A,campaign_id:C};assert.equal((await client.reprint(link)).link,link);
+ const count=calls.length;await assert.rejects(client.reprint(QR.makeLink(B,'a'.repeat(64))),/WELCOME_INPUT/);assert.equal(calls.length,count);
+ c={...c,role:'customer',venue:null};await assert.rejects(client.marketing(),/WELCOME_CONTEXT/);
+ reply={available:false};assert.deepEqual(await client.progress(),{available:false});
+ reply={available:true,welcome:true,threshold:10,positive:0,venues:[],awards:[]};await assert.rejects(client.progress(),/WELCOME_RECEIPT/);
+ let release;hold=new Promise(r=>release=r);reply={available:false};const pending=client.progress();c={...c,epoch:2};release();await assert.rejects(pending,/WELCOME_STALE/);
+ console.log('WELCOME_RUNTIME_PASS guarded signup metadata, QR encoding, scoped receipts, no accidental rotation, stale identity denied');
+})().catch(e=>{console.error(e.message);process.exitCode=1;});

@@ -7,6 +7,8 @@ on:
       - 'tests/qa-welcome-concurrency.cjs'
       - 'client/candidates/welcome-qr-attribution.js'
       - 'tests/test-welcome-qr-attribution.cjs'
+      - 'client/candidates/welcome-reward-runtime.js'
+      - 'tests/test-welcome-runtime.cjs'
       - '.github/workflows/qa-welcome-reward.yml'
 permissions:
   contents: read
@@ -38,4 +40,5 @@ jobs:
             docker exec -i "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_welcome_qa -v ON_ERROR_STOP=1 < "$file"
           done
           node tests/test-welcome-qr-attribution.cjs
+          node tests/test-welcome-runtime.cjs
           node tests/qa-welcome-concurrency.cjs
