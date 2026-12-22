@@ -6,6 +6,7 @@ from hashlib import sha256
 
 AUTH = "http://127.0.0.1:19999"
 MAIL = "http://127.0.0.1:18025"
+REST = "http://127.0.0.1:13000"
 PW = "LocalFixtureOnly-123!"
 NEW = "LocalFixtureOnly-456!"
 # Every HTTP request runs inside the internal Docker network. No ports,
@@ -16,7 +17,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 opener=urllib.request.build_opener(NoRedirect(),urllib.request.ProxyHandler({}))
 args=json.load(sys.stdin)
-base={"auth":"http://gd-qa-auth:9999","mail":"http://gd-qa-mail:8025"}[args["service"]]
+base={"auth":"http://gd-qa-auth:9999","mail":"http://gd-qa-mail:8025","rest":"http://gd-qa-rest:3000"}[args["service"]]
 path=args["path"]
 assert path.startswith("/") and not path.startswith("//")
 headers={"Content-Type":"application/json"}
@@ -34,7 +35,7 @@ with result:
     print(json.dumps([result.status,data,dict(result.headers.items())]))
 '''
 def request(base,path,body=None,token=None,method=None):
-    service={AUTH:"auth",MAIL:"mail"}[base]
+    service={AUTH:"auth",MAIL:"mail",REST:"rest"}[base]
     payload=json.dumps(dict(service=service,path=path,body=body,token=token,method=method))
     r=subprocess.run(["docker","exec","-i","gd-qa-http","python","-c",HTTP_CLIENT],input=payload,text=True,capture_output=True,timeout=15)
     assert r.returncode==0, "internal HTTP transport failed: "+service
@@ -245,7 +246,8 @@ print("LOCAL_AUTH_SUMMARY real GoTrue, real PostgreSQL, local SMTP, local TOTP a
 
 
 # Approved welcome QR flow, only after the existing Auth/guard/MFA/restore suite.
-# GoTrue is real; the RPC bridge below is an explicit test fixture, NOT PostgREST.
+# GoTrue and PostgREST are real local services. The existing SQL bridge is
+# retained as a separate reference; HTTP calls use ordinary issued Auth tokens.
 from pathlib import Path
 def load_welcome_sql(path):
     with open(path,"rb") as f:
@@ -253,6 +255,32 @@ def load_welcome_sql(path):
     assert run.returncode==0, "welcome fixture installation failed: "+path+" "+run.stderr.decode(errors="replace")[-500:]
 load_welcome_sql("tests/auth-local/welcome-auth-fixture.sql")
 load_welcome_sql("database/candidates/gooddiner_welcome_reward_qa_candidate.sql")
+# Start after candidate installation so the PostgREST schema cache sees the RPCs.
+# No published ports, external network, hosted project or production credentials.
+rest_start=subprocess.run([
+    "docker","run","-d","--name","gd-qa-rest","--network","gd-qa-auth-net",
+    "--cap-drop","ALL","--security-opt","no-new-privileges",
+    "-e","PGRST_DB_URI=postgres://gd_qa_rest_login:fixture_local_rest_only@gd-qa-db:5432/signup_qa",
+    "-e","PGRST_DB_SCHEMAS=public","-e","PGRST_DB_ANON_ROLE=anon",
+    "-e","PGRST_JWT_SECRET=fixture-local-jwt-key-never-used-outside-ci-0123456789",
+    "-e","PGRST_JWT_AUD=authenticated","-e","PGRST_DB_POOL=2",
+    "-e","PGRST_DB_CONFIG=false","-e","PGRST_ADMIN_SERVER_PORT=3001",
+    "postgrest/postgrest:v16.7"
+],capture_output=True,text=True,timeout=45)
+assert rest_start.returncode==0,"isolated PostgREST startup failed"
+for _ in range(60):
+    ready=subprocess.run(["docker","exec","gd-qa-http","python","-c",
+        "import urllib.request; assert urllib.request.urlopen('http://gd-qa-rest:3001/ready',timeout=2).status==200"],
+        capture_output=True,timeout=5)
+    if ready.returncode==0:
+        break
+    time.sleep(1)
+else:
+    raise AssertionError("isolated PostgREST readiness failed")
+print("PASS WELCOME_HTTP local PostgREST schema ready")
+def rest_rpc(access,name,body=None):
+    return require_ok(request(REST,"/rpc/"+name,{} if body is None else body,access,method="POST"),"local PostgREST "+name)
+
 # Use real verified user response before forwarding sub/session claims to SQL.
 def verified_claims(access):
     who=require_ok(request(AUTH,"/user",token=access),"real Auth user verification")
@@ -274,8 +302,8 @@ def welcome_rpc(access,statement,allow_error=False):
 welcome_venue="11111111-1111-4111-8111-111111111111"
 owner=require_ok(login(existing,NEW),"verified owner for welcome campaign")["access_token"]
 sql("update gd_private.welcome_program set enabled=true,starts_at=clock_timestamp();")
-assert welcome_rpc(owner,"select public.gooddiner_welcome_offer_qa('%s',true,true);"%welcome_venue)=="t"
-campaign=json.loads(welcome_rpc(owner,"select public.gooddiner_welcome_campaign_qa('%s',false);"%welcome_venue))
+assert rest_rpc(owner,"gooddiner_welcome_offer_qa",{"p_venue":welcome_venue,"p_coffee":True,"p_discount":True}) is True
+campaign=rest_rpc(owner,"gooddiner_welcome_campaign_qa",{"p_venue":welcome_venue,"p_replace":False})
 assert campaign["restaurant_id"]==welcome_venue and re.fullmatch("[a-f0-9]{64}",campaign["token"])
 print("PASS WELCOME_AUTH verified owner campaign after opt-in")
 def welcome_signup(address,seq,token_value,channel="flyer",attributed=True):
@@ -311,17 +339,21 @@ assert sql("select allocated_slots from gd_private.welcome_program where singlet
 assert sql("select count(*) from gd_private.marketing_signup_sources where user_id='%s' and channel='flyer'"%welcome_uid)=="1"
 assert sql("select count(*) from gd_private.privacy_choice_events where user_id='%s'"%welcome_uid)=="1"
 assert json.loads(welcome_rpc(welcome_token,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==5
+assert rest_rpc(welcome_token,"gooddiner_welcome_progress_qa")["threshold"]==5
 print("PASS WELCOME_AUTH isolated QR codec to real signup, captcha receipt, email verification, existing triggers and QR threshold; consent separate")
 old_link,old_uid=welcome_signup("welcome-legacy-link@example.test",82,None)
 assert json.loads(welcome_rpc(old_link,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
+assert rest_rpc(old_link,"gooddiner_welcome_progress_qa")["threshold"]==10
 assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%old_uid)=="0"
 print("PASS WELCOME_AUTH previously printed link still registers, no invented bonus")
 direct,direct_uid=welcome_signup("welcome-direct@example.test",84,None,attributed=False)
 assert json.loads(welcome_rpc(direct,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
+assert rest_rpc(direct,"gooddiner_welcome_progress_qa")["threshold"]==10
 assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%direct_uid)=="0"
 assert sql("select count(*) from gd_private.marketing_signup_sources where user_id='%s'"%direct_uid)=="0"
 social,social_uid=welcome_signup("welcome-social@example.test",85,campaign["token"],channel="social")
 assert json.loads(welcome_rpc(social,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
+assert rest_rpc(social,"gooddiner_welcome_progress_qa")["threshold"]==10
 assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%social_uid)=="0"
 assert sql("select allocated_slots from gd_private.welcome_program where singleton")=="1"
 print("PASS WELCOME_AUTH direct site and social with valid token remain ordinary threshold ten; no quota consumed")
@@ -338,6 +370,7 @@ prior=verified_claims(require_ok(login(email),"pre-cutover customer")["access_to
 sql("insert into gd_private.review_eligibility values('%s',now(),now()) on conflict do nothing;insert into public.vouchers(customer_id,milestone,status) values('%s',10,'available')"%(prior,prior))
 prior_access=require_ok(login(email),"legacy customer access")["access_token"]
 assert json.loads(welcome_rpc(prior_access,"select public.gooddiner_welcome_progress_qa();"))=={"available":False}
+assert rest_rpc(prior_access,"gooddiner_welcome_progress_qa")=={"available":False}
 assert sql("select count(*) from public.vouchers where customer_id='%s' and milestone=10 and status='available'"%prior)=="1"
 print("PASS WELCOME_AUTH existing voucher and account excluded from new program")
 # Fixture only: actual server-verified session, synthetic authoritative review publication.
@@ -350,11 +383,16 @@ assert wallet["threshold"]==10 and wallet["positive"]==0 and len(wallet["awards"
 award=wallet["awards"][0]
 assert award["kind"]=="discount20" and award["status"]=="pending" and award["threshold"]==5
 assert re.fullmatch(r"[a-f0-9-]{36}",award["id"])
-claimed=json.loads(welcome_rpc(welcome_token,"select public.gooddiner_welcome_claim_qa('%s','%s');"%(award["id"],welcome_venue)))
+http_wallet=rest_rpc(welcome_token,"gooddiner_welcome_progress_qa")
+assert http_wallet["threshold"]==10 and http_wallet["positive"]==0 and len(http_wallet["awards"])==1
+assert http_wallet["awards"][0]["id"]==award["id"]
+claimed=rest_rpc(welcome_token,"gooddiner_welcome_claim_qa",{"p_award":award["id"],"p_venue":welcome_venue})
 assert re.fullmatch("GDW-[A-F0-9]{32}",claimed["code"])
 assert json.loads(welcome_rpc(welcome_token,"select public.gooddiner_welcome_progress_qa();"))["awards"][0]["status"]=="available"
 assert json.loads(welcome_rpc(old_link,"select public.gooddiner_welcome_progress_qa();"))["awards"]==[]
-print("PASS WELCOME_AUTH real Auth session to isolated SQL wallet, claim and account separation")
+assert rest_rpc(welcome_token,"gooddiner_welcome_progress_qa")["awards"][0]["status"]=="available"
+assert rest_rpc(old_link,"gooddiner_welcome_progress_qa")["awards"]==[]
+print("PASS WELCOME_HTTP real Auth to PostgREST campaign, QR and ordinary thresholds, wallet, claim and separate accounts")
 require_ok(request(AUTH,"/logout",{},welcome_token),"fixture logout")
 assert sql("select count(*) from auth.sessions where user_id='%s'"%welcome_uid)=="0"
 # A still cryptographically valid JWT with a revoked session must fail the database check.
@@ -363,4 +401,4 @@ assert re.fullmatch(r"[a-f0-9-]{36}",claims["session_id"])
 revoked=subprocess.run(["docker","exec","-i","gd-qa-db","psql","-X","-qAt","-U","postgres","-d","signup_qa","-v","ON_ERROR_STOP=1"],input="set role authenticated;select set_config('request.jwt.claim.sub','%s',false);select set_config('request.jwt.claims','%s',false);select public.gooddiner_welcome_progress_qa();"%(welcome_uid,json.dumps({"sub":welcome_uid,"session_id":claims["session_id"]})),text=True,capture_output=True,timeout=15)
 assert revoked.returncode!=0 and "WELCOME_DENIED" in revoked.stderr
 print("PASS WELCOME_AUTH revoked session denied by ledger RPC")
-print("WELCOME_AUTH_SUMMARY real isolated GoTrue signup/SMTP/confirmation/login, verified claims to PostgreSQL fixture RPC, no PostgREST or hosted users")
+print("WELCOME_AUTH_SUMMARY real isolated GoTrue signup/SMTP/confirmation/login and real PostgREST RPC, separate SQL reference, no hosted users")

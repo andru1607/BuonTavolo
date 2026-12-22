@@ -6,6 +6,9 @@ on:
       - 'database/gooddiner_registration_gate.sql'
       - 'database/gooddiner_invite_only_beta.sql'
       - 'tests/auth-local/**'
+      - 'database/candidates/gooddiner_welcome_reward_qa_candidate.sql'
+      - 'client/candidates/welcome-qr-attribution.js'
+      - 'client/candidates/welcome-qa-qr.js'
       - '.github/workflows/qa-local-auth.yml'
   workflow_dispatch:
 permissions:
@@ -15,11 +18,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - name: Run real Auth and SMTP sink in disposable containers
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run real Auth, PostgREST and SMTP sink in disposable containers
         run: bash tests/auth-local/run.sh
       - name: Remove disposable containers
         if: always()
         run: |
-          docker rm -f gd-qa-http gd-qa-auth gd-qa-mail gd-qa-db 2>/dev/null || true
+          docker rm -f gd-qa-rest gd-qa-http gd-qa-auth gd-qa-mail gd-qa-db 2>/dev/null || true
           docker network rm gd-qa-auth-net 2>/dev/null || true
