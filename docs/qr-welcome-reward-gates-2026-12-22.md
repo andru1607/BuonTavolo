@@ -21,3 +21,6 @@ Estensione dell'audit GoTrue esistente dopo suite registrazioni, CAPTCHA receipt
 
 ## Marketing Kit: ristampa controllata
 Nuova RPC QA di lettura adesioni e ID campagna per titolare, senza token o scritture, e RPC QA per verificare il link pubblico salvato dal titolare per ristampa senza rotazione. Il token originario è disponibile una sola volta alla creazione; il materiale può essere ristampato dal PDF salvato o reinserendo il link valido. Rotazione esplicita solo in caso necessario; il vecchio QR mantiene la registrazione ordinaria ma non acquisisce nuovi bonus. Nessun token reale conservato sul client, nessuna rotazione automatica. Test owner, isolamento sede, token errato e revocato.
+
+## Correzione emersa da Auth reale
+Primo run 51029333024: tutte le verifiche Auth preesistenti e creazione campagna riuscite, signup reale fallisce l'asserzione assenza token in metadata. GoTrue riscrive raw_user_meta_data dopo INSERT. Aggiunto BEFORE UPDATE limitato alla rimozione della chiave gd_welcome_campaign, senza cattura/attribuzione su UPDATE, preserva altre chiavi; test regressione SQL e reale /user update. Non disabilitare controlli signup e non indebolire asserzione. Nuovo audit richiesto.

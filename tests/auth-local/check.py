@@ -311,6 +311,7 @@ assert json.loads(welcome_rpc(forged,"select public.gooddiner_welcome_progress_q
 assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%forged_uid)=="0"
 require_ok(request(AUTH,"/user",{"data":{"gd_welcome_campaign":campaign["token"],"gd_marketing_restaurant":welcome_venue,"gd_marketing_channel":"flyer"}},forged,method="PUT"),"fixture user metadata edit")
 assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%forged_uid)=="0"
+assert sql("select count(*) from auth.users where id='%s' and raw_user_meta_data ? 'gd_welcome_campaign'"%forged_uid)=="0"
 assert json.loads(welcome_rpc(forged,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
 print("PASS WELCOME_AUTH wrong token and later editable metadata cannot upgrade account")
 # A pre-cutover user has the legacy program, even after verification and review consent.

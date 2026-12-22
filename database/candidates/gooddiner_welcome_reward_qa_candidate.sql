@@ -65,8 +65,18 @@ begin
  if found then insert into gd_private.welcome_qr_signup_proof(user_id,campaign_id,restaurant_id,captured_at) values(new.id,c.id,c.restaurant_id,clock_timestamp()) on conflict(user_id) do nothing;end if;
  return new;
 end$$;
--- Deferred FK makes capture before insertion possible while stripping token. No UPDATE hook.
+-- Deferred FK makes capture before insertion possible while stripping token. UPDATE only strips metadata, never grants proof.
 create trigger welcome_capture_signup_fixture before insert on auth.users for each row execute function gd_private.welcome_capture_signup_qa();
+
+-- GoTrue may write its original metadata again after INSERT. Never recapture on UPDATE.
+create function gd_private.welcome_cleanup_metadata_qa() returns trigger language plpgsql security invoker set search_path='' as $$
+begin
+ new.raw_user_meta_data:=coalesce(new.raw_user_meta_data,'{}'::jsonb)-'gd_welcome_campaign';
+ return new;
+end$$;
+create trigger welcome_cleanup_metadata_fixture before update of raw_user_meta_data on auth.users for each row execute function gd_private.welcome_cleanup_metadata_qa();
+revoke all on function gd_private.welcome_cleanup_metadata_qa() from public,anon,authenticated,service_role;
+
 revoke all on function gd_private.welcome_capture_signup_qa(),public.gooddiner_welcome_campaign_qa(uuid,boolean) from public,anon,authenticated,service_role;
 grant execute on function public.gooddiner_welcome_campaign_qa(uuid,boolean) to authenticated;
 

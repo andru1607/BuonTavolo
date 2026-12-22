@@ -47,6 +47,7 @@ select public.qa_welcome_assert(not exists(select 1 from auth.users where raw_us
 select public.qa_welcome_assert(not has_table_privilege('authenticated','gd_private.welcome_qr_signup_proof','insert'),'cannot forge campaign proof');
 update auth.users set raw_user_meta_data=jsonb_build_object('gd_marketing_restaurant','30000000-0000-4000-8000-000000000001','gd_marketing_channel','flyer','gd_welcome_campaign',current_setting('qa.campaign_token')) where id='10000000-0000-4000-8000-000000000009';
 select public.qa_welcome_assert(not exists(select 1 from gd_private.welcome_qr_signup_proof where user_id='10000000-0000-4000-8000-000000000009'),'later user metadata update cannot grant bonus');
+select public.qa_welcome_assert(not exists(select 1 from auth.users where raw_user_meta_data ? 'gd_welcome_campaign'),'metadata update strips campaign token');
 -- Rotate explicitly: already-captured proofs remain, revoked QR cannot grant new bonus.
 set local role authenticated;
 select public.qa_welcome_login(1);
