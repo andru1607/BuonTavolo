@@ -44,5 +44,21 @@ const client=createClient({context:()=>c,rpc:async(name,args)=>{calls.push({name
  reply={available:false};assert.deepEqual(await client.progress(),{available:false});
  reply={available:true,welcome:true,threshold:10,positive:0,venues:[],awards:[]};await assert.rejects(client.progress(),/WELCOME_RECEIPT/);
  let release;hold=new Promise(r=>release=r);reply={available:false};const pending=client.progress();c={...c,epoch:2};release();await assert.rejects(pending,/WELCOME_STALE/);
+ // Exercise the real async artwork export, including the final check after image decoding.
+ const downloadSource=source.slice(source.indexOf('async function marketingDownload('),source.indexOf('function publicationPrompt('));
+ let image,clicks=0,live=true,revoked=[];
+ class DelayedImage{set src(value){image=this;}}
+ const fakeURL={createObjectURL:()=> 'blob:fixture',revokeObjectURL:value=>revoked.push(value)};
+ const fakeDocument={createElement:tag=>tag==='canvas'?{getContext:()=>({drawImage(){}})}:{click(){clicks++;},remove(){}},body:{append(){}}};
+ const download=new Function('marketingFormats','state','accountLoadGeneration','venueScopeGeneration','verifiedRestaurant','welcomeReleaseGate','window','marketingArt','Blob','URL','Image','document','marketingPDF','setTimeout',downloadSource+';return marketingDownload;')({flyer:{physical:true,w:100,h:100}},{user:{id:U},side:'merchant'},1,1,()=>({id:A}),true,{GoodDinerWelcomeQR:QR},()=>'<svg/>',Blob,fakeURL,DelayedImage,fakeDocument,()=>new Blob(['pdf']),()=>{});
+ const venue={id:A,name:'QA'};
+ const staleDownload=download(venue,'flyer',false,link,()=>live);
+ live=false;image.onload();
+ await assert.rejects(staleDownload,/WELCOME_STALE/);assert.equal(clicks,0);
+ live=true;const freshDownload=download(venue,'flyer',false,link,()=>live);image.onload();await freshDownload;assert.equal(clicks,1);
+ const ordinaryDownload=download(venue,'flyer',false);image.onload();await ordinaryDownload;assert.equal(clicks,2);
+ await assert.rejects(download(venue,'flyer',true,link),/Formato o locale non valido/);assert.equal(clicks,2);
+ assert.ok(revoked.length>=3);
+ console.log('WELCOME_EXPORT_GUARD_PASS delayed PDF rejected after invalidation; current PDF and ordinary export succeed');
  console.log('WELCOME_RUNTIME_PASS guarded signup metadata, QR encoding, scoped receipts, no accidental rotation, stale identity denied');
 })().catch(e=>{console.error(e.message);process.exitCode=1;});
