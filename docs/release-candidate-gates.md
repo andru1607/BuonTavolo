@@ -23,3 +23,6 @@ Registered devices require granted OS/browser permission before sending a test; 
 
 ## Deliberate magnification
 Customer viewport allows pinch zoom. Touch manipulation suppresses accidental double-tap zoom without disabling pinch zoom; map and drag rules remain unchanged. Structural regression checks are included; physical zoom, reflow and keyboard testing remain required.
+
+## Studio session persistence
+New Studio login defaults to a non-persistent session. Administrators may explicitly opt in on their personal device; previously stored sessions are not revoked by this change. MFA and physical recovery remain separate gates.
