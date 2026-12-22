@@ -8,6 +8,7 @@ on:
       - 'client/candidates/welcome-qa-qr.js'
       - 'tests/test-welcome-qa-qr.cjs'
       - 'tests/qa-welcome-concurrency.cjs'
+      - 'tests/qa-welcome-backup.py'
       - 'client/candidates/welcome-qr-attribution.js'
       - 'tests/test-welcome-qr-attribution.cjs'
       - 'client/candidates/welcome-reward-runtime.js'
@@ -18,7 +19,7 @@ permissions:
 jobs:
   isolated:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     services:
       postgres:
         image: postgres:17
@@ -47,3 +48,4 @@ jobs:
           node tests/test-welcome-qa-qr.cjs
           cat tests/sql/qa-welcome-cutover-fixture.sql database/candidates/gooddiner_welcome_cutover_qa_candidate.sql tests/sql/qa-welcome-cutover-tests.sql | docker exec -i "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_welcome_qa -v ON_ERROR_STOP=1
           node tests/qa-welcome-concurrency.cjs
+          python3 tests/qa-welcome-backup.py
