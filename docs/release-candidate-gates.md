@@ -20,3 +20,6 @@ No changes to production, billing, credentials, or real customer records. Search
 
 ## Push device permission regression
 Registered devices require granted OS/browser permission before sending a test; repeat the check after asynchronous lookup. The UI distinguishes a registered device from an operational push service and offers permission restoration or in-app notifications when appropriate. Regression tests use synthetic browser state; no delivery or device enrollment is claimed.
+
+## Deliberate magnification
+Customer viewport allows pinch zoom. Touch manipulation suppresses accidental double-tap zoom without disabling pinch zoom; map and drag rules remain unchanged. Structural regression checks are included; physical zoom, reflow and keyboard testing remain required.
