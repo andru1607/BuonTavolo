@@ -21,7 +21,7 @@ function createClient({rpc,context}){
 function signupMetadata(href,entry){if(!entry)return {};const base={gd_marketing_restaurant:entry.id,gd_marketing_channel:entry.channel},p=QR?.parse(href);return p&&p.restaurant_id===entry.id&&entry.channel==='flyer'?{...base,gd_welcome_campaign:p.token}:base;}
 function mount(root,{client,mode,printFlyer,confirmedVisits=[]}){
  const role=mode==='wallet'?'customer':'merchant',scope=client.capture(role),doc=root.ownerDocument;
- let disposed=false,busy=false,data=null,flyer=null,message='Caricamento…';
+ let disposed=false,busy=false,data=null,flyer=null,message='Caricamento…',visibilityEpoch=0;
  const active=()=>!disposed&&root.isConnected&&!doc.hidden&&client.current(scope);
  const el=(tag,txt,cls)=>{const n=doc.createElement(tag);if(txt!=null)n.textContent=String(txt);if(cls)n.className=cls;return n;};
  const kind=k=>k==='discount20'?'Sconto del 20%':'Caffè offerto';
@@ -30,13 +30,13 @@ function mount(root,{client,mode,printFlyer,confirmedVisits=[]}){
  function button(label,fn){const b=el('button',label,'btn btn-outline btn-block');b.type='button';b.disabled=busy;b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();if(active()&&!busy)void fn();});return b;}
  function field(label,type){const wrap=el('label',label,'gd-welcome-optin'),input=doc.createElement('input');input.type=type;wrap.append(input);return {wrap,input};}
  async function run(task,{write=false,refresh=false}={}){
-  if(!active()||busy)return;busy=true;
+  if(!active()||busy)return;busy=true;const ticket=visibilityEpoch;
   for(const x of root.querySelectorAll('button,input,select'))x.disabled=true;
   const live=root.querySelector('[role=status]');if(live)live.textContent='Verifica in corso…';
   let committed=false;
   try{await task();committed=true;if(refresh)data=mode==='wallet'?await client.progress():await client.marketing();message=write?'Operazione confermata.':'Dati verificati.';}
   catch{data=null;flyer=null;message=committed?'Operazione confermata; stato da aggiornare.':'Esito da verificare. Aggiorna lo stato prima di riprovare.';}
-  finally{busy=false;if(active())draw();else clear();}
+  finally{busy=false;if(active()&&ticket===visibilityEpoch)draw();else{clear();if(active()){message='Aggiorna per consultare i premi.';draw();}}}
  }
  async function refresh(){return run(async()=>{data=mode==='wallet'?await client.progress():mode==='marketing'?await client.marketing():{};});}
  function draw(){
@@ -71,7 +71,7 @@ function mount(root,{client,mode,printFlyer,confirmedVisits=[]}){
    }
    if(flyer&&flyer.campaign_id===data.campaign_id){
     const link=el('p',flyer.link,'small');link.style.overflowWrap='anywhere';card.append(link);
-    if(typeof printFlyer==='function')card.append(button('Scarica locandina bonus PDF',()=>run(()=>printFlyer(flyer.link))));
+    if(typeof printFlyer==='function')card.append(button('Scarica locandina bonus PDF',()=>{const link=flyer.link;return run(async()=>{const receipt=await client.reprint(link);if(!active())throw Error('WELCOME_STALE');await printFlyer(receipt.link);});}));
    }
    return;
   }
@@ -83,7 +83,7 @@ function mount(root,{client,mode,printFlyer,confirmedVisits=[]}){
   card.append(select,code.wrap,button('Convalida nuovo premio',()=>{const visit=select.value,value=code.input.value.trim();if(!visits.some(x=>x.id===visit)||!CODE.test(value)||!doc.defaultView.confirm('Confermi il riscatto monouso?'))return;return run(async()=>{const r=await client.redeem(visit,value);data={redeemed:r.kind};},{write:true});}));
   if(data.redeemed)card.append(el('p',kind(data.redeemed)+' · riscatto confermato.','pill'));
  }
- const hide=()=>{if(doc.hidden)clear();else if(active())void refresh();};
+ const hide=()=>{if(doc.hidden){visibilityEpoch++;clear();}else if(active()&&!busy){draw();void refresh();}};
  doc.addEventListener('visibilitychange',hide);draw();void refresh();
  return {dispose(){disposed=true;clear();doc.removeEventListener('visibilitychange',hide);}};
 }
