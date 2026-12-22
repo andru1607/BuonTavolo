@@ -242,3 +242,105 @@ require_ok(request(AUTH,"/factors/"+fid,None,elevated["access_token"],method="DE
 assert sql("select count(*) from auth.mfa_factors where id='%s'"%fid)=="0"
 print("PASS: AAL2 factor removal; not production administrator lost-device recovery")
 print("LOCAL_AUTH_SUMMARY real GoTrue, real PostgreSQL, local SMTP, local TOTP and synthetic restore; no hosted accounts or live Cloudflare")
+
+
+# Approved welcome QR flow, only after the existing Auth/guard/MFA/restore suite.
+# GoTrue is real; the RPC bridge below is an explicit test fixture, NOT PostgREST.
+from pathlib import Path
+def load_welcome_sql(path):
+    with open(path,"rb") as f:
+        run=subprocess.run(["docker","exec","-i","gd-qa-db","psql","-X","-U","postgres","-d","signup_qa","-v","ON_ERROR_STOP=1"],stdin=f,capture_output=True,timeout=30)
+    assert run.returncode==0, "welcome fixture installation failed: "+path+" "+run.stderr.decode(errors="replace")[-500:]
+load_welcome_sql("tests/auth-local/welcome-auth-fixture.sql")
+load_welcome_sql("database/candidates/gooddiner_welcome_reward_qa_candidate.sql")
+# Use real verified user response before forwarding sub/session claims to SQL.
+def verified_claims(access):
+    who=require_ok(request(AUTH,"/user",token=access),"real Auth user verification")
+    claims=jwt_claims(access)
+    assert who["id"]==claims["sub"] and claims.get("role")=="authenticated"
+    assert re.fullmatch(r"[a-f0-9-]{36}",claims["sub"])
+    assert re.fullmatch(r"[a-f0-9-]{36}",claims["session_id"])
+    return claims
+def welcome_rpc(access,statement,allow_error=False):
+    claims=verified_claims(access)
+    # Only fixed SQL authored in this test, never arbitrary user text or SQL.
+    prefix="set role authenticated;select set_config('request.jwt.claim.sub','%s',false);select set_config('request.jwt.claims','%s',false);"%(claims["sub"],json.dumps({"sub":claims["sub"],"role":"authenticated","session_id":claims["session_id"]}))
+    run=subprocess.run(["docker","exec","-i","gd-qa-db","psql","-X","-qAt","-U","postgres","-d","signup_qa","-v","ON_ERROR_STOP=1"],input=prefix+statement,text=True,capture_output=True,timeout=15)
+    if allow_error:
+        assert run.returncode!=0 and "WELCOME_DENIED" in run.stderr, "expected welcome RPC denial"
+        return None
+    assert run.returncode==0,"welcome fixture RPC failed: "+run.stderr[:300]
+    return run.stdout.strip().splitlines()[-1]
+welcome_venue="11111111-1111-4111-8111-111111111111"
+owner=require_ok(login(existing,NEW),"verified owner for welcome campaign")["access_token"]
+sql("update gd_private.welcome_program set enabled=true,starts_at=clock_timestamp();")
+assert welcome_rpc(owner,"select public.gooddiner_welcome_offer_qa('%s',true,true);"%welcome_venue)=="t"
+campaign=json.loads(welcome_rpc(owner,"select public.gooddiner_welcome_campaign_qa('%s',false);"%welcome_venue))
+assert campaign["restaurant_id"]==welcome_venue and re.fullmatch("[a-f0-9]{64}",campaign["token"])
+print("PASS WELCOME_AUTH verified owner campaign after opt-in")
+def welcome_signup(address,seq,token_value,channel="flyer"):
+    payload={"nickname":"Welcome QA","gd_signup_receipt":receipt(address,seq),"gd_privacy_choices":privacy,"gd_marketing_restaurant":welcome_venue,"gd_marketing_channel":channel}
+    if token_value is not None: payload["gd_welcome_campaign"]=token_value
+    response=require_ok(signup(address,payload),"real welcome signup")
+    assert not response.get("access_token"),"unverified signup returned session"
+    assert count(address)==1
+    assert sql("select count(*) from auth.users where email='%s' and raw_user_meta_data ? 'gd_welcome_campaign'"%address)=="0","campaign persisted in Auth metadata"
+    require_denied(login(address),"unverified welcome login")
+    verify(address,"signup")
+    auth=require_ok(login(address),"confirmed welcome login")["access_token"]
+    ident=verified_claims(auth)["sub"]
+    # A fixture simulates separately verified adulthood and explicit review consent;
+    # neither is fabricated by the real signup.
+    assert sql("select count(*) from gd_private.review_eligibility where customer_id='%s'"%ident)=="0"
+    welcome_rpc(auth,"select public.gooddiner_welcome_progress_qa();",allow_error=True)
+    sql("insert into gd_private.review_eligibility values('%s',now(),now())"%ident)
+    return auth,ident
+welcome_email="welcome-qr@example.test"
+welcome_token,welcome_uid=welcome_signup(welcome_email,81,campaign["token"])
+assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%welcome_uid)=="1"
+assert sql("select count(*) from gd_private.marketing_signup_sources where user_id='%s' and channel='flyer'"%welcome_uid)=="1"
+assert sql("select count(*) from gd_private.privacy_choice_events where user_id='%s'"%welcome_uid)=="1"
+assert json.loads(welcome_rpc(welcome_token,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==5
+print("PASS WELCOME_AUTH real signup, captcha receipt, email verification, existing triggers and QR threshold; consent separate")
+old_link,old_uid=welcome_signup("welcome-legacy-link@example.test",82,None)
+assert json.loads(welcome_rpc(old_link,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
+assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%old_uid)=="0"
+print("PASS WELCOME_AUTH previously printed link still registers, no invented bonus")
+forged,forged_uid=welcome_signup("welcome-forged@example.test",83,"f"*64)
+assert json.loads(welcome_rpc(forged,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
+assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%forged_uid)=="0"
+require_ok(request(AUTH,"/user",{"data":{"gd_welcome_campaign":campaign["token"],"gd_marketing_restaurant":welcome_venue,"gd_marketing_channel":"flyer"}},forged,method="PUT"),"fixture user metadata edit")
+assert sql("select count(*) from gd_private.welcome_qr_signup_proof where user_id='%s'"%forged_uid)=="0"
+assert json.loads(welcome_rpc(forged,"select public.gooddiner_welcome_progress_qa();"))["threshold"]==10
+print("PASS WELCOME_AUTH wrong token and later editable metadata cannot upgrade account")
+# A pre-cutover user has the legacy program, even after verification and review consent.
+prior=verified_claims(require_ok(login(email),"pre-cutover customer")["access_token"])["sub"]
+sql("insert into gd_private.review_eligibility values('%s',now(),now()) on conflict do nothing;insert into public.vouchers(customer_id,milestone,status) values('%s',10,'available')"%(prior,prior))
+prior_access=require_ok(login(email),"legacy customer access")["access_token"]
+assert json.loads(welcome_rpc(prior_access,"select public.gooddiner_welcome_progress_qa();"))=={"available":False}
+assert sql("select count(*) from public.vouchers where customer_id='%s' and milestone=10 and status='available'"%prior)=="1"
+print("PASS WELCOME_AUTH existing voucher and account excluded from new program")
+# Fixture only: actual server-verified session, synthetic authoritative review publication.
+# Change old visit timestamps only in disposable fixture so all five are after enrollment.
+owner_uid=verified_claims(owner)["sub"]
+for _ in range(5):
+    sql("with v as (insert into public.visits values(gen_random_uuid(),'%s','%s',now(),(now() at time zone 'Europe/Rome')::date,'confirmed') returning id,checked_in_at) insert into public.reviews select gen_random_uuid(),id,'%s','%s','%s',9,'published',checked_in_at from v"%(welcome_uid,welcome_venue,welcome_uid,welcome_venue,owner_uid))
+wallet=json.loads(welcome_rpc(welcome_token,"select public.gooddiner_welcome_progress_qa();"))
+assert wallet["threshold"]==10 and wallet["positive"]==0 and len(wallet["awards"])==1
+award=wallet["awards"][0]
+assert award["kind"]=="discount20" and award["status"]=="pending" and award["threshold"]==5
+assert re.fullmatch(r"[a-f0-9-]{36}",award["id"])
+claimed=json.loads(welcome_rpc(welcome_token,"select public.gooddiner_welcome_claim_qa('%s','%s');"%(award["id"],welcome_venue)))
+assert re.fullmatch("GDW-[A-F0-9]{32}",claimed["code"])
+assert json.loads(welcome_rpc(welcome_token,"select public.gooddiner_welcome_progress_qa();"))["awards"][0]["status"]=="available"
+assert json.loads(welcome_rpc(old_link,"select public.gooddiner_welcome_progress_qa();"))["awards"]==[]
+print("PASS WELCOME_AUTH real Auth session to isolated SQL wallet, claim and account separation")
+require_ok(request(AUTH,"/logout",{},welcome_token),"fixture logout")
+assert sql("select count(*) from auth.sessions where user_id='%s'"%welcome_uid)=="0"
+# A still cryptographically valid JWT with a revoked session must fail the database check.
+claims=jwt_claims(welcome_token)
+assert re.fullmatch(r"[a-f0-9-]{36}",claims["session_id"])
+revoked=subprocess.run(["docker","exec","-i","gd-qa-db","psql","-X","-qAt","-U","postgres","-d","signup_qa","-v","ON_ERROR_STOP=1"],input="set role authenticated;select set_config('request.jwt.claim.sub','%s',false);select set_config('request.jwt.claims','%s',false);select public.gooddiner_welcome_progress_qa();"%(welcome_uid,json.dumps({"sub":welcome_uid,"session_id":claims["session_id"]})),text=True,capture_output=True,timeout=15)
+assert revoked.returncode!=0 and "WELCOME_DENIED" in revoked.stderr
+print("PASS WELCOME_AUTH revoked session denied by ledger RPC")
+print("WELCOME_AUTH_SUMMARY real isolated GoTrue signup/SMTP/confirmation/login, verified claims to PostgreSQL fixture RPC, no PostgREST or hosted users")

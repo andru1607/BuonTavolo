@@ -1,7 +1,7 @@
 -- QA CANDIDATE ONLY. Intentionally cannot be applied to hosted Supabase.
 -- No activation, no modifications to legacy vouchers, no live publication trigger.
 begin;
-do $$begin if current_database()<>'gooddiner_welcome_qa' or to_regprocedure('gd_private.award_dinerpass_on_review()') is not null then raise exception 'WELCOME_DISPOSABLE_ONLY';end if;end$$;
+do $$begin if not (current_database()='gooddiner_welcome_qa' or (current_database()='signup_qa' and to_regclass('gd_private.welcome_auth_fixture_only') is not null)) or to_regprocedure('gd_private.award_dinerpass_on_review()') is not null then raise exception 'WELCOME_DISPOSABLE_ONLY';end if;end$$;
 create table gd_private.welcome_program(singleton boolean primary key check(singleton),enabled boolean not null default false,starts_at timestamptz not null);
 insert into gd_private.welcome_program values(true,false,clock_timestamp());
 create table gd_private.welcome_offers(restaurant_id uuid primary key references public.restaurants(id),owner_id uuid not null references auth.users(id),coffee boolean not null,discount boolean not null,updated_at timestamptz not null);
