@@ -23,7 +23,7 @@ for(const format of ['flyer','sticker']){
  assert.match(svg,/Primo premio da 5 presenze positive/);
  assert.match(svg,/SOLO NUOVI ISCRITTI/);
  assert.match(svg,/Scansiona e registrati per il bonus/);
- assert.ok(svg.includes(globalThis.GoodDinerQR.svg(link).split('>')[1]||''));
+ const encoded=globalThis.GoodDinerQR.svg(link);assert.ok(svg.includes(encoded.slice(encoded.indexOf('>')+1)), 'complete identical encoded QR body');
  assert.doesNotMatch(render({id:A,name:'Ristorante QA'},format),/Primo premio da 5 presenze positive/);
 }
 assert.throws(()=>render({id:A,name:'Ristorante QA'},'story',link));

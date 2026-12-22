@@ -10,10 +10,12 @@ docker network create --internal gd-qa-auth-net
 docker run -d --name gd-qa-http --network gd-qa-auth-net --cap-drop ALL --security-opt no-new-privileges python:3.12-slim sleep infinity
 docker run -d --name gd-qa-db --network gd-qa-auth-net \
   -e POSTGRES_PASSWORD=fixture_local_db_only -e POSTGRES_DB=signup_qa postgres:17
+db_ready=false
 for attempt in $(seq 1 60); do
-  if docker exec gd-qa-db pg_isready -U postgres -d signup_qa >/dev/null 2>&1; then break; fi
+  if docker exec -e PGPASSWORD=fixture_local_db_only gd-qa-db psql -h 127.0.0.1 -X -U postgres -d signup_qa -Atqc 'select 1' 2>/dev/null | grep -qx 1; then db_ready=true; break; fi
   sleep 1
 done
+if [ "$db_ready" != true ]; then echo 'FAIL: isolated signup_qa database not ready'; docker logs gd-qa-db --tail 30; exit 1; fi
 docker exec -i gd-qa-db psql -X -U postgres -d signup_qa -v ON_ERROR_STOP=1 < tests/auth-local/bootstrap.sql
 docker run -d --name gd-qa-mail --network gd-qa-auth-net axllent/mailpit:v1.30.0
 docker run -d --name gd-qa-auth --network gd-qa-auth-net \
