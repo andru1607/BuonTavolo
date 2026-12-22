@@ -1,0 +1,27 @@
+-- Real GoTrue HTTP fixture extension, never hosted. Run after existing local Auth checks.
+begin;
+do $$begin if current_database()<>'signup_qa' or to_regclass('auth.identities') is null or to_regclass('gd_private.signup_captcha_receipts') is null then raise exception 'WELCOME_AUTH_FIXTURE_ONLY';end if;end$$;
+create table gd_private.welcome_auth_fixture_only(singleton boolean primary key check(singleton));
+insert into gd_private.welcome_auth_fixture_only values(true);
+revoke all on gd_private.welcome_auth_fixture_only from public,anon,authenticated,service_role;
+alter table public.restaurants add column name text not null default 'Ristorante QA';
+create table gd_private.merchant_licenses(restaurant_id uuid primary key references public.restaurants(id),status text,active_until timestamptz);
+create table gd_private.review_eligibility(customer_id uuid primary key references auth.users(id),adult_verified_at timestamptz,review_consent_at timestamptz);
+create table public.visits(id uuid primary key,customer_id uuid references auth.users(id),restaurant_id uuid references public.restaurants(id),checked_in_at timestamptz,visited_on date,status text);
+create table public.reviews(id uuid primary key,visit_id uuid unique references public.visits(id),customer_id uuid references auth.users(id),restaurant_id uuid references public.restaurants(id),rater_id uuid,rating int,status text,published_at timestamptz);
+create table public.disputes(id uuid primary key,review_id uuid unique references public.reviews(id),customer_id uuid references auth.users(id),status text);
+create table public.vouchers(id uuid primary key default gen_random_uuid(),customer_id uuid references auth.users(id),milestone int,status text,redeemed_visit_id uuid,unique(customer_id,milestone));
+create table gd_private.review_reward_carry(customer_id uuid primary key references auth.users(id),expired_positive bigint);
+create table gd_private.business_features(singleton boolean primary key,personal_reviews_enabled boolean,rewards_enabled boolean);
+insert into gd_private.business_features values(true,true,true);
+insert into gd_private.merchant_licenses select id,'active',now()+interval '30 days' from public.restaurants;
+alter table public.visits enable row level security;
+alter table public.reviews enable row level security;
+alter table public.disputes enable row level security;
+alter table public.vouchers enable row level security;
+alter table gd_private.merchant_licenses enable row level security;
+alter table gd_private.review_eligibility enable row level security;
+alter table gd_private.review_reward_carry enable row level security;
+revoke all on public.visits,public.reviews,public.disputes,public.vouchers,gd_private.merchant_licenses,gd_private.review_eligibility,gd_private.review_reward_carry,gd_private.business_features from public,anon,authenticated,service_role;
+grant usage on schema auth to authenticated;
+commit;
