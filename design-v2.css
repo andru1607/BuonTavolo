@@ -2049,3 +2049,38 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 
 /* Welcome reward: explicit synthetic panel only. */
 .gd-welcome-slot{min-width:0;margin:12px 0}.gd-welcome-card{min-width:0;gap:12px}.gd-welcome-card h2{margin:0}.gd-welcome-head,.gd-welcome-venue{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.gd-welcome-card progress{display:block;width:100%;height:12px;accent-color:#754a92;grid-column:1/-1}.gd-welcome-award{border:1px solid #e6dce9;border-radius:16px;padding:14px;min-width:0}.gd-welcome-optin{display:grid;gap:6px;min-width:0}.gd-welcome-optin:has(input[type=checkbox]){grid-template-columns:auto minmax(0,1fr);align-items:center;min-height:44px}.gd-welcome-optin input[type=checkbox]{width:22px;height:22px}.gd-welcome-card select{min-width:0;max-width:100%;width:100%;min-height:44px}.gd-welcome-card button{min-height:44px;white-space:normal}.gd-welcome-card .pill{justify-self:start;white-space:normal}.gd-welcome-card strong{overflow-wrap:anywhere}
+
+/* Partner directory: photo-first editorial hierarchy, verified content only. */
+.gooddiner-app .gd-partner-directory{display:grid;gap:16px;min-width:0}
+.gooddiner-app .gd-partner-directory .page-head{margin:0;gap:10px}
+.gooddiner-app .gd-partner-directory .page-head h1{font-size:clamp(1.7rem,6vw,2.4rem);line-height:1.13}
+.gooddiner-app .gd-partner-search{border-radius:18px;padding:14px;min-width:0}
+.gooddiner-app .gd-partner-search form{gap:7px;min-width:0}
+.gooddiner-app .gd-partner-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+.gooddiner-app .gd-partner-search-row input{min-width:0;width:100%;min-height:48px;font-size:16px;border-radius:12px}
+.gooddiner-app .gd-partner-search-row button{min-height:48px;border-radius:12px}
+.gooddiner-app .gd-partner-results{display:grid;gap:3px;padding-inline:2px}
+.gooddiner-app .gd-partner-results h2,.gooddiner-app .gd-partner-results p{margin:0}
+.gooddiner-app .gd-partner-results h2{font-size:1.25rem}
+.gooddiner-app .gd-partner-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;min-width:0}
+.gooddiner-app .gd-partner-card{display:flex;flex-direction:column;min-width:0;border:1px solid #e0d1e5;border-radius:20px;overflow:hidden;background:#fff;box-shadow:0 6px 18px #421c390b}
+.gooddiner-app .gd-partner-cover{aspect-ratio:16/9;position:relative;background:#f0e5f4;overflow:hidden}
+.gooddiner-app .gd-partner-cover>img{width:100%;height:100%;object-fit:cover;display:block}
+.gooddiner-app .gd-partner-placeholder{display:grid;place-content:center;justify-items:center;gap:8px;height:100%;color:#65356f;font-size:.78rem}
+.gooddiner-app .gd-partner-placeholder img{width:44px;height:44px;object-fit:contain}
+.gooddiner-app .gd-partner-photo-note{position:absolute;inset:auto 10px 10px auto;background:#fff;color:#421c39;border-radius:8px;padding:5px 8px;font-size:.72rem}
+.gooddiner-app .gd-partner-content{display:flex;flex-direction:column;gap:9px;min-width:0;padding:14px;flex:1}
+.gooddiner-app .gd-partner-location{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;color:#625361;font-size:.81rem}
+.gooddiner-app .gd-partner-location p,.gooddiner-app .gd-partner-content h2,.gooddiner-app .gd-partner-availability{margin:0;overflow-wrap:anywhere}
+.gooddiner-app .gd-partner-verified{display:inline-flex;align-items:center;gap:4px;color:#65356f;font-weight:650}
+.gooddiner-app .gd-partner-content h2{font-size:1.23rem;line-height:1.22;color:#421c39}
+.gooddiner-app .gd-partner-badges{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.gooddiner-app .gd-partner-badges .pill{white-space:normal}
+.gooddiner-app .gd-partner-availability{font-size:.84rem;color:#625361}
+.gooddiner-app .gd-partner-availability[data-available=true]{color:#28644c;font-weight:650}
+.gooddiner-app .gd-partner-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:auto;padding-top:4px}
+.gooddiner-app .gd-partner-actions .btn{min-height:46px;white-space:normal;min-width:0;border-radius:12px;padding:8px 7px;line-height:1.3}
+.gooddiner-app .gd-partner-actions .btn:only-child{grid-column:1/-1}
+.gooddiner-app .gd-partner-empty{padding:18px;border-radius:18px}
+.gooddiner-app .gd-partner-empty h2{font-size:1.15rem;margin:0 0 6px}
+@media(max-width:360px){.gooddiner-app .gd-partner-content{padding:12px}.gooddiner-app .gd-partner-directory{gap:12px}.gooddiner-app .gd-partner-search{padding:11px}}
