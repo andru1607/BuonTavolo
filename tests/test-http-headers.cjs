@@ -25,17 +25,7 @@ for(const source of ['/','/index.html','/business.html']){
 // Keep the PWA update contract while merging public discovery changes.
 const assetRule=config.headers.find(x=>x.source.startsWith('/(official.css|'));
 assert.ok(assetRule,'PWA asset revalidation rule missing');
-const assetPattern=new RegExp('^'+assetRule.source+'
-const smoke=read('scripts/live-smoke.mjs');
-assert.match(workflow,/workflow_dispatch:/);
-assert.match(workflow,/GOODDINER_BASE_URL:/);
-assert.match(workflow,/Live smoke not configured|Explain skipped live smoke/);
-assert.match(smoke,/content-security-policy/);
-assert.match(smoke,/strict-transport-security/);
-assert.match(smoke,/registrationEnabled/);
-assert.match(smoke,/noindex/);
-console.log('PASS: prelaunch HTTP hardening, CSP and explicit read-only live smoke release check');
-);
+const assetPattern=new RegExp('^'+assetRule.source+'$');
 for(const asset of ['official.css','design-v2.css','install.css','install.js','qr-core.js','client-export.js','auth-feedback.js','turnstile.js','manifest.webmanifest']) assert.ok(assetPattern.test('/'+asset),asset);
 assert.match(assetRule.headers.find(h=>h.key==='Cache-Control').value,/no-cache, must-revalidate/);
 for(const source of ['/scopri.html','/guida-ristoranti.html']){
