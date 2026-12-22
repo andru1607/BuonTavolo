@@ -3,6 +3,7 @@
 do $patch$
 declare original text; revised text;
 begin
+ if to_regnamespace('gd_qa') is null then raise exception 'QA_ONLY';end if;
  select pg_get_functiondef('public.gooddiner_push_device(text,jsonb)'::regprocedure) into original;
  if md5(original) <> '49064be66edc5a9e0baab40a75ad73bb' then raise exception 'PUSH_BASELINE_CHANGED';end if;
  revised:=replace(original,
