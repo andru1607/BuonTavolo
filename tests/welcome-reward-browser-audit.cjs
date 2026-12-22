@@ -29,6 +29,9 @@ const origin='http://127.0.0.1:8768';
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),true);
    // Mount the gated runtime with synthetic merchant receipts. Invalidate the original
    // user action on hide/show even if the same merchant and venue are still selected.
+   // Keep the isolated runtime fixture off the demo's fixed mobile navigation.
+   await page.goto(origin+'/robots.txt');
+   await page.setContent('<!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>');
    for(const file of ['welcome-qr-attribution.js','welcome-reward-demo.js','welcome-reward-runtime.js'])await page.addScriptTag({url:origin+'/client/candidates/'+file});
    await page.evaluate(()=>{
     const venue='30000000-0000-4000-8000-000000000001',campaign='40000000-0000-4000-8000-000000000001',scope={id:'10000000-0000-4000-8000-000000000001',epoch:1,role:'merchant',venue};
