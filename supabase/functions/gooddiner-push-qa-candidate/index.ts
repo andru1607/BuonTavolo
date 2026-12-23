@@ -8,6 +8,7 @@ Deno.serve(async(req)=>{
  const token=req.headers.get("x-gooddiner-worker")||"";
  if(req.method!=="POST"||!/^[a-f0-9]{64}$/.test(token))return new Response("Forbidden",{status:403});
  try{
+  if(await rpc("gooddiner_push_worker_begin_qa",{p_token:token})!==true)return new Response("Forbidden",{status:403});
   let cfg=await rpc("gooddiner_push_worker_config",{p_token:token});
   if(!cfg.keys){
    const generated=await webpush.generateVapidKeys({extractable:true});
