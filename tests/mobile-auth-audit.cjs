@@ -28,11 +28,11 @@ async function run(){
   try{
    const ctx=await browser.newContext({...profile,serviceWorkers:'block'});
    const proofCalls=[],errors=[];
-   let resumeStartup;
-   const startupGate=new Promise(resolve=>{resumeStartup=resolve});
+   let startupOnly=true;
    await ctx.route('**/*',async route=>{
     const req=route.request(),url=req.url();
-    if(url===origin+'/official.js')await startupGate;
+    // Complete the startup-only document with an inert module; no pending resources.
+    if(startupOnly&&url===origin+'/official.js')return route.fulfill({status:200,contentType:'application/javascript',body:'/* startup-only fixture */'});
     if(url.startsWith(origin+'/')&&['GET','HEAD'].includes(req.method()))return route.continue();
     if(url===sdk)return route.fulfill({status:200,contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:fixtureSdk});
     if(url===widget)return route.fulfill({status:200,contentType:'application/javascript',body:fixtureWidget});
@@ -60,10 +60,10 @@ async function run(){
     assert.ok(!report.overflow,screen+' horizontal overflow');assert.ok(report.heading,screen+' heading missing');
     assert.deepEqual(report.tiny,[],screen+' touch target too small');assert.deepEqual(errors,[]);
    };
-   // Hold only the real app module in the isolated browser to inspect startup.
-   // Production has no artificial minimum delay.
-   try{
-    await page.goto(origin+'/',{waitUntil:'commit'});
+   // First render the actual startup HTML with an inert module; next load the
+   // real module normally in a new navigation. No startup pause in production.
+   {
+    await page.goto(origin+'/',{waitUntil:'load'});
     const boot=page.locator('#app>.boot');
     await boot.waitFor({state:'visible',timeout:10000});
     const details=await boot.evaluate(el=>{
@@ -78,9 +78,10 @@ async function run(){
     await page.emulateMedia({reducedMotion:'reduce'});
     assert.ok(await boot.evaluate(el=>[...el.querySelectorAll('.gd-boot-mark path,strong')].every(x=>getComputedStyle(x).animationName==='none'&&getComputedStyle(x).opacity==='1')),'reduced motion static');
     console.log('PASS STARTUP_LOGO '+name+' original SVG, finite composition and reduced motion');
-   }finally{resumeStartup();}
-   await page.waitForLoadState('load');
+   }
+   startupOnly=false;
    await page.emulateMedia({reducedMotion:'no-preference'});
+   await page.goto(origin+'/',{waitUntil:'load'});
    await page.waitForFunction(()=>window.GD?.client?.(),{timeout:10000});
    await page.locator('.hero [data-action="signup"]').waitFor({state:'visible'});
    await page.locator('.hero [data-action="signin"]').click();

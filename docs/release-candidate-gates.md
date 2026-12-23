@@ -43,3 +43,6 @@ Shared heading hierarchy and utility surfaces, accessible help center, marketing
 
 ## Approved startup mark motion
 Original inline GD mark geometry retained; CSS-only one-shot composition of both white paths, lavender star and wordmark on the approved plum background (0.98 seconds). No JavaScript timer, minimum loading delay, extra asset, SDK/session change or replay during navigation. Reduced-motion mode is static; no-script fallback visible. Isolated mobile Auth audit pauses only the fixture module to inspect startup and records screenshots and the reduced-motion check; physical launch still separate.
+
+## Priority: coordinated rewards and push first
+QA-only activation rehearsal checks synchronized cutoffs, seven authenticated RPC grants inside a rolled-back transaction, historical versus new ordinary account and no bonus consumption. Production program remains unchanged and new rewards stay disabled until a matching deployed UI, verified hosted HTTP and release checks. QA-only worker candidate refuses any non-QA project. Manual bootstrap creates a QA Vault secret and queues a single request to the exact QA worker, no real devices or cron. The startup browser audit uses an inert module only on the first document, then normal navigation; avoids screenshot waiting on a blocked module.
