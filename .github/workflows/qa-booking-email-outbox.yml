@@ -1,0 +1,63 @@
+name: GoodDiner booking mail isolated SQL
+on:
+  pull_request:
+    paths:
+      - 'database/gooddiner_booking_email_outbox.sql'
+      - 'tests/sql/qa-booking-email-outbox.sql'
+      - 'workers/booking-email/**'
+      - 'scripts/qa-booking-mail-preflight.cjs'
+      - 'tests/test-qa-booking-mail-preflight.cjs'
+      - 'tests/test-booking-mail-preview.cjs'
+      - 'tests/test-booking-email.cjs'
+      - '.github/workflows/qa-booking-email-outbox.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-mail-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local_fixture_not_a_secret
+          POSTGRES_DB: gooddiner_mail_qa
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gooddiner_mail_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sender, templates and isolated preview contract (no SMTP)
+        run: |
+          node tests/test-booking-email.cjs
+          node tests/test-booking-mail-preview.cjs
+          node tests/test-qa-booking-mail-preflight.cjs
+      - name: Exact outbox SQL contract, synthetic recipients only
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker cp database/gooddiner_booking_email_outbox.sql "$QA_PG_CONTAINER:/tmp/outbox-candidate.sql"
+          docker cp tests/sql/qa-booking-email-outbox.sql "$QA_PG_CONTAINER:/tmp/qa-mail.sql"
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_mail_qa -v ON_ERROR_STOP=1 -f /tmp/qa-mail.sql
+      - name: Concurrent claim cannot exceed daily cap
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QA_PG_CONTAINER"
+          docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d gooddiner_mail_qa -v ON_ERROR_STOP=1 -c "BEGIN; SELECT CASE WHEN public.gooddiner_booking_email_claim() IS NULL THEN 0 ELSE 1 END; SELECT pg_sleep(2); COMMIT;" > /tmp/gd-mail-a &
+          a=$!
+          docker exec "$QA_PG_CONTAINER" psql -X -qAt -U postgres -d gooddiner_mail_qa -v ON_ERROR_STOP=1 -c "BEGIN; SELECT CASE WHEN public.gooddiner_booking_email_claim() IS NULL THEN 0 ELSE 1 END; SELECT pg_sleep(2); COMMIT;" > /tmp/gd-mail-b &
+          b=$!
+          wait "$a"
+          wait "$b"
+          test "$(cat /tmp/gd-mail-a /tmp/gd-mail-b | grep -c '^1$')" = 1
+          test "$(cat /tmp/gd-mail-a /tmp/gd-mail-b | grep -c '^0$')" = 1
+          docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_mail_qa -v ON_ERROR_STOP=1 -c "SELECT public.qa_mail_assert((SELECT count(*)=1 FROM gd_private.booking_email_outbox WHERE state='sending') AND (SELECT count(*)=1 FROM gd_private.booking_email_outbox WHERE state='queued'),'two parallel workers respect daily claim budget');"
+          echo "PASS: two concurrent database sessions; one claim, one empty result; no SMTP"
