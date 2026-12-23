@@ -68,6 +68,18 @@ begin
  if exists(select 1 from public.vouchers where customer_id in (qr,full_qr,ordinary)) or (select count(*) from public.vouchers where customer_id=historic and milestone=10)<>1 or exists(select 1 from gd_private.welcome_awards where customer_id=historic) then raise exception 'QA_EXCLUSIVE_ISSUANCE_FAILED';end if;
  if (select count(*) from gd_private.welcome_award_visits w join gd_private.welcome_awards a on a.id=w.award_id where a.customer_id in (qr,ordinary))<>15 then raise exception 'QA_PROOF_COUNT_FAILED';end if;
  select id into aid from gd_private.welcome_awards where customer_id=qr;
+ -- Reward notification derived from an actual matured award, not a mock receipt.
+ if (select count(*) from gd_private.activity_notification_feed(qr) where event_key='welcome-reward:'||aid::text and kind='reward_earned')<>1 then raise exception 'QA_WELCOME_NOTICE_MISSING';end if;
+ if exists(select 1 from gd_private.activity_notification_feed(ordinary) where event_key='welcome-reward:'||aid::text) or exists(select 1 from gd_private.activity_notification_feed(m) where event_key='welcome-reward:'||aid::text) then raise exception 'QA_WELCOME_NOTICE_CROSS_ACCOUNT';end if;
+ if (select count(*) from gd_private.push_due_events(qr,now()-interval '1 day') where event_key='welcome-reward:'||aid::text)<>1 then raise exception 'QA_WELCOME_PUSH_QUEUE_MISSING';end if;
+ if not exists(select 1 from gd_private.activity_notification_feed(historic) where event_key like 'reward:%' and kind='reward_earned') then raise exception 'QA_LEGACY_NOTICE_LOST';end if;
+ select id into sid from auth.sessions where user_id=qr limit 1;
+ perform set_config('request.jwt.claim.sub',qr::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',qr,'role','authenticated','session_id',sid)::text,true);
+ execute 'set local role authenticated';
+ r:=public.gooddiner_activity_notifications('read',jsonb_build_array('welcome-reward:'||aid::text));
+ execute 'reset role';
+ if not exists(select 1 from gd_private.activity_notification_reads where user_id=qr and event_key='welcome-reward:'||aid::text) or exists(select 1 from gd_private.push_due_events(qr,now()-interval '1 day') where event_key='welcome-reward:'||aid::text) then raise exception 'QA_WELCOME_READ_RECEIPT_FAILED';end if;
  -- A different customer cannot claim the QR customer's award.
  select id into sid from auth.sessions where user_id=ordinary limit 1;
  perform set_config('request.jwt.claim.sub',ordinary::text,true);
@@ -91,9 +103,10 @@ begin
  failure:=null;
  begin perform public.gooddiner_welcome_redeem_qa(v,vid,code);exception when others then failure:=sqlerrm;end;
  if failure is distinct from 'WELCOME_UNAVAILABLE' then raise exception 'QA_DOUBLE_REDEEM_FAILED';end if;
+ if exists(select 1 from gd_private.activity_notification_feed(qr) where event_key='welcome-reward:'||aid::text) then raise exception 'QA_REDEEMED_NOTICE_STILL_ACTIVE';end if;
 end $test$;
 rollback;
-select 'QA_WELCOME_HOSTED_LIFECYCLE_PASS' as outcome,
+select 'QA_WELCOME_HOSTED_LIFECYCLE_AND_NOTICES_PASS' as outcome,
  (select count(*) from auth.users) as auth_users,
  (select count(*) from public.visits) as visits,
  (select count(*) from public.reviews) as reviews,

@@ -29,7 +29,7 @@ begin
  execute 'set local role authenticated';
  result:=public.gooddiner_welcome_progress_qa();
  execute 'reset role';
- if result->'available' is distinct from 'false'::jsonb then raise exception 'QA_LEGACY_ROUTE_FAILED';end if;
+ if result->'available' is distinct from 'false'::jsonb or result->'legacy' is distinct from 'true'::jsonb then raise exception 'QA_LEGACY_ROUTE_FAILED';end if;
  perform set_config('request.jwt.claim.sub',new_user::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',new_user,'role','authenticated','session_id',new_session)::text,true);
  execute 'set local role authenticated';
