@@ -40,3 +40,6 @@ Migration qa_rpc_review_checkin_dec23: one direct authenticated SECURITY DEFINER
 
 ## Unified editorial workspace
 Shared heading hierarchy and utility surfaces, accessible help center, marketing workspace, review form feedback, identity-consistent colour and spacing. Existing customer home, partner directory, booking, agenda, wallet, profile, auth and public pages remain covered by the full mobile suite. Added targeted four-profile customer/merchant help and merchant marketing checks. No functionality or commercial gates changed. Physical devices and visual approval remain separate.
+
+## Approved startup mark motion
+Original inline GD mark geometry retained; CSS-only one-shot composition of both white paths, lavender star and wordmark on the approved plum background (0.98 seconds). No JavaScript timer, minimum loading delay, extra asset, SDK/session change or replay during navigation. Reduced-motion mode is static; no-script fallback visible. Isolated mobile Auth audit pauses only the fixture module to inspect startup and records screenshots and the reduced-motion check; physical launch still separate.

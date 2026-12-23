@@ -28,8 +28,11 @@ async function run(){
   try{
    const ctx=await browser.newContext({...profile,serviceWorkers:'block'});
    const proofCalls=[],errors=[];
+   let resumeStartup;
+   const startupGate=new Promise(resolve=>{resumeStartup=resolve});
    await ctx.route('**/*',async route=>{
     const req=route.request(),url=req.url();
+    if(url===origin+'/official.js')await startupGate;
     if(url.startsWith(origin+'/')&&['GET','HEAD'].includes(req.method()))return route.continue();
     if(url===sdk)return route.fulfill({status:200,contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:fixtureSdk});
     if(url===widget)return route.fulfill({status:200,contentType:'application/javascript',body:fixtureWidget});
@@ -57,11 +60,32 @@ async function run(){
     assert.ok(!report.overflow,screen+' horizontal overflow');assert.ok(report.heading,screen+' heading missing');
     assert.deepEqual(report.tiny,[],screen+' touch target too small');assert.deepEqual(errors,[]);
    };
-   await page.goto(origin+'/',{waitUntil:'load'});
+   // Hold only the real app module in the isolated browser to inspect startup.
+   // Production has no artificial minimum delay.
+   try{
+    await page.goto(origin+'/',{waitUntil:'commit'});
+    const boot=page.locator('#app>.boot');
+    await boot.waitFor({state:'visible',timeout:10000});
+    const details=await boot.evaluate(el=>{
+     const items=[...el.querySelectorAll('.gd-boot-mark path'),el.querySelector('strong')];
+     return {bg:getComputedStyle(el).backgroundColor,parts:items.map(x=>{const s=getComputedStyle(x);return {name:s.animationName,duration:parseFloat(s.animationDuration),delay:parseFloat(s.animationDelay),iterations:s.animationIterationCount}}),overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+2};
+    });
+    assert.equal(details.bg,'rgb(66, 28, 57)');assert.equal(details.overflow,false);
+    assert.deepEqual(details.parts.map(x=>x.name),['gd-boot-right','gd-boot-left','gd-boot-star','gd-boot-word']);
+    assert.ok(details.parts.every(x=>x.iterations==='1'&&x.duration+x.delay<=1.001),'finite startup animation under one second');
+    await page.waitForFunction(()=>[...document.querySelectorAll('#app>.boot .gd-boot-mark path,#app>.boot strong')].every(x=>Number(getComputedStyle(x).opacity)===1),null,{timeout:5000});
+    await page.screenshot({path:'mobile-audit/'+name+'-boot-logo.png',animations:'disabled'});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    assert.ok(await boot.evaluate(el=>[...el.querySelectorAll('.gd-boot-mark path,strong')].every(x=>getComputedStyle(x).animationName==='none'&&getComputedStyle(x).opacity==='1')),'reduced motion static');
+    console.log('PASS STARTUP_LOGO '+name+' original SVG, finite composition and reduced motion');
+   }finally{resumeStartup();}
+   await page.waitForLoadState('load');
+   await page.emulateMedia({reducedMotion:'no-preference'});
    await page.waitForFunction(()=>window.GD?.client?.(),{timeout:10000});
    await page.locator('.hero [data-action="signup"]').waitFor({state:'visible'});
    await page.locator('.hero [data-action="signin"]').click();
    await capture('signin','#signin-form');
+   assert.equal(await page.locator('#app>.boot').count(),0,'startup removed after first real app render');
    assert.equal(await page.locator('[data-gd-captcha]').count(),0);
    await page.locator('[data-action="forgot"]:visible').first().click();
    await capture('recovery','#forgot-form');
