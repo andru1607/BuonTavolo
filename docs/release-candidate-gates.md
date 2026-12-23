@@ -49,3 +49,5 @@ QA-only activation rehearsal checks synchronized cutoffs, seven authenticated RP
 
 ## Reward wallet and activity notification coordination
 QA candidate patches the existing activity feed to emit one generic reward event for a valid, unexpired, unredeemed new award while the program is active, preserving legacy notices. The push queue consumes this same feed; read receipts suppress pending push. An explicit verified historical route is returned for eligible legacy customers only, not inferred from an unavailable program. The app preserves historic vouchers and hides historic progress by default in the combined wallet; only the verified legacy response can reveal it. No reward activation, device delivery or production change is authorized by this patch.
+
+The isolated medium reliability test explicitly supplies the welcome release gate and checks both ordinary and coordinated wallet rendering; no hidden historical progress is exposed by default.
