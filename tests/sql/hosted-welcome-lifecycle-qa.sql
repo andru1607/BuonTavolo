@@ -69,6 +69,9 @@ begin
  if (select count(*) from gd_private.welcome_award_visits w join gd_private.welcome_awards a on a.id=w.award_id where a.customer_id in (qr,ordinary))<>15 then raise exception 'QA_PROOF_COUNT_FAILED';end if;
  select id into aid from gd_private.welcome_awards where customer_id=qr;
  -- Reward notification derived from an actual matured award, not a mock receipt.
+ -- Simulate the subsequent committed read: now() is fixed at transaction start,
+ -- while the award trigger uses clock_timestamp(). Adjust only the synthetic award.
+ update gd_private.welcome_awards set matured_at=now()-interval '1 second',expires_at=now()-interval '1 second'+interval '60 days' where id=aid;
  if (select count(*) from gd_private.activity_notification_feed(qr) where event_key='welcome-reward:'||aid::text and kind='reward_earned')<>1 then raise exception 'QA_WELCOME_NOTICE_MISSING';end if;
  if exists(select 1 from gd_private.activity_notification_feed(ordinary) where event_key='welcome-reward:'||aid::text) or exists(select 1 from gd_private.activity_notification_feed(m) where event_key='welcome-reward:'||aid::text) then raise exception 'QA_WELCOME_NOTICE_CROSS_ACCOUNT';end if;
  if (select count(*) from gd_private.push_due_events(qr,now()-interval '1 day') where event_key='welcome-reward:'||aid::text)<>1 then raise exception 'QA_WELCOME_PUSH_QUEUE_MISSING';end if;

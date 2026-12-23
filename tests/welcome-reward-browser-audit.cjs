@@ -66,6 +66,25 @@ const origin='http://127.0.0.1:8768';
    await page.waitForFunction(()=>window.welcomeRace.prints()===1);
    await page.evaluate(()=>window.welcomeRace.dispose());
    console.log('WELCOME_REPRINT_VISIBILITY_PASS '+label+' stale action blocked, fresh action succeeds');
+   // Verified historic route is the only result that reveals historic progress.
+   await page.evaluate(()=>{
+    const root=document.createElement('div'),legacy=document.createElement('div');root.id='welcome-wallet-state';legacy.id='legacy-progress-fixture';legacy.hidden=true;document.body.append(root,legacy);
+    const scope={id:'10000000-0000-4000-8000-000000000001',epoch:1,role:'customer',venue:null};
+    let answer={available:false,legacy:true};const client={capture:()=>scope,current:()=>true,progress:async()=>{if(answer===null)throw Error('fixture unavailable');return answer;}};
+    const mounted=window.GoodDinerWelcomeRuntime.mount(root,{client,mode:'wallet',onWalletState:r=>{legacy.hidden=r?.legacy!==true;}});
+    window.walletFixture={set:r=>answer=r,dispose:()=>{mounted.dispose();root.remove();legacy.remove();delete window.walletFixture;}};
+   });
+   const wallet=page.locator('#welcome-wallet-state'),legacy=page.locator('#legacy-progress-fixture');
+   await wallet.getByText('Il tuo account resta nel programma storico.').waitFor();
+   assert.equal(await legacy.evaluate(el=>el.hidden),false);
+   for(const receipt of [{available:true,welcome:true,threshold:5,positive:0,venues:[],awards:[]},{available:false},null]){
+    await page.evaluate(r=>window.walletFixture.set(r),receipt);
+    await wallet.getByRole('button',{name:'Aggiorna premi'}).click();
+    await wallet.getByText(receipt===null?'Esito da verificare. Aggiorna lo stato prima di riprovare.':'Dati verificati.',{exact:true}).waitFor();
+    assert.equal(await legacy.evaluate(el=>el.hidden),true);
+   }
+   await page.evaluate(()=>window.walletFixture.dispose());
+   console.log('WELCOME_WALLET_ROUTE_PASS '+label+' verified legacy only; new, unavailable and error hide old progress');
    assert.deepEqual(errors,[]);await ctx.close();console.log('WELCOME_BROWSER_PASS '+label+' progress, both rewards, venue choice, one-use demo, hold, opt-in and reload; synthetic only');
   }finally{await browser.close();}
  }
