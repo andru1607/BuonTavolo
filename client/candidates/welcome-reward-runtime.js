@@ -9,7 +9,7 @@ function createClient({rpc,context}){
  function current(c){const n=context();return !!n&&n.id===c.id&&n.epoch===c.epoch&&n.role===c.role&&(n.venue||null)===c.venue;}
  async function call(c,name,args){if(!current(c))throw Error('WELCOME_STALE');const r=await rpc(name,args);if(!current(c))throw Error('WELCOME_STALE');if(!r||r.error)throw Error('WELCOME_UNVERIFIED');return r.data;}
  function verifiedMarketing(d,c){if(!d||d.restaurant_id!==c.venue||typeof d.coffee!=='boolean'||typeof d.discount!=='boolean'||d.campaign_id!==null&&!id(d.campaign_id)||Object.hasOwn(d,'token')||!Number.isInteger(d.slots_remaining)||d.slots_remaining<0||d.slots_remaining>500)throw Error('WELCOME_RECEIPT');return d;}
- async function progress(){const c=capture('customer'),d=await call(c,'gooddiner_welcome_progress_qa',{});if(d?.available===false)return {available:false};const p=DTO.normalize(d);if(!p)throw Error('WELCOME_RECEIPT');return p;}
+ async function progress(){const c=capture('customer'),d=await call(c,'gooddiner_welcome_progress_qa',{});if(d?.available===false)return d.legacy===true?{available:false,legacy:true}:{available:false};const p=DTO.normalize(d);if(!p)throw Error('WELCOME_RECEIPT');return p;}
  async function marketing(){const c=capture('merchant');return verifiedMarketing(await call(c,'gooddiner_welcome_marketing_qa',{p_venue:c.venue}),c);}
  async function offer(coffee,discount){const c=capture('merchant');if(typeof coffee!=='boolean'||typeof discount!=='boolean')throw Error('WELCOME_INPUT');if(await call(c,'gooddiner_welcome_offer_qa',{p_venue:c.venue,p_coffee:coffee,p_discount:discount})!==true)throw Error('WELCOME_RECEIPT');return true;}
  async function campaign(){const c=capture('merchant'),d=await call(c,'gooddiner_welcome_campaign_qa',{p_venue:c.venue,p_replace:false});if(d?.restaurant_id!==c.venue||!id(d.campaign_id)||!TOKEN.test(d.token||''))throw Error('WELCOME_RECEIPT');return {campaign_id:d.campaign_id,link:QR.makeLink(c.venue,d.token)};}
@@ -19,18 +19,19 @@ function createClient({rpc,context}){
  return {capture,current,progress,marketing,offer,campaign,reprint,claim,redeem};
 }
 function signupMetadata(href,entry){if(!entry)return {};const base={gd_marketing_restaurant:entry.id,gd_marketing_channel:entry.channel},p=QR?.parse(href);return p&&p.restaurant_id===entry.id&&entry.channel==='flyer'?{...base,gd_welcome_campaign:p.token}:base;}
-function mount(root,{client,mode,printFlyer,confirmedVisits=[]}){
+function mount(root,{client,mode,printFlyer,onWalletState,confirmedVisits=[]}){
  const role=mode==='wallet'?'customer':'merchant',scope=client.capture(role),doc=root.ownerDocument;
  let disposed=false,busy=false,data=null,flyer=null,message='Caricamento…',visibilityEpoch=0;
  const active=()=>!disposed&&root.isConnected&&!doc.hidden&&client.current(scope);
  const el=(tag,txt,cls)=>{const n=doc.createElement(tag);if(txt!=null)n.textContent=String(txt);if(cls)n.className=cls;return n;};
  const kind=k=>k==='discount20'?'Sconto del 20%':'Caffè offerto';
  const status={pending:'Da attivare',available:'Disponibile',held:'Da verificare',expired:'Scaduto',redeemed:'Utilizzato'};
- function clear(){data=null;flyer=null;root.replaceChildren();}
+ function reportWallet(value){if(mode==='wallet'&&typeof onWalletState==='function')onWalletState(value);}
+ function clear(){data=null;flyer=null;reportWallet(null);root.replaceChildren();}
  function button(label,fn){const b=el('button',label,'btn btn-outline btn-block');b.type='button';b.disabled=busy;b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();if(active()&&!busy)void fn();});return b;}
  function field(label,type){const wrap=el('label',label,'gd-welcome-optin'),input=doc.createElement('input');input.type=type;wrap.append(input);return {wrap,input};}
  async function run(task,{write=false,refresh=false}={}){
-  if(!active()||busy)return;busy=true;const ticket=visibilityEpoch,stillActive=()=>active()&&ticket===visibilityEpoch;
+  if(!active()||busy)return;busy=true;reportWallet(null);const ticket=visibilityEpoch,stillActive=()=>active()&&ticket===visibilityEpoch;
   for(const x of root.querySelectorAll('button,input,select'))x.disabled=true;
   const live=root.querySelector('[role=status]');if(live)live.textContent='Verifica in corso…';
   let committed=false;
@@ -47,7 +48,8 @@ function mount(root,{client,mode,printFlyer,confirmedVisits=[]}){
   const info=el('p',message,'small muted');info.setAttribute('role','status');card.append(info,button('Aggiorna premi',refresh));
   if(!data)return;
   if(mode==='wallet'){
-   if(!data.available){card.append(el('p','Continua a usare il programma già associato al tuo account. I buoni storici restano nel portafoglio.'));return;}
+   reportWallet(data);
+   if(!data.available){card.append(el('p',data.legacy===true?'Il tuo account resta nel programma storico.':'Il nuovo programma premi non risulta disponibile per questo account.'));return;}
    const h=el('div',null,'gd-welcome-head');h.append(el('strong',data.welcome?'Bonus di benvenuto QR':'Programma ordinario'),el('span',data.positive+' / '+data.threshold,'pill'));card.append(h);
    const p=doc.createElement('progress');p.value=Math.min(data.positive,data.threshold);p.max=data.threshold;p.setAttribute('aria-label','Presenze positive complessive');card.append(p);
    card.append(el('p','Sconto del 20% nello stesso locale aderente oppure caffè in almeno due locali. Contano visite confermate con valutazioni valide da 8 a 10.','small muted'));

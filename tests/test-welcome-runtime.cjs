@@ -42,6 +42,8 @@ const client=createClient({context:()=>c,rpc:async(name,args)=>{calls.push({name
  const count=calls.length;await assert.rejects(client.reprint(QR.makeLink(B,'a'.repeat(64))),/WELCOME_INPUT/);assert.equal(calls.length,count);
  c={...c,role:'customer',venue:null};await assert.rejects(client.marketing(),/WELCOME_CONTEXT/);
  reply={available:false};assert.deepEqual(await client.progress(),{available:false});
+ reply={available:false,legacy:true};assert.deepEqual(await client.progress(),{available:false,legacy:true});
+ reply={available:false,legacy:'true'};assert.deepEqual(await client.progress(),{available:false});
  reply={available:true,welcome:true,threshold:10,positive:0,venues:[],awards:[]};await assert.rejects(client.progress(),/WELCOME_RECEIPT/);
  let release;hold=new Promise(r=>release=r);reply={available:false};const pending=client.progress();c={...c,epoch:2};release();await assert.rejects(pending,/WELCOME_STALE/);
  // Exercise the real async artwork export, including the final check after image decoding.
@@ -62,3 +64,4 @@ const client=createClient({context:()=>c,rpc:async(name,args)=>{calls.push({name
  console.log('WELCOME_EXPORT_GUARD_PASS delayed PDF rejected after invalidation; current PDF and ordinary export succeed');
  console.log('WELCOME_RUNTIME_PASS guarded signup metadata, QR encoding, scoped receipts, no accidental rotation, stale identity denied');
 })().catch(e=>{console.error(e.message);process.exitCode=1;});
+

@@ -32,8 +32,9 @@ async function push(){
 }
 function reward(){
  const code=slice(src,'  function rewardWallet(){','  function merchantRewards(){');
- const render=new Function('progress',code+'const rewardsEnabled=true,state={rewardProgress:progress,rewardOffers:[]},ownVouchers=()=>[],stats=()=>({positive:9}),notice=x=>x,button=()=>"";return rewardWallet();');
+ const render=new Function('progress','welcomeReleaseGate',code+'const rewardsEnabled=true,state={rewardProgress:progress,rewardOffers:[]},ownVouchers=()=>[],stats=()=>({positive:9}),notice=x=>x,button=()=>"";return rewardWallet();');
  assert.match(render(null),/Conteggio dei premi non verificato/);assert.doesNotMatch(render(null),/9 \/ 10/);assert.match(render(9),/9 \/ 10 recensioni positive/);assert.match(render(10),/0 \/ 10 recensioni positive/);assert.match(render(-1),/non verificato/);
+ assert.match(render(9,true),/data-gd-legacy-progress hidden/);assert.match(render(9,true),/Buoni del programma storico/);assert.doesNotMatch(render(9,false),/data-gd-legacy-progress hidden/);
  assert.match(src,/state\.rewardProgress=!progress\?\.error&&Number\.isSafeInteger\(progress\?\.data\)&&progress\.data>=0\?progress\.data:null/);
 }
 async function updates(){

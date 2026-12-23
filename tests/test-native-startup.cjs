@@ -7,4 +7,16 @@ assert.match(main,/async function init\(\)\{[^\n]*startUIPreview\(preview\);retu
 const previewReturn=main.indexOf('startUIPreview(preview);return;'),sdkLoad=main.indexOf("const sdk=await readWithDeadline(()=>import('https://cdn.jsdelivr.net/npm/@supabase");assert.ok(previewReturn>=0&&sdkLoad>previewReturn, 'preview must bypass real auth and SDK loading');assert.match(main,/await loadAccount\(\);\}/);assert.match(read('index.html'),/class="boot" role="status"/);
 assert.match(html,/id="login" class="login" hidden/);assert.match(html,/id="launch"/);assert.match(studio,/grant_type=refresh_token/);assert.match(studio,/await ensureSession\(\);await openWorkspace\(\)/);assert.match(studio,/function reset\(\)\{editionLoad\+\+;editionRows=null;editionEdit=null;editionJPEG=null;forgetSession\(\)/);assert.match(studio,/await loadDashboard\(\)/);
 assert.ok(!studio.includes('localStorage.setItem(SESSION_KEY,JSON.stringify({password'));
+const viewport=read('index.html').match(/<meta name="viewport" content="([^"]+)"/)?.[1];
+assert.ok(viewport&&viewport.includes('viewport-fit=cover'));
+assert.doesNotMatch(viewport,/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:,|$)/i,'customer can deliberately magnify the page');
+const design=read('design-v2.css');
+assert.match(design,/\.gooddiner-app \.site:not\(:has\(#reward-map-canvas\)\)\{touch-action:manipulation\}/);
+assert.match(design,/\.gooddiner-app \.topbar,\.gooddiner-app \.mobile-nav\{touch-action:manipulation\}/);
+assert.match(design,/font-size:16px!important/,'retain input focus zoom prevention');
+const rememberControl=html.match(/<input\b[^>]*\bid="remember"[^>]*>/)?.[0];
+assert.ok(rememberControl,'Studio explicit session persistence control');
+assert.doesNotMatch(rememberControl,/\bchecked(?:\s|=|>)/i,'Studio persistence is opt-in');
+assert.match(rememberControl,/autocomplete="off"/);
+assert.match(studio,/remember=\$\('remember'\)\.checked/,'explicit opt-in is respected');
 console.log('PASS: native startup syntax, initial splash and session lifecycle');
