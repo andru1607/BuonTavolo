@@ -54,3 +54,6 @@ The isolated medium reliability test explicitly supplies the welcome release gat
 
 ## QA automatic push dispatch
 One-use, three-minute dispatch tickets replace persistent secrets in the managed pg_net queue. Only a service-role RPC can start a ticket; atomic consumption prevents replay, expiry gates subsequent worker RPCs, and the private digest table has RLS with no client access. Dispatch refuses non-fixture accounts, enabled booking emails or an active browser lease. The five-minute QA schedule must follow a successful manual HTTP invocation; no production scheduling or release. Managed net ACL warnings remain for the later database review. No physical delivery claimed.
+
+## Coordinated hosted QA overlay
+Default overlay still disables rewards and removes PWA. Explicit QA-only options enable the wallet and a no-cache service worker, keep registration, recovery and sharing disabled, restrict notification navigation to the exact inbox query and disable marketing export. Reward QR links use the protected QA origin and cannot validate the public domain. The production flag remains false. Deployment and hosted acceptance must precede persistent reward activation; physical delivery is separate.
