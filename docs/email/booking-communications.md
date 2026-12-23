@@ -17,3 +17,6 @@ Questa PR resta in bozza ed è esclusivamente per una preview. Non promuovere o 
 
 ## QA transport compatibility and activation gate — 23 December
 The current QA-only handler accepts modern server-side `sb_secret_` keys with the apikey header and legacy service-role JWT only when its project claim matches the exact QA project. Preview project, branch, hostname, recipient allowlist, separate authorization and production-disabled flag remain mandatory. SMTP envelope is explicitly info@gooddiner.it and a positive result requires the matching accepted address. The QA outbox was separately activated with one claim per day; no unrestricted recipient substitution, no SMTP credential retrieval and no new scheduler. Keep automatic delivery disabled until an authorized POST runner and actual booking-to-mail test are available.
+
+## Read-only hosted transport preflight
+Explicit preview-only arm `GD_BOOKING_MAIL_QA_PREFLIGHT=verify-2026-12-23` runs the existing protected credentials against the exact QA stats RPC and SMTP TLS/auth verification during the reviewed build. Both delivery flags must remain false, the previous SMTP probe disabled, and the outbox empty. It never claims or sends a message, never logs credentials, and fails closed. This validates transport connectivity, not scheduled delivery or a booking CTA. Disable arm after the verification.

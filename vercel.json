@@ -168,6 +168,6 @@
       "permanent": false
     }
   ],
-  "buildCommand": "node scripts/booking-mail-qa-build.cjs",
+  "buildCommand": "node scripts/booking-mail-qa-build.cjs && node scripts/qa-booking-mail-preflight.cjs",
   "outputDirectory": "public"
 }

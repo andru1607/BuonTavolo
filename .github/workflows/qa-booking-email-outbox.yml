@@ -5,6 +5,8 @@ on:
       - 'database/gooddiner_booking_email_outbox.sql'
       - 'tests/sql/qa-booking-email-outbox.sql'
       - 'workers/booking-email/**'
+      - 'scripts/qa-booking-mail-preflight.cjs'
+      - 'tests/test-qa-booking-mail-preflight.cjs'
       - 'tests/test-booking-mail-preview.cjs'
       - 'tests/test-booking-email.cjs'
       - '.github/workflows/qa-booking-email-outbox.yml'
@@ -33,6 +35,7 @@ jobs:
         run: |
           node tests/test-booking-email.cjs
           node tests/test-booking-mail-preview.cjs
+          node tests/test-qa-booking-mail-preflight.cjs
       - name: Exact outbox SQL contract, synthetic recipients only
         env:
           QA_PG_CONTAINER: ${{ job.services.postgres.id }}
