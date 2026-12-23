@@ -30,19 +30,23 @@ assert.equal(new URL(link).origin,origin);assert.ok(m.exports.parse(link));
 assert.equal(m.exports.parse(link.replace(origin,'https://www.gooddiner.it')),null);
 assert.throws(()=>new Function('location','module',on['client/candidates/welcome-qr-attribution.js'])(new URL('https://www.gooddiner.it'),{exports:{}}),/QA_HOST_REQUIRED/);
 new Function(on['sw.js']);new Function(on['qa-install.js']);
-function startup(query,hash='',push=true){
- const window={addEventListener(){}},location={hostname:'gooddiner-qa-fixture-alexs-projects-6caacd12.vercel.app',pathname:'/',search:query,hash},urls=[];
- new Function('window','location','history','setTimeout',on['qa-startup.js'])(window,location,{replaceState(a,b,url){urls.push(url)}},()=>{});
- return {allowed:window.GoodDinerQAStartup.allow(push),urls};
+function startup(query,hash='',push=true,historyBlocked=false){
+ const window={addEventListener(){}},urls=[],redirects=[];
+ const location={hostname:'gooddiner-qa-fixture-alexs-projects-6caacd12.vercel.app',pathname:'/',search:query,hash,replace(url){redirects.push(url)}};
+ new Function('window','location','history','setTimeout',on['qa-startup.js'])(window,location,{replaceState(a,b,url){if(historyBlocked)throw Error('blocked');urls.push(url);const clean=new URL(url,origin);location.pathname=clean.pathname;location.search=clean.search;location.hash=clean.hash}},()=>{});
+ return {allowed:window.GoodDinerQAStartup.allow(push),urls,redirects};
 }
-assert.deepEqual(startup('?_vercel_share=fixture-token_123'),{allowed:true,urls:['/']});
-assert.deepEqual(startup('?_vercel_share=fixture&gd_notifications=1'),{allowed:true,urls:['/?gd_notifications=1']});
-assert.equal(startup('?gd_notifications=1','',false).allowed,false);
-assert.equal(startup('?_vercel_share=one&_vercel_share=two').allowed,false);
-assert.equal(startup('?_vercel_share=fixture&gd_preview=customer').allowed,false);
-assert.equal(startup('?_vercel_share=fixture','#access_token=fixture').allowed,false);
-assert.equal(startup('').allowed,true);
-assert.equal(startup('?gd_notifications=1').allowed,true);
-assert.equal(startup('?gd_notifications=2').allowed,false);
+assert.deepEqual(startup('?_vercel_share=fixture-token_123'),{allowed:true,urls:['/'],redirects:[]});
+assert.deepEqual(startup('?_vercel_share=fixture&gd_notifications=1'),{allowed:true,urls:['/?gd_notifications=1'],redirects:[]});
+assert.deepEqual(startup('?_vercel_share=fixture&utm_source=app&gd_preview=merchant&gd_marketing_admin=1','#access_token=fixture'),{allowed:true,urls:['/'],redirects:[]});
+assert.deepEqual(startup('?gd_notifications=1','',false),{allowed:true,urls:['/'],redirects:[]});
+assert.deepEqual(startup('?_vercel_share=one&_vercel_share=two'),{allowed:true,urls:['/'],redirects:[]});
+assert.deepEqual(startup('?gd_notifications=1&gd_notifications=1'),{allowed:true,urls:['/'],redirects:[]});
+assert.deepEqual(startup('?gd_notifications=2'),{allowed:true,urls:['/'],redirects:[]});
+assert.deepEqual(startup('?_vercel_share=fixture','#access_token=fixture',true,true),{allowed:false,urls:[],redirects:['/']});
+assert.deepEqual(startup(''),{allowed:true,urls:[],redirects:[]});
+assert.deepEqual(startup('?gd_notifications=1'),{allowed:true,urls:[],redirects:[]});
+assert.ok(on['official.js'].includes('detectSessionInUrl:false'));
+assert.ok(!on['official.js'].includes('detectSessionInUrl:true'));
 assert.throws(()=>makeOverlay(source,html,key,sha,{enableRewards:true}),/Unexpected overlay anchor/);
 console.log('QA_REWARDS_PUSH_OVERLAY_PASS: default off; explicit QA only; no public QR, no registration or printing, no service-worker cache');
