@@ -57,3 +57,6 @@ One-use, three-minute dispatch tickets replace persistent secrets in the managed
 
 ## Coordinated hosted QA overlay
 Default overlay still disables rewards and removes PWA. Explicit QA-only options enable the wallet and a no-cache service worker, keep registration, recovery and sharing disabled, restrict notification navigation to the exact inbox query and disable marketing export. Reward QR links use the protected QA origin and cannot validate the public domain. The production flag remains false. Deployment and hosted acceptance must precede persistent reward activation; physical delivery is separate.
+
+## QA share-link startup recovery
+The protected preview can retain Vercel's `_vercel_share` parameter. Accept only one well-formed share parameter and, when push is enabled, one exact notification inbox parameter. Remove the share parameter from the browser address when possible; never log it. Unknown query parameters and fragments still fail closed with a visible retry screen. A QA-only external startup monitor catches module load failures and an unresolved 25-second startup, with a retry button, while successful app rendering removes the splash normally. Reward module preparation is deadline-bounded. Production source and flags are unchanged.

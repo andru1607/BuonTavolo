@@ -11,7 +11,9 @@ function makeOverlay(source,html,key,commit,{enableRewards=false,enablePush=fals
  // Restrict authenticated login to the existing synthetic QA suffix. No signup,
  // password/reset/recovery flows or MFA enrollment on this preview.
  js=once(js,"if(!form?.id)return;ev.preventDefault();if(state.busy)return;","if(!form?.id)return;ev.preventDefault();if(/signup|resend|reset|recovery|password/i.test(form.id)){toast('Azione non disponibile in QA.');return;}if(form.id==='signin-form'&&!/^[a-z0-9-]+@gooddiner-qa\\.invalid$/.test(String(form.elements.email.value).trim().toLowerCase())){toast('Usa esclusivamente un account QA.');return;}if(state.busy)return;");
- js=once(js,"async function init(){const preview=","async function init(){if(location.search||location.hash)throw Error('QA_QUERY_NOT_ALLOWED');const preview=");
+ js=once(js,"async function init(){const preview=","async function init(){if(!window.GoodDinerQAStartup?.allow("+String(enablePush===true)+")){window.GoodDinerQAStartup?.fail('Indirizzo di prova non valido.');return;}const preview=");
+ js=once(js,"GD.init();","GD.init().catch(()=>window.GoodDinerQAStartup?.fail('Impossibile avviare GoodDiner QA.'));");
+ js=once(js,"if(welcomeReleaseGate)await prepareWelcomeIntegration();","if(welcomeReleaseGate)await readWithDeadline(()=>prepareWelcomeIntegration(),12000);");
  if(!js.includes('const welcomeReleaseGate=false;'))throw Error('QA_WELCOME_GATE_CHANGED');
  let qr=null;
  if(enableRewards===true){
@@ -20,8 +22,9 @@ function makeOverlay(source,html,key,commit,{enableRewards=false,enablePush=fals
   qr=once(qr,"new URL('https://www.gooddiner.it/')","new URL('/',location.origin)");
   js=once(js,"async function marketingDownload(r,key,vector=false,bonusLink=null,stillActive=null){","async function marketingDownload(r,key,vector=false,bonusLink=null,stillActive=null){throw Error('Materiale QA: non distribuire o stampare.');");
  }
- if(enablePush===true)js=once(js,"if(location.search||location.hash)throw Error('QA_QUERY_NOT_ALLOWED');","if((location.search&&location.search!=='?gd_notifications=1')||location.hash)throw Error('QA_QUERY_NOT_ALLOWED');");
+
  html=once(html,'<script defer src="/gd-web-analytics.js"></script>','');
+ html=once(html,'<script type="module" src="/official.js"></script>','<script src="/qa-startup.js"></script>\n<script id="gd-qa-main" type="module" src="/official.js"></script>');
  if(enablePush!==true)html=once(html,'<link rel="manifest" href="/manifest.webmanifest">','');
  html=once(html,'<link rel="stylesheet" href="/install.css">','');
  html=once(html,'<script src="/install.js" defer></script>',enablePush===true?'<script src="/qa-install.js" defer></script>':'');
@@ -30,6 +33,7 @@ function makeOverlay(source,html,key,commit,{enableRewards=false,enablePush=fals
  const csp="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://"+qa+".supabase.co wss://"+qa+".supabase.co https://cdn.jsdelivr.net; form-action 'self'; media-src 'self' blob:; worker-src 'self' blob:; upgrade-insecure-requests";
  const vercel=JSON.stringify({version:2,framework:null,headers:[{source:"/(.*)",headers:[{key:"Cache-Control",value:"no-store"},{key:"X-Robots-Tag",value:"noindex, nofollow"},{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Content-Security-Policy",value:csp}]}]},null,2);
  const files={"official.js":guard+js,"config.js":guard+"window.GOODDINER_PUBLIC_CONFIG="+JSON.stringify(config)+";\n","index.html":html,"vercel.json":vercel,"robots.txt":"User-agent: *\nDisallow: /\n","qa-build.json":JSON.stringify({sourceCommit:commit,environment:"hosted-qa",features:enableRewards===true?"structured reviews; QA rewards; sharing disabled":"structured reviews; rewards and sharing disabled",rewards:enableRewards===true,push:enablePush===true,sharing:false,registration:false})};
+ files["qa-startup.js"]=guard+"(function(){\n'use strict';\nfunction fail(message){\n const root=document.getElementById('app');\n if(!root||!root.querySelector('.boot'))return;\n const section=document.createElement('main');section.className='container';section.setAttribute('role','alert');\n const title=document.createElement('h2');title.textContent=message||'Apertura non riuscita';\n const p=document.createElement('p');p.textContent='Verifica la connessione e riprova. Usa il link di accesso QA autorizzato.';\n const button=document.createElement('button');button.type='button';button.className='btn btn-dark';button.textContent='Riprova';button.addEventListener('click',()=>location.reload());\n section.append(title,p,button);root.replaceChildren(section);\n}\nfunction allow(push){\n if(location.hash)return false;\n const q=new URLSearchParams(location.search);\n for(const key of q.keys())if(key!=='_vercel_share'&&key!=='gd_notifications')return false;\n const share=q.getAll('_vercel_share'),inbox=q.getAll('gd_notifications');\n if(share.length>1||(share.length===1&&!/^[A-Za-z0-9_-]{1,256}$/.test(share[0])))return false;\n if(inbox.length>1||(inbox.length===1&&(!push||inbox[0]!=='1')))return false;\n if(share.length){q.delete('_vercel_share');try{history.replaceState(null,'',location.pathname+(q.size?'?'+q.toString():''));}catch{}}\n return true;\n}\nwindow.GoodDinerQAStartup={allow,fail};\nwindow.addEventListener('error',event=>{if(event.target?.id==='gd-qa-main')fail('Caricamento dell’app non riuscito.');},true);\nsetTimeout(()=>fail('L’apertura di GoodDiner sta impiegando troppo tempo.'),25000);\n})();";
  if(qr!==null)files["client/candidates/welcome-qr-attribution.js"]=guard+qr;
  if(enablePush===true){
   files["qa-install.js"]=guard+"if(isSecureContext&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(()=>{});";
