@@ -181,9 +181,19 @@ async function studioEnablePush(events){
  catch(e){if(created&&epoch===sessionEpoch&&uid===studioClaims(token)?.sub)try{await sub.unsubscribe()}catch{}throw e}
 }
 async function studioDisablePush(){
- const sub=await studioPushSubscription();if(!sub){studioPushInfo=null;render();return;}
- const result=await studioPushAPI('unsubscribe',{endpoint:sub.endpoint});
- await sub.unsubscribe();studioPushInfo=result;render();message('Notifiche push disattivate su questo dispositivo.');
+ const epoch=sessionEpoch,uid=studioClaims(token)?.sub;
+ const current=()=>epoch===sessionEpoch&&uid===studioClaims(token)?.sub;
+ const sub=await studioPushSubscription();if(!current())return;
+ if(!sub){studioPushInfo=null;render();message('Nessuna sottoscrizione push presente su questo dispositivo.');return;}
+ let result=null,serverConfirmed=false,localConfirmed=false;
+ try{result=await studioPushAPI('unsubscribe',{endpoint:sub.endpoint});serverConfirmed=result?.subscribed===false}catch{}
+ if(!current())return;
+ try{localConfirmed=await sub.unsubscribe()===true||!(await studioPushSubscription())}catch{}
+ if(!current())return;
+ studioPushInfo=serverConfirmed&&localConfirmed?result:{ready:false,subscribed:!localConfirmed};render();
+ if(serverConfirmed&&localConfirmed)message('Notifiche push disattivate su questo dispositivo.');
+ else if(localConfirmed)message('Notifiche disattivate sul dispositivo. La rimozione dal server non è ancora confermata.');
+ else message('Disattivazione del dispositivo non confermata. Riprova o disabilita le notifiche nelle impostazioni del telefono.');
 }
 async function studioTestPush(){
  const sub=await studioPushSubscription();if(!sub)throw Error('Dispositivo non registrato.');
@@ -195,7 +205,7 @@ async function studioPushAfterLogout(epoch){
 function studioPushPanel(){
  const p=el('section',undefined,'studio-push-settings');p.append(el('h3','Notifiche sul telefono'));
  if(!studioPushSupported()){p.append(info('Per le notifiche su iPhone aggiungi Studio alla schermata Home e aprilo da lì. È necessario un browser compatibile.'));return p;}
- if(studioPushInfo?.ready!==true){p.append(info('Consegna push non ancora attiva o servizio non disponibile. Il centro notifiche interno resta utilizzabile.'),button('Verifica disponibilità push',()=>void loadStudioPush()));return p;}
+ if(studioPushInfo?.ready!==true){p.append(info('Consegna push non ancora attiva o servizio non disponibile. Il centro notifiche interno resta utilizzabile.'),button('Verifica disponibilità push',()=>void loadStudioPush()),button('Disattiva dispositivo',()=>task(studioDisablePush)));return p;}
  if(Notification.permission==='denied'){p.append(info('Notifiche bloccate dal dispositivo. Controlla le impostazioni del browser o di iPhone.'));if(studioPushInfo.subscribed)p.append(button('Disattiva dispositivo',()=>task(studioDisablePush)));return p;}
  const form=el('fieldset');form.append(el('legend','Quali aggiornamenti vuoi ricevere?'));
  const selected=new Set(studioPushInfo.events||['lead','application']);
