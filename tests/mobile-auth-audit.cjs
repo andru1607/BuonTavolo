@@ -59,8 +59,29 @@ async function run(){
    };
    await page.goto(origin+'/',{waitUntil:'load'});
    await page.waitForFunction(()=>window.GD?.client?.(),{timeout:10000});
-   await page.locator('.hero [data-action="signup"]').waitFor({state:'visible'});
-   await page.locator('.hero [data-action="signin"]').click();
+   const welcome=page.locator('.gd-entry');
+   await welcome.locator('[data-action="signup"]').waitFor({state:'visible',timeout:10000});
+   assert.equal(await welcome.locator('[data-action="signup"]').count(),1);
+   assert.equal(await welcome.locator('[data-action="signin"]').count(),1);
+   assert.equal(await welcome.locator('a[href="/scopri.html"]').count(),1);
+   assert.equal(await welcome.locator('a[href="/business.html"]').count(),1);
+   assert.ok(!(await page.locator('.topbar').isVisible()),'guest header avoids duplicated login');
+   await page.locator('.gd-entry-brand img').evaluate(img=>img.decode());
+   const photo=await page.evaluate(async()=>{const image=new Image();image.src='/icons/welcome-restaurant.webp';await image.decode();return {width:image.naturalWidth,height:image.naturalHeight};});
+   assert.ok(photo.width>0&&photo.height>0,'local restaurant photo decodes');
+   const entryReport=await welcome.evaluate(root=>{
+     const w=document.documentElement.clientWidth,box=root.getBoundingClientRect();
+     const controls=[...root.querySelectorAll('button,.gd-entry-business')].filter(n=>n.getBoundingClientRect().width>0);
+     return {viewport:w,documentWidth:document.documentElement.scrollWidth,overflow:document.documentElement.scrollWidth>w+2||box.right>w+2,heading:root.querySelector('h1')?.textContent,tiny:controls.filter(n=>n.getBoundingClientRect().height<43.5).map(n=>n.textContent.trim()),signupTop:root.querySelector('[data-action="signup"]').getBoundingClientRect().top,viewportHeight:window.innerHeight};
+   });
+   reports.push({name,screen:'welcome',...entryReport,errors:[...errors]});
+   assert.ok(!entryReport.overflow,'welcome horizontal overflow');
+   assert.equal(entryReport.heading,'Benvenuto.');
+   assert.deepEqual(entryReport.tiny,[],'welcome touch target too small');
+   assert.ok(entryReport.signupTop<entryReport.viewportHeight,'primary CTA is visible on first screen');
+   assert.deepEqual(errors,[]);
+   await page.screenshot({path:'mobile-audit/'+name+'-auth-welcome.png',fullPage:true,animations:'disabled'});
+   await welcome.locator('[data-action="signin"]').click();
    await capture('signin','#signin-form');
    assert.equal(await page.locator('[data-gd-captcha]').count(),0);
    await page.locator('[data-action="forgot"]:visible').first().click();
@@ -100,7 +121,7 @@ async function run(){
    await ctx.close();
   }finally{await browser.close();}
  }
- assert.equal(reports.length,profiles.length*6);
+ assert.equal(reports.length,profiles.length*7);
  fs.writeFileSync('mobile-audit/auth-report.json',JSON.stringify(reports,null,2));
  console.log('AUTH_MOBILE_SUMMARY '+JSON.stringify({screens:reports.length,failures:0,profiles:profiles.length,fixtureOnly:true,signupProofRequired:required}));
 }
