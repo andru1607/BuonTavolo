@@ -6,6 +6,7 @@ const SESSION_KEY='gd-studio-session-v1';
 const STUDIO_MFA_REQUIRED=false;
 let sessionEpoch=0,mfaAttempt=null;
 let token=null,refreshToken=null,expiresAt=0,remember=false,refreshing=null,data=null,tab='home',tool='restaurants',busy=false,decision=null,issued=null,billingLab=null,financeData=null,financeDays=30;let emailDrafts=null;let editionRows=null,editionEdit=null,editionJPEG=null,editionLoad=0;
+let studioPushInfo=null,studioPushChecking=false;
 let studioNoticeSnapshot=null,studioNoticeRead=new Set(),studioNoticeTimer=null,studioNoticeLoading=false,studioNoticeUpdated=0,studioNoticeStale=false,studioNoticeFocus=null;
 const labels={notifications:'Notifiche',home:'Panoramica',requests:'Richieste ristoratori',invites:'Inviti ristoratori',tools:'Strumenti'};
 const statuses={pending:'In attesa',approved:'Approvata',rejected:'Rifiutata',active:'Attivo',used:'Utilizzato',expired:'Scaduto / revocato',trialing:'In prova',suspended:'Sospeso',received:'Ricevuta',in_review:'In esame',resolved:'Risolta',accepted:'Accolta'};
@@ -76,13 +77,13 @@ async function verifyStudioMfa(factorId,code){
  acceptSession(result);clearStudioMfa();await openWorkspace();
 }
 
-async function openWorkspace(){if(STUDIO_MFA_REQUIRED&&!await requireStudioMfa())return;data=await loadDashboard();try{await loadFinance()}catch{financeData=null}tab='home';render();$('login').hidden=true;$('workspace').hidden=false;$('nav').hidden=false;$('logout').hidden=false;$('launch').hidden=true;startStudioNotices()}
+async function openWorkspace(){if(STUDIO_MFA_REQUIRED&&!await requireStudioMfa())return;data=await loadDashboard();try{await loadFinance()}catch{financeData=null}tab=new URLSearchParams(location.search).get('gd_studio_notices')==='1'?'notifications':'home';render();$('login').hidden=true;$('workspace').hidden=false;$('nav').hidden=false;$('logout').hidden=false;$('launch').hidden=true;startStudioNotices();if(tab==='notifications')void loadStudioPush()}
 function launchFailure(){ $('launchError').textContent='Connessione non disponibile. Riprova senza effettuare un nuovo accesso.';$('launchError').hidden=false;$('launchRetry').hidden=false;$('launchExit').hidden=false}
 async function bootStudio(){const saved=readStored();if(!saved?.refreshToken){reset();$('launch').hidden=true;return}remember=true;refreshToken=saved.refreshToken;token=saved.token;expiresAt=Number(saved.expiresAt)||0;$('launch').hidden=false;$('launchError').hidden=true;$('launchRetry').hidden=true;$('launchExit').hidden=true;try{await ensureSession();await openWorkspace()}catch(e){if(denied(e)||!refreshToken){reset();$('launch').hidden=true;message('Accedi nuovamente per continuare.')}else launchFailure()}}
 $('launchRetry').onclick=()=>{if(!busy)task(bootStudio)};
 $('launchExit').onclick=()=>{reset();$('launch').hidden=true};
 $('loginform').addEventListener('submit',e=>{e.preventDefault();task(async()=>{try{forgetSession();remember=$('remember').checked;const auth=await api('/auth/v1/token?grant_type=password',{email:$('email').value.trim(),password:$('password').value},false);acceptSession(auth);$('password').value='';await openWorkspace()}catch(e){reset();throw e}})});
-$('logout').onclick=()=>{if(busy)return;const old=token;reset();if(old)fetch(BASE+'/auth/v1/logout',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+old},cache:'no-store'}).catch(()=>{})};
+$('logout').onclick=()=>{if(busy)return;const old=token;reset();void studioPushAfterLogout(sessionEpoch);if(old)fetch(BASE+'/auth/v1/logout',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+old},cache:'no-store'}).catch(()=>{})};
 window.addEventListener('storage',e=>{if(e.key===SESSION_KEY&&!e.newValue&&remember){reset();$('launch').hidden=true}});
 async function loadDashboard(){const d=await rpc('dashboard');try{d.bookingStats=await api('/rest/v1/rpc/gooddiner_booking_schedule',{p_action:'studio_stats',p_payload:{}})}catch{d.bookingStats=null}return d}
 async function refresh(){data=await loadDashboard();syncStudioNotices(data);if(tab==='tools'&&tool==='editions')await loadEditions();try{await loadFinance()}catch{financeData=null}render()}
@@ -110,7 +111,7 @@ function updateStudioBell(){
  $('studioBell').setAttribute('aria-label','Notifiche, '+count+' non lette');$('studioBell').setAttribute('aria-pressed',String(tab==='notifications'));
 }
 function stopStudioNotices(){
- if(studioNoticeTimer!==null)clearInterval(studioNoticeTimer);studioNoticeTimer=null;studioNoticeLoading=false;studioNoticeSnapshot=null;studioNoticeRead.clear();studioNoticeUpdated=0;studioNoticeStale=false;studioNoticeFocus=null;
+ if(studioNoticeTimer!==null)clearInterval(studioNoticeTimer);studioNoticeTimer=null;studioNoticeLoading=false;studioNoticeSnapshot=null;studioNoticeRead.clear();studioPushInfo=null;studioPushChecking=false;studioNoticeUpdated=0;studioNoticeStale=false;studioNoticeFocus=null;
  updateStudioBell();
 }
 function startStudioNotices(){
@@ -144,6 +145,71 @@ function openStudioNotice(row){
   else message('La richiesta non è più presente nell’elenco recente.');
  });
 }
+
+/* Studio push is independent of the consumer PWA. The server remains the
+   source of readiness, operator authorization and device preference state. */
+const studioPushEvents={lead:'Richieste di invito',application:'Domande di attivazione',privacy:'Richieste privacy',dispute:'Contestazioni',customer:'Nuovi clienti',invite_used:'Inviti utilizzati'};
+const studioPushAPI=(action,subscription={})=>api('/rest/v1/rpc/gooddiner_studio_push',{p_action:action,p_subscription:subscription});
+function studioPushSupported(){return window.isSecureContext===true&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window}
+function studioPushOwn(reg){return !!reg&&[reg.active,reg.waiting,reg.installing].filter(Boolean).some(w=>new URL(w.scriptURL,location.origin).origin===location.origin&&new URL(w.scriptURL,location.origin).pathname==='/studio-push-sw.js')}
+async function studioPushRegistration(){if(!studioPushSupported())return null;const reg=await navigator.serviceWorker.getRegistration('/');return studioPushOwn(reg)?reg:null}
+async function studioPushSubscription(){const reg=await studioPushRegistration();return reg?reg.pushManager.getSubscription():null}
+function studioPushKey(s){if(typeof s!=='string'||!/^B[A-Za-z0-9_-]{86}$/.test(s))throw Error('Chiave push non disponibile.');const raw=atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'='));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
+async function loadStudioPush(){
+ if(!data||!token||studioPushChecking)return;
+ if(!studioPushSupported()){studioPushInfo={unsupported:true};if(tab==='notifications')render();return;}
+ const epoch=sessionEpoch,uid=studioClaims(token)?.sub;studioPushChecking=true;
+ try{const sub=await studioPushSubscription();const result=await studioPushAPI('status',sub?{endpoint:sub.endpoint}:{});if(epoch===sessionEpoch&&uid===studioClaims(token)?.sub&&data){studioPushInfo=result;if(tab==='notifications'&&!busy)render()}}
+ catch{if(epoch===sessionEpoch&&uid===studioClaims(token)?.sub&&data){studioPushInfo={ready:false};if(tab==='notifications'&&!busy)render()}}
+ finally{if(epoch===sessionEpoch)studioPushChecking=false}
+}
+async function studioEnablePush(events){
+ if(!studioPushInfo?.ready||!studioPushSupported()||!events.length)throw Error('Notifiche push non disponibili.');
+ const epoch=sessionEpoch,uid=studioClaims(token)?.sub;
+ // This is invoked directly from the opt-in button, before any async lookup.
+ const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+ if(permission!=='granted')throw Error('Permesso notifiche non concesso.');
+ if(epoch!==sessionEpoch||uid!==studioClaims(token)?.sub)throw Error('Sessione cambiata.');
+ let reg=await navigator.serviceWorker.getRegistration('/');
+ if(reg&&!studioPushOwn(reg))throw Error('Un altro servizio web è già registrato. Nessuna modifica effettuata.');
+ if(!reg)reg=await navigator.serviceWorker.register('/studio-push-sw.js',{scope:'/'});
+ reg=await navigator.serviceWorker.ready;
+ if(!studioPushOwn(reg)||epoch!==sessionEpoch||uid!==studioClaims(token)?.sub)throw Error('Servizio push non valido o sessione cambiata.');
+ let sub=await reg.pushManager.getSubscription();let created=false;
+ if(!sub){sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:studioPushKey(studioPushInfo.public_key)});created=true}
+ try{const json=sub.toJSON();studioPushInfo=await studioPushAPI('subscribe',{endpoint:json.endpoint,keys:json.keys,events});if(!studioPushInfo?.subscribed)throw Error('Registrazione non confermata dal server.');render();message('Dispositivo registrato. La consegna può essere verificata con una notifica di prova.')}
+ catch(e){if(created&&epoch===sessionEpoch&&uid===studioClaims(token)?.sub)try{await sub.unsubscribe()}catch{}throw e}
+}
+async function studioDisablePush(){
+ const sub=await studioPushSubscription();if(!sub){studioPushInfo=null;render();return;}
+ const result=await studioPushAPI('unsubscribe',{endpoint:sub.endpoint});
+ await sub.unsubscribe();studioPushInfo=result;render();message('Notifiche push disattivate su questo dispositivo.');
+}
+async function studioTestPush(){
+ const sub=await studioPushSubscription();if(!sub)throw Error('Dispositivo non registrato.');
+ studioPushInfo=await studioPushAPI('test',{endpoint:sub.endpoint});render();message('Prova messa in coda. La ricezione sul telefono non è ancora confermata.');
+}
+async function studioPushAfterLogout(epoch){
+ try{const sub=await studioPushSubscription();if(sub&&epoch===sessionEpoch&&!token)await sub.unsubscribe()}catch{}
+}
+function studioPushPanel(){
+ const p=el('section',undefined,'studio-push-settings');p.append(el('h3','Notifiche sul telefono'));
+ if(!studioPushSupported()){p.append(info('Per le notifiche su iPhone aggiungi Studio alla schermata Home e aprilo da lì. È necessario un browser compatibile.'));return p;}
+ if(studioPushInfo?.ready!==true){p.append(info('Consegna push non ancora attiva o servizio non disponibile. Il centro notifiche interno resta utilizzabile.'),button('Verifica disponibilità push',()=>void loadStudioPush()));return p;}
+ if(Notification.permission==='denied'){p.append(info('Notifiche bloccate dal dispositivo. Controlla le impostazioni del browser o di iPhone.'));if(studioPushInfo.subscribed)p.append(button('Disattiva dispositivo',()=>task(studioDisablePush)));return p;}
+ const form=el('fieldset');form.append(el('legend','Quali aggiornamenti vuoi ricevere?'));
+ const selected=new Set(studioPushInfo.events||['lead','application']);
+ for(const [key,label] of Object.entries(studioPushEvents)){const l=el('label',undefined,'check'),input=el('input');input.type='checkbox';input.value=key;input.checked=selected.has(key);l.append(input,document.createTextNode(label));form.append(l)}
+ p.append(form,button(studioPushInfo.subscribed?'Salva preferenze':'Attiva notifiche push',()=>task(async()=>{const events=[...form.querySelectorAll('input:checked')].map(x=>x.value);if(!events.length)throw Error('Seleziona almeno un tipo di notifica.');await studioEnablePush(events)}),'primary'));
+ if(studioPushInfo.subscribed){
+  p.append(button('Invia notifica di prova',()=>task(studioTestPush)),button('Disattiva dispositivo',()=>task(studioDisablePush)));
+  if(studioPushInfo.test_pending)p.append(info('Prova in attesa di consegna.'));
+  if(studioPushInfo.last_sent_at)p.append(info('Ultimo invio accettato dal servizio push: '+dt(studioPushInfo.last_sent_at)));
+ }
+ p.append(info('A schermo bloccato non vengono mostrati nomi, email o informazioni personali.'));
+ return p;
+}
+
 function studioNoticesPanel(){
  const p=panel('Da gestire');p.append(info('Aggiornamento automatico ogni 30 secondi con Studio aperto. Le notifiche non lette valgono per questa sessione.'));
  if(studioNoticeUpdated)p.append(info('Ultimo controllo: '+dt(studioNoticeUpdated)));
@@ -151,10 +217,10 @@ function studioNoticesPanel(){
  const rows=studioNoticeRows(studioNoticeSnapshot);
  p.append(button('Segna tutte come lette',()=>{for(const r of rows)studioNoticeRead.add(r.key);render()}));
  list(p,rows,r=>{const a=item(r.title,studioNoticeRead.has(r.key)?'Letta':'Nuova',r.detail+' · '+dt(r.created));a.append(button('Apri richiesta',()=>openStudioNotice(r),'primary'));return a});
- p.append(info('Le notifiche push a Studio chiuso non sono ancora attive.'));
+ p.append(studioPushPanel());
  return p;
 }
-$('studioBell').onclick=()=>{if(busy||!data)return;tab='notifications';issued=null;message('');render();void pollStudioNotices()};
+$('studioBell').onclick=()=>{if(busy||!data)return;tab='notifications';issued=null;message('');render();void pollStudioNotices();void loadStudioPush()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void pollStudioNotices()});
 
 $('refresh').onclick=()=>task(refresh);
