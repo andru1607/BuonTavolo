@@ -9,7 +9,7 @@ assert.equal(JSON.stringify(rows.map(x=>x.key)),JSON.stringify(['lead:one','appl
 assert.match(app,/setInterval\(\(\)=>void pollStudioNotices\(\),30000\)/);
 assert.match(app,/document.visibilityState!=='visible'/);
 assert.match(app,/epoch!==sessionEpoch\|\|uid!==studioClaims\(token\)\?\.sub/);
-assert.match(app,/function reset\(\)\{stopStudioNotices\(\)/);
+assert.match(app,/function reset\(\)\{[^\n]*forgetSession\(\);stopStudioNotices\(\)/);
 assert.match(app,/tab==='notifications'/);
 assert.match(html,/id="studioBell"/);
 assert.match(business,/id="business-lead-form" class="stack" hidden/);
