@@ -52,8 +52,10 @@
         if(request.status===429)throw Error('Troppe richieste. Riprova in un altro momento.');
         throw Error('Invio non disponibile. Nessuna attivazione o pagamento è stato effettuato.');
       }
+      const result=await request.json();
+      if(request.status!==202||result?.status!=='received')throw Error('Non è stato possibile confermare la richiesta. Riprova.');
       form.reset();
-      message.textContent='Richiesta inviata. Non hai acquistato un abbonamento e non ti verrà addebitato nulla.';
+      message.textContent='Richiesta ricevuta. Verificheremo il locale e ti ricontatteremo. Nessun costo o impegno.';
     }catch(error){message.textContent=error.message||'Impossibile inviare la richiesta.';}
     finally{pending=false;button.disabled=false;window.GoodDinerCaptcha?.resetFor(form);}
   });
