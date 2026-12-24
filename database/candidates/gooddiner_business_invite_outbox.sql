@@ -13,6 +13,7 @@ create table gd_studio_private.business_invite_mail(
  kind text not null check(kind in ('received','invite')),
  state text not null default 'pending' check(state in ('pending','leased','accepted','failed','uncertain','expired')),
  code_secret_id uuid,
+ verification_note text check(verification_note is null or char_length(verification_note) between 10 and 500),
  created_at timestamptz not null default clock_timestamp(),
  expires_at timestamptz not null default (now()+interval '7 days'),
  claimed_at timestamptz, lease_id uuid, lease_until timestamptz, finished_at timestamptz,
@@ -80,7 +81,7 @@ begin
  if exists(select 1 from gd_studio_private.business_invite_mail where lead_id=lid and kind='invite') then raise exception 'INVITE_ALREADY_QUEUED';end if;
  code:=gd_private.create_signup_invite('merchant','Studio:'||uid::text,168);
  secret_id:=vault.create_secret(code,'gd_business_invite_'||lid::text,'One-use merchant invite mail, delete after delivery');
- insert into gd_studio_private.business_invite_mail(lead_id,kind,code_secret_id,expires_at) values(lid,'invite',secret_id,now()+interval '7 days');
+ insert into gd_studio_private.business_invite_mail(lead_id,kind,code_secret_id,expires_at,verification_note) values(lid,'invite',secret_id,now()+interval '7 days',note);
  insert into gd_studio_private.audit(actor,action,target) values(uid,'business_invite_approve',lid::text);
  return jsonb_build_object('queued',true);
 end $$;

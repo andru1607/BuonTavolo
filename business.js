@@ -15,7 +15,7 @@
   const active=cfg.businessLeadIntakeEnabled===true
     &&approvedPrivacy
     &&Boolean(String(cfg.turnstileSiteKey||'').trim())
-    &&String(cfg.supabaseUrl||'')==='https://ixczkhmvbjszgmlqznlk.supabase.co'
+    &&(String(cfg.supabaseUrl||'')==='https://ixczkhmvbjszgmlqznlk.supabase.co'&&location.origin==='https://www.gooddiner.it'||cfg.businessLeadQaPreview===true&&String(cfg.supabaseUrl||'')==='https://mjyrzssdsxojbbahaome.supabase.co'&&/^gooddiner(?:-qa)?-[a-z0-9][a-z0-9-]*-alexs-projects-6caacd12\.vercel\.app$/.test(location.hostname))
     &&String(cfg.supabasePublishableKey||'').startsWith('sb_publishable_');
   if(!active||!form||!disabled)return;
   privacyLink.href=url;

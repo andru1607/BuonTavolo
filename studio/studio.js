@@ -6,7 +6,7 @@ const SESSION_KEY='gd-studio-session-v1';
 const STUDIO_MFA_REQUIRED=false;
 let sessionEpoch=0,mfaAttempt=null;
 let token=null,refreshToken=null,expiresAt=0,remember=false,refreshing=null,data=null,tab='home',tool='restaurants',busy=false,decision=null,issued=null,billingLab=null,financeData=null,financeDays=30;let emailDrafts=null;let editionRows=null,editionEdit=null,editionJPEG=null,editionLoad=0;
-let studioPushInfo=null,studioPushChecking=false;
+let studioPushInfo=null,studioPushChecking=false,studioInviteInfo=null,studioLeadContact=null,studioInviteLoading=false;
 let studioNoticeSnapshot=null,studioNoticeRead=new Set(),studioNoticeTimer=null,studioNoticeLoading=false,studioNoticeUpdated=0,studioNoticeStale=false,studioNoticeFocus=null;
 const labels={notifications:'Notifiche',home:'Panoramica',requests:'Richieste ristoratori',invites:'Inviti ristoratori',tools:'Strumenti'};
 const statuses={pending:'In attesa',approved:'Approvata',rejected:'Rifiutata',active:'Attivo',used:'Utilizzato',expired:'Scaduto / revocato',trialing:'In prova',suspended:'Sospeso',received:'Ricevuta',in_review:'In esame',resolved:'Risolta',accepted:'Accolta'};
@@ -111,7 +111,7 @@ function updateStudioBell(){
  $('studioBell').setAttribute('aria-label','Notifiche, '+count+' non lette');$('studioBell').setAttribute('aria-pressed',String(tab==='notifications'));
 }
 function stopStudioNotices(){
- if(studioNoticeTimer!==null)clearInterval(studioNoticeTimer);studioNoticeTimer=null;studioNoticeLoading=false;studioNoticeSnapshot=null;studioNoticeRead.clear();studioPushInfo=null;studioPushChecking=false;studioNoticeUpdated=0;studioNoticeStale=false;studioNoticeFocus=null;
+ if(studioNoticeTimer!==null)clearInterval(studioNoticeTimer);studioNoticeTimer=null;studioNoticeLoading=false;studioNoticeSnapshot=null;studioNoticeRead.clear();studioPushInfo=null;studioPushChecking=false;studioInviteInfo=null;studioLeadContact=null;studioInviteLoading=false;studioNoticeUpdated=0;studioNoticeStale=false;studioNoticeFocus=null;
  updateStudioBell();
 }
 function startStudioNotices(){
@@ -139,7 +139,7 @@ function openStudioNotice(row){
   if(epoch!==sessionEpoch||uid!==studioClaims(token)?.sub||!data)return;
   data=fresh;syncStudioNotices(fresh);studioNoticeRead.add(row.key);
   tab=row.target;tool=row.kind==='privacy'?'privacy':row.kind==='dispute'?'disputes':tool;
-  studioNoticeFocus=row.id;render();
+  studioNoticeFocus=row.id;if(tab==='requests')await loadStudioInvites(false);render();
   const target=[...$('view').querySelectorAll('[data-notice-id]')].find(x=>x.dataset.noticeId===row.id);
   if(target){target.scrollIntoView({block:'center'});target.focus({preventScroll:true});}
   else message('La richiesta non è più presente nell’elenco recente.');
@@ -210,6 +210,30 @@ function studioPushPanel(){
  return p;
 }
 
+
+const studioInviteAPI=(action,payload={})=>api('/rest/v1/rpc/gooddiner_studio_business_invite',{p_action:action,p_payload:payload});
+async function loadStudioInvites(draw=true){
+ if(!data||!token||studioInviteLoading)return;
+ const epoch=sessionEpoch,uid=studioClaims(token)?.sub;studioInviteLoading=true;
+ try{const result=await studioInviteAPI('status');if(epoch===sessionEpoch&&uid===studioClaims(token)?.sub&&data)studioInviteInfo=result}
+ catch{if(epoch===sessionEpoch&&uid===studioClaims(token)?.sub&&data)studioInviteInfo={ready:false,requests:[]}}
+ finally{if(epoch===sessionEpoch){studioInviteLoading=false;if(draw&&tab==='requests'&&!busy)render()}}
+}
+function studioInviteItem(x){
+ const a=item(x.restaurant_name,x.status==='new'?'Nuova':x.status,x.city+' · '+dt(x.created_at));a.dataset.noticeId=x.id;a.tabIndex=-1;
+ const states=(studioInviteInfo?.requests||[]).filter(r=>r.lead_id===x.id);
+ const invite=states.find(r=>r.kind==='invite'),received=states.find(r=>r.kind==='received');
+ const labels={pending:'In coda',leased:'In elaborazione',accepted:'Accettata dal server email',failed:'Invio fallito',uncertain:'Esito da verificare',expired:'Scaduta'};
+ if(received)a.append(info('Conferma richiesta: '+(labels[received.state]||received.state)));
+ if(invite)a.append(info('Email di invito: '+(labels[invite.state]||invite.state)));
+ if(studioLeadContact?.id===x.id)a.append(info('Contatto dichiarato: '+studioLeadContact.email));
+ if(studioInviteInfo?.ready===true){
+  a.append(button('Mostra email del contatto',()=>task(async()=>{const r=await studioInviteAPI('contact',{id:x.id});studioLeadContact={id:x.id,email:String(r.email||'')};render()})));
+  if(x.status==='new'&&!invite)a.append(button('Verifica e approva invito',()=>modal('business_invite_approve',x,true,'Approva richiesta di invito',true),'primary'));
+ }
+ return a;
+}
+
 function studioNoticesPanel(){
  const p=panel('Da gestire');p.append(info('Aggiornamento automatico ogni 30 secondi con Studio aperto. Le notifiche non lette valgono per questa sessione.'));
  if(studioNoticeUpdated)p.append(info('Ultimo controllo: '+dt(studioNoticeUpdated)));
@@ -224,7 +248,7 @@ $('studioBell').onclick=()=>{if(busy||!data)return;tab='notifications';issued=nu
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void pollStudioNotices()});
 
 $('refresh').onclick=()=>task(refresh);
-$('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b||busy)return;tab=b.dataset.tab;issued=null;message('');render()};
+$('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b||busy)return;tab=b.dataset.tab;issued=null;studioLeadContact=null;message('');render();if(tab==='requests')void loadStudioInvites()};
 function button(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclick=fn;return b}
 function panel(title){const p=el('section',undefined,'panel');p.append(el('h2',title));return p}
 function info(text){return el('p',text,'muted')}
@@ -233,7 +257,7 @@ function actions(a,...bs){const r=el('div',undefined,'actions');r.append(...bs);
 function list(p,arr,renderItem){if(!arr.length)p.append(info('Nessun elemento disponibile.'));else arr.forEach(x=>p.append(renderItem(x)))}
 function modal(action,x,accept,title,proof=false){decision={action,id:x.id,accept};$('modalTitle').textContent=title;$('modalInfo').textContent='La decisione sarà registrata. Non inserire documenti, segreti o dati personali nella motivazione.';$('note').value='';$('proof').checked=false;$('proof').required=proof;$('proofwrap').hidden=!proof;const isLicense=action==='license_set';$('statuswrap').hidden=!isLicense;$('datewrap').hidden=!isLicense;$('until').value='';$('modal').showModal()}
 $('cancel').onclick=()=>$('modal').close();
-$('decisionform').onsubmit=e=>{e.preventDefault();if(!decision)return;const d=decision,p={id:d.id,decision:d.accept,note:$('note').value.trim()};if(d.action==='license_set'){p.status=$('licenseStatus').value;p.until=$('until').value?new Date($('until').value+'T23:59:59').toISOString():null}task(async()=>{await rpc(d.action,p);$('modal').close();decision=null;$('note').value='';await refresh();message('Operazione registrata.')})};
+$('decisionform').onsubmit=e=>{e.preventDefault();if(!decision)return;const d=decision,p={id:d.id,decision:d.accept,note:$('note').value.trim()};if(d.action==='license_set'){p.status=$('licenseStatus').value;p.until=$('until').value?new Date($('until').value+'T23:59:59').toISOString():null}task(async()=>{if(d.action==='business_invite_approve'){const queued=await studioInviteAPI('approve',{id:d.id,verified:$('proof').checked,note:p.note});if(queued?.queued!==true)throw Error('Invito non confermato dal server.');}else await rpc(d.action,p);$('modal').close();decision=null;$('note').value='';if(d.action==='business_invite_approve')await loadStudioInvites(false);await refresh();message(d.action==='business_invite_approve'?'Invito approvato e messo in coda. La consegna email deve ancora essere confermata.':'Operazione registrata.')})};
 function search(p,arr,fn){const input=el('input');input.placeholder='Cerca nome, città o stato';input.setAttribute('aria-label','Cerca');const holder=el('div');const draw=()=>{holder.replaceChildren();const q=input.value.toLowerCase().trim();list(holder,arr.filter(x=>JSON.stringify(x).toLowerCase().includes(q)),fn)};input.oninput=draw;p.append(input,holder);draw()}
 async function billingCall(action,id,options={}){const result=await api('/functions/v1/gooddiner-billing-test',{action,...(id?{id}:{}),...options});if(result.error)throw Error(result.error);return result}
 function openStripeTest(url,host){const u=new URL(url);if(u.protocol!=='https:'||u.hostname!==host)throw Error('Destinazione Stripe non valida.');location.assign(u.href)}
@@ -279,7 +303,7 @@ for(const x of emailDrafts?.drafts||[]){const a=item(x.subject,'Bozza',dt(x.crea
 function render(){if(!data)return;updateStudioBell();const v=$('view');v.replaceChildren();$('title').textContent=labels[tab];$('updated').textContent='Dati dal database • '+dt(new Date());document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')});
 if(tab==='notifications'){v.append(studioNoticesPanel());return}
 if(tab==='home'){const g=el('div',undefined,'grid'),metrics=[['Clienti','customers'],['Ristoratori','merchants'],['Locali','restaurants'],['Richieste in attesa','pending'],['Visite registrate','visits'],['Recensioni','reviews'],['Inviti attivi','invites'],['Nuovi account · 7 gg','new7']];metrics.forEach(([label,k])=>{const c=el('div',undefined,'metric');c.append(el('span',label),el('strong',String(data.stats[k]??'—')));g.append(c)});v.append(g);const bookingPanel=panel('Prenotazioni GoodDiner');if(data.bookingStats){const bg=el('div',undefined,'grid');for(const [label,key] of [['Richieste totali','total'],['In attesa','pending'],['Confermate future','confirmed'],['Completate','completed'],['Mancate presentazioni','no_show'],['Con buono sconto','discounted'],['Coperti confermati futuri','covers'],['Locali configurati','venues']]){const c=el('div',undefined,'metric');c.append(el('span',label),el('strong',String(data.bookingStats[key]??'—')));bg.append(c)}bookingPanel.append(bg)}else bookingPanel.append(info('Statistiche prenotazioni non disponibili. Premi Aggiorna.'));v.append(bookingPanel);v.append(financePanel());v.append(billingPanel());const chart=panel('Attività · ultimi 14 giorni'), bars=el('div',undefined,'chart'),max=Math.max(1,...data.trend.flatMap(x=>[x.accounts,x.visits]));data.trend.forEach(x=>{const b=el('div',undefined,'bar');b.title=x.day+': '+x.accounts+' account, '+x.visits+' visite';for(const n of [x.accounts,x.visits]){const i=el('i');i.style.height=(n/max*100)+'%';b.append(i)}bars.append(b)});chart.append(info('Verde scuro: nuovi account · verde chiaro: visite'),bars,info(data.trend[0]?.day+' – '+data.trend.at(-1)?.day));v.append(chart);const t=panel('Da gestire');t.append(info(data.stats.pending+' richieste · '+data.stats.disputes+' contestazioni · '+data.stats.privacy+' richieste privacy'),button('Apri richieste',()=>{tab='requests';render()},'primary'));v.append(t);return}
-if(tab==='requests'){const leads=panel('Richieste di invito');leads.append(info('Richieste commerciali senza account: la verifica e l’invito sono separati dall’attivazione del locale.'));search(leads,data.leads||[],x=>{const a=item(x.restaurant_name,x.status==='new'?'Nuova':x.status,x.city+' · '+dt(x.created_at));a.dataset.noticeId=x.id;a.tabIndex=-1;return a});v.append(leads);const p=panel('Domande di attivazione');p.append(info('Verifica l’identità e la titolarità del locale prima di approvare. L’email confermata da sola non è sufficiente.'));search(p,data.applications,x=>{const a=item(x.restaurant_name,x.status,x.city+' · '+dt(x.created_at)+' · email '+(x.email_verified?'confermata':'non confermata'));a.dataset.noticeId=x.id;a.tabIndex=-1;if(x.status==='pending'){const approve=button('Approva',()=>modal('application_decide',x,true,'Approva ristoratore',true),'primary');approve.disabled=!x.email_verified;actions(a,approve,button('Rifiuta',()=>modal('application_decide',x,false,'Rifiuta richiesta'),'danger'))}return a});v.append(p);return}
+if(tab==='requests'){const leads=panel('Richieste di invito');leads.append(info('Richieste commerciali senza account: la verifica e l’invito sono separati dall’attivazione del locale.'));if(studioInviteInfo?.ready!==true)leads.append(info('L’approvazione automatica e la consegna email sono ancora disabilitate.'));leads.append(button('Aggiorna stato inviti',()=>task(async()=>{await loadStudioInvites(false);await refresh()})));search(leads,data.leads||[],studioInviteItem);v.append(leads);const p=panel('Domande di attivazione');p.append(info('Verifica l’identità e la titolarità del locale prima di approvare. L’email confermata da sola non è sufficiente.'));search(p,data.applications,x=>{const a=item(x.restaurant_name,x.status,x.city+' · '+dt(x.created_at)+' · email '+(x.email_verified?'confermata':'non confermata'));a.dataset.noticeId=x.id;a.tabIndex=-1;if(x.status==='pending'){const approve=button('Approva',()=>modal('application_decide',x,true,'Approva ristoratore',true),'primary');approve.disabled=!x.email_verified;actions(a,approve,button('Rifiuta',()=>modal('application_decide',x,false,'Rifiuta richiesta'),'danger'))}return a});v.append(p);return}
 if(tab==='invites'){const p=panel('Nuovo invito monouso');p.append(info('Il codice è mostrato una sola volta. Invia al ristoratore tramite un canale privato.'));const select=el('select');for(const [n,l] of [[24,'24 ore'],[72,'3 giorni'],[168,'7 giorni']]){const o=el('option',l);o.value=n;select.append(o)}select.value='168';p.append(select,button('Genera codice',()=>task(async()=>{const r=await rpc('invite_create',{hours:Number(select.value)});issued=r.code;await refresh()}),'primary'));if(issued){p.append(el('p','Codice appena creato'),el('code',issued,'code'),button('Copia codice',()=>navigator.clipboard.writeText(issued).then(()=>message('Codice copiato.')).catch(()=>message('Seleziona e copia il codice manualmente.'))))}v.append(p);const h=panel('Storico inviti');list(h,data.invites,x=>{const a=item('Invito '+x.id.slice(0,8),x.status,'Creato '+dt(x.created_at)+' · scade '+dt(x.expires_at));if(x.status==='active')a.append(button('Revoca',()=>{if(confirm('Revocare questo invito?'))task(async()=>{await rpc('invite_revoke',{id:x.id});issued=null;await refresh()})},'danger'));return a});v.append(h);return}
 const tabs=el('div',undefined,'tabs');for(const [key,label] of Object.entries({restaurants:'Locali',disputes:'Contestazioni',privacy:'Privacy',leads:'Contatti',editions:'DinerPass',email:'Email',audit:'Registro'})){const b=button(label,()=>{tool=key;render()},tool===key?'active':'');tabs.append(b)}v.append(tabs);if(tool==='editions'){v.append(editionsPanel());return;}if(tool==='email'){v.append(emailCampaignPanel());return;}const p=panel({restaurants:'Ristoranti e licenze',disputes:'Contestazioni clienti',privacy:'Richieste privacy',leads:'Contatti commerciali',audit:'Registro attività'}[tool]);search(p,data[tool],x=>{if(tool==='restaurants'){const a=item(x.name,x.license_status,x.city+' · scadenza '+dt(x.active_until));a.append(button('Gestisci licenza',()=>modal('license_set',x,null,'Modifica licenza')));return a}if(tool==='disputes'){const a=item('Contestazione '+x.id.slice(0,8),x.status,dt(x.created_at)+' · '+x.reason);a.dataset.noticeId=x.id;a.tabIndex=-1;if(x.status==='pending')actions(a,button('Accogli',()=>modal('dispute_decide',x,true,'Accogli contestazione')),button('Respingi',()=>modal('dispute_decide',x,false,'Respingi contestazione')));return a}if(tool==='privacy'){const a=item(x.request_kind,x.status,dt(x.created_at));a.dataset.noticeId=x.id;a.tabIndex=-1;a.append(info('Consultazione e presa in carico: esegui la richiesta tramite la procedura privacy prima di chiuderla.'));if(['received','in_review'].includes(x.status))actions(a,button('Segna risolta',()=>modal('privacy_close',x,true,'Conferma richiesta già eseguita')),button('Rifiuta',()=>modal('privacy_close',x,false,'Rifiuta richiesta privacy')));return a}if(tool==='leads')return item(x.restaurant_name,x.status,x.city+' · '+dt(x.created_at));return item(x.action,'Registrato',dt(x.created_at)+(x.target?' · '+x.target:''))});v.append(p,info('Elenchi recenti: fino a 200 richieste, inviti e locali; fino a 100 per gli altri strumenti. Le statistiche sono totali.'))}
 

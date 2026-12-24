@@ -41,9 +41,13 @@ assert.match(edge,/https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/sitever
 assert.match(edge,/verdict\?\.success!==true/);
 assert.match(edge,/verdict\?\.hostname!==new URL\(origin\)\.hostname/);
 assert.match(edge,/SUPABASE_SECRET_KEYS/);
-assert.match(edge,/\.eq\('source_hash',hash\)/);
-assert.match(edge,/\(count\?\?0\)>=3/);
-assert.match(edge,/error\.code!=='23505'/);
+assert.match(edge,/GOODDINER_BUSINESS_INVITES_ENABLED/);
+assert.match(edge,/admin\.rpc\('gooddiner_business_invite_receive'/);
+assert.match(edge,/data==='rate_limited'/);
+const inviteSql=read('database/candidates/gooddiner_business_invite_outbox.sql');
+assert.match(inviteSql,/pg_advisory_xact_lock/);
+assert.match(inviteSql,/source_hash=p_hash and created_at>=now\(\)-interval '24 hours'\)>=3/);
+assert.match(inviteSql,/on conflict do nothing returning id into lid/);
 assert.match(schema,/revoke all on public\.business_pilot_leads from public,anon,authenticated/);
 assert.match(schema,/alter table public\.business_pilot_leads enable row level security/);
 assert.match(schema,/delete_after timestamptz not null default/);
