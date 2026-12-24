@@ -19,3 +19,10 @@ assert.match(app,/studioPushInfo\?\.ready/);
 assert.match(app,/studioPushAfterLogout\(sessionEpoch\)/);
 assert.match(read('studio/vercel.json'),/worker-src 'self'/);
 console.log('PASS isolated Studio push candidate: fail closed, session binding, worker-only claims, generic notification content');
+
+// Execute the actual endpoint predicate after stripping its TypeScript annotation.
+const allowedLine=worker.split('\n').find(x=>x.startsWith('const allowed='));
+const allow=require('node:vm').runInNewContext(allowedLine.replace('(s:string)','(s)')+';allowed',{URL});
+for(const endpoint of ['https://web.push.apple.com/path','https://abc-123.push.apple.com/path','https://fcm.googleapis.com/fcm/send/fixture','https://updates.push.services.mozilla.com/wpush/v2/fixture'])assert.equal(allow(endpoint),true,endpoint);
+for(const endpoint of ['https://web.push.apple.com.evil.example/path','http://web.push.apple.com/path','https://web.push.apple.com:444/path','https://user@web.push.apple.com/path','https://web.push.apple.com/path#bad','https://localhost/path'])assert.equal(allow(endpoint),false,endpoint);
+console.log('PASS actual push endpoint allowlist, including Apple and Google');
