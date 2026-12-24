@@ -76,6 +76,9 @@ Deno.serve(async req=>{
     if(verdict?.hostname!==new URL(origin).hostname){
       return answer(403,{error:'Verifica non valida per questo sito.'},true);
     }
+    if(verdict?.action!=='business-lead'){
+      return answer(403,{error:'Verifica non valida per questo modulo.'},true);
+    }
 
     const hashBytes=await crypto.subtle.digest('SHA-256',
       new TextEncoder().encode(salt+':'+clientIp));

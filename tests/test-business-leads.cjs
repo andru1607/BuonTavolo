@@ -54,3 +54,9 @@ assert.match(schema,/delete_after timestamptz not null default/);
 assert.match(conf,/verify_jwt = false/);
 assert.ok(!client.includes('SUPABASE_SECRET_KEYS'),'server key must not reach browser');
 console.log('PASS: honest mobile sales page and fail-closed CAPTCHA-protected lead intake');
+
+assert.match(html,/data-gd-captcha="business-lead"/);
+assert.match(read('turnstile.js'),/action: String\(slot.dataset.gdCaptcha/);
+assert.match(edge,/verdict\?\.action!=='business-lead'/);
+assert.ok(edge.indexOf("verdict?.action!=='business-lead'")<edge.indexOf("admin.rpc('gooddiner_business_invite_receive'"));
+console.log('PASS business CAPTCHA token action must match the intended form');
