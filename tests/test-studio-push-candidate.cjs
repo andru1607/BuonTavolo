@@ -46,3 +46,19 @@ assert.match(disabledPanel,/Disattiva dispositivo/);
  }
  console.log('PASS push revocation during outage and session change');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Execute the actual service worker with isolated notification and window fixtures.
+(async()=>{
+ const handlers={},notices=[],opened=[],navigated=[];let focused=0,closed=0,wait;
+ const self={location:{origin:'https://studio.example.invalid'},addEventListener:(n,f)=>handlers[n]=f,registration:{showNotification:async(title,options)=>notices.push({title,options})},clients:{matchAll:async()=>[{url:'https://other.invalid/',navigate:()=>{throw Error('foreign client')},focus(){}},{url:'https://studio.example.invalid/',navigate:async url=>navigated.push(url),focus:async()=>focused++}],openWindow:async url=>opened.push(url)}};
+ require('node:vm').runInNewContext(sw,{self,URL});
+ const push=async payload=>{wait=null;handlers.push({data:{json:()=>payload},waitUntil:p=>{wait=p}});await wait};
+ await push({type:'unknown'});assert.equal(notices.length,0);
+ await push({type:'studio-activity',name:'PRIVATE_FIXTURE',email:'qa@example.invalid',route:'https://other.invalid/'});
+ assert.equal(notices.length,1);assert.doesNotMatch(JSON.stringify(notices[0]),/PRIVATE_FIXTURE|qa@example.invalid|other.invalid/);
+ await push({type:'studio-test'});assert.match(notices[1].options.body,/prova/);
+ handlers.notificationclick({notification:{close:()=>closed++,data:{route:'https://other.invalid/'}},waitUntil:p=>{wait=p}});await wait;
+ assert.equal(closed,1);assert.equal(focused,1);assert.deepEqual(navigated,['https://studio.example.invalid/?gd_studio_notices=1']);assert.equal(opened.length,0);
+ self.clients.matchAll=async()=>[];handlers.notificationclick({notification:{close(){}},waitUntil:p=>{wait=p}});await wait;assert.deepEqual(opened,['https://studio.example.invalid/?gd_studio_notices=1']);
+ console.log('PASS actual Studio service worker: generic payload and fixed same-origin click route');
+})().catch(e=>{console.error(e);process.exitCode=1});

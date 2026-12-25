@@ -37,7 +37,12 @@
       return;
     }
     let token;
-    try{token=window.GoodDinerCaptcha?.token(form,true);}
+    try{
+      const captcha=window.GoodDinerCaptcha;
+      if(typeof captcha?.take!=='function')throw Error('Verifica anti-bot non disponibile. Riapri il modulo.');
+      token=captcha.take(form,true);
+      if(typeof token!=='string'||!token)throw Error('Completa la verifica anti-bot prima di proseguire.');
+    }
     catch(error){message.textContent=error.message;return;}
     const button=form.querySelector('button[type="submit"]');
     pending=true;

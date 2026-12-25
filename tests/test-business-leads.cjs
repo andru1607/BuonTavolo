@@ -32,7 +32,7 @@ assert.match(html,/name="contactConsent"/);
 assert.match(css,/@media\(max-width:430px\)/);
 assert.match(client,/businessLeadIntakeEnabled===true/);
 assert.match(client,/approvedPrivacy/);
-assert.match(client,/GoodDinerCaptcha\?\.token\(form,true\)/);
+assert.match(client,/captcha.take\(form,true\)/);
 assert.match(client,/functions\/v1\/business-pilot-lead/);
 assert.match(edge,/GOODDINER_CANONICAL_ORIGIN/);
 assert.match(edge,/GOODDINER_LEAD_TURNSTILE_SECRET/);
@@ -60,3 +60,21 @@ assert.match(read('turnstile.js'),/action: String\(slot.dataset.gdCaptcha/);
 assert.match(edge,/verdict\?\.action!=='business-lead'/);
 assert.ok(edge.indexOf("verdict?.action!=='business-lead'")<edge.indexOf("admin.rpc('gooddiner_business_invite_receive'"));
 console.log('PASS business CAPTCHA token action must match the intended form');
+
+// Exercise the real browser adapter with synthetic fields and an intercepted fetch.
+(async()=>{
+ const vm=require('node:vm');
+ for(const mode of ['missing','empty','valid','disabled']){
+  let handler,requests=0,takes=0;const message={textContent:''},privacy={href:''},button={disabled:false},form={hidden:true,elements:{restaurant:{value:'Fixture locale'},city:{value:'QA'},email:{value:'qa@example.invalid'},contactConsent:{checked:true}},querySelector:()=>button,addEventListener:(n,fn)=>{handler=fn},reset(){}},disabled={hidden:false};
+  const captcha=mode==='missing'?undefined:{mount(){},take(){takes++;return mode==='empty'?'':'fixture-token'},resetFor(){}};
+  const ctx={URL,location:{origin:'https://www.gooddiner.it',hostname:'www.gooddiner.it'},window:{GOODDINER_PUBLIC_CONFIG:{businessLeadIntakeEnabled:mode!=='disabled',businessPrivacyUrl:'https://www.gooddiner.it/fixture-privacy',turnstileSiteKey:'fixture',supabaseUrl:'https://ixczkhmvbjszgmlqznlk.supabase.co',supabasePublishableKey:'sb_publishable_fixture'},GoodDinerCaptcha:captcha},document:{getElementById:id=>({'business-lead-form':form,'lead-disabled':disabled,'business-lead-message':message,'business-privacy-link':privacy})[id]},fetch:async()=>{requests++;return {ok:true,status:202,json:async()=>({status:'received'})}}};
+  vm.runInNewContext(client,ctx);
+  if(mode==='disabled'){assert.equal(handler,undefined);assert.equal(form.hidden,true);continue;}
+  await handler({preventDefault(){}});
+  assert.equal(requests,mode==='valid'?1:0);
+  assert.equal(takes,mode==='missing'?0:1);
+  if(mode==='valid')assert.match(message.textContent,/Richiesta ricevuta/);
+  else assert.match(message.textContent,/verifica anti-bot/i);
+ }
+ console.log('PASS actual Business submit: no request without a single-use CAPTCHA');
+})().catch(e=>{console.error(e);process.exitCode=1});
