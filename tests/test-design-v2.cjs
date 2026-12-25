@@ -32,8 +32,11 @@ assert.match(demoCss,/\.v73-app \.mobile-bottom/);
 assert.match(demoCss,/\.v73-app \.sidebar/);
 assert.match(app,/const navIcons=\{merchant:'store',pass:'scan',bookings:merchant\?'calendar':'search',visits:'clock',reviews:'star',profile:'user'\}/);
 assert.match(app,/\$\{navIcon\(s\)\}<span>\$\{label\}<\/span>/);
-assert.match(app,/<h1>Il rispetto<br><em>è reciproco\.<\/em><\/h1>/);
-assert.match(app,/prenota dove disponibile e registra le tue visite con il DinerPass personale/);
+// Guest welcome is intentionally distinct from the indexable product guide.
+assert.match(app,/<h1 id="gd-entry-title">Benvenuto<span>\.<\/span><\/h1>/);
+assert.match(app,/<p class="gd-entry-slogan">Il rispetto è reciproco\.<\/p>/);
+assert.match(home,/prenota dove disponibile e registra le visite con il DinerPass personale/);
+assert.match(read("scopri.html"),/prenota un tavolo dove disponibile/);
 assert.match(app,/Le valutazioni personali non sono attive durante il pilota/);
 const cacheVersion=sw.match(/const CACHE='gooddiner-real-v(\d+)(?:-[a-z0-9-]+)?'/);assert.ok(cacheVersion&&Number(cacheVersion[1])>=106,'production cache version must not regress');
 assert.match(sw,/'\/design-v2\.css'/);

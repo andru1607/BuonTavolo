@@ -1,0 +1,7 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {run,settings}=require('../scripts/qa-business-invite-email-once.cjs');
+const id='00000000-0000-4000-8000-000000000001',email='fixture@example.invalid',env={GD_BUSINESS_INVITE_MAIL_QA_ONCE:id,VERCEL_ENV:'preview',VERCEL_PROJECT_ID:'prj_Em2AcB5QM9DLRHbcI8c8hVf0WVzS',VERCEL_URL:'gooddiner-qa-fixture-alexs-projects-6caacd12.vercel.app',GD_BOOKING_MAIL_QA_DB_URL:'https://mjyrzssdsxojbbahaome.supabase.co',GD_BOOKING_MAIL_QA_DB_KEY:'sb_secret_fixture',GD_BOOKING_MAIL_QA_RECIPIENTS:email,GD_BOOKING_MAIL_SMTP_USER:'fixture',GD_BOOKING_MAIL_SMTP_PASSWORD:'fixture'};
+assert.equal(settings({...env,VERCEL_ENV:'production'},id),null);
+assert.equal(settings(env,'00000000-0000-4000-8000-000000000002'),null);
+(async()=>{let calls=[],sends=0;const out=await run(id,{env,fetchImpl:async(url,opts)=>{calls.push({url,body:JSON.parse(opts.body)});return {ok:true,json:async()=>url.endsWith('qa_once')?{id,kind:'invite',email,lease:'fixture',code:'a'.repeat(32)}:true}},loadMailer:()=>({createTransport:()=>({sendMail:async m=>{sends++;assert.equal(m.to,email);assert.match(m.subject,/TEST/);return {accepted:[email],rejected:[]}},close(){}})})});assert.equal(out,'accepted');assert.equal(sends,1);assert.equal(calls[0].body.p_expected_id,id);assert.equal(calls[1].body.p_result,'accepted');console.log('PASS one-shot QA invite mail: expected fixture, preview and allowlist guards');})().catch(e=>{console.error(e);process.exitCode=1});

@@ -67,3 +67,8 @@ dialog::backdrop{background:#421c397d}
 header :focus-visible{outline-color:#fff}
 @media(max-width:380px){.metric,.item{padding:12px}.itemhead{flex-wrap:wrap}.itemhead .status{max-width:100%}.login{padding:20px}.brand b{font-size:18px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Studio notification center: authenticated session only. */
+.studio-top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;min-width:0}.studio-top-actions button{min-height:44px;font-size:.85rem;padding:10px 12px}.studio-top-actions #studioBell[aria-pressed="true"]{background:#421C39;color:#fff}.studio-top-actions #studioUnread{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:20px;padding:0 5px;background:#E5D6EF;color:#421C39;font-weight:800}.item[data-notice-id]:focus{outline:2px solid #633653;outline-offset:3px}@media(max-width:480px){.top{flex-wrap:wrap;align-items:flex-start}.studio-top-actions{width:100%;justify-content:flex-start}.studio-top-actions button{flex:1}}
+
+.studio-push-settings{margin-top:22px;border-top:1px solid var(--line);padding-top:16px;display:grid;gap:8px}.studio-push-settings h3{margin:0}.studio-push-settings fieldset{margin:0;padding:12px;border:1px solid var(--line);border-radius:14px;min-width:0}.studio-push-settings legend{font-weight:700;color:var(--ink)}.studio-push-settings .check{margin:7px 0;min-height:44px}.studio-push-settings .check input{width:20px;height:20px;flex:none}.studio-push-settings button{width:100%;min-height:44px}

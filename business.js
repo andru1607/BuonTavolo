@@ -15,7 +15,7 @@
   const active=cfg.businessLeadIntakeEnabled===true
     &&approvedPrivacy
     &&Boolean(String(cfg.turnstileSiteKey||'').trim())
-    &&String(cfg.supabaseUrl||'')==='https://ixczkhmvbjszgmlqznlk.supabase.co'
+    &&(String(cfg.supabaseUrl||'')==='https://ixczkhmvbjszgmlqznlk.supabase.co'&&location.origin==='https://www.gooddiner.it'||cfg.businessLeadQaPreview===true&&String(cfg.supabaseUrl||'')==='https://mjyrzssdsxojbbahaome.supabase.co'&&/^gooddiner(?:-qa)?-[a-z0-9][a-z0-9-]*-alexs-projects-6caacd12\.vercel\.app$/.test(location.hostname))
     &&String(cfg.supabasePublishableKey||'').startsWith('sb_publishable_');
   if(!active||!form||!disabled)return;
   privacyLink.href=url;
@@ -37,7 +37,12 @@
       return;
     }
     let token;
-    try{token=window.GoodDinerCaptcha?.token(form,true);}
+    try{
+      const captcha=window.GoodDinerCaptcha;
+      if(typeof captcha?.take!=='function')throw Error('Verifica anti-bot non disponibile. Riapri il modulo.');
+      token=captcha.take(form,true);
+      if(typeof token!=='string'||!token)throw Error('Completa la verifica anti-bot prima di proseguire.');
+    }
     catch(error){message.textContent=error.message;return;}
     const button=form.querySelector('button[type="submit"]');
     pending=true;
@@ -52,8 +57,10 @@
         if(request.status===429)throw Error('Troppe richieste. Riprova in un altro momento.');
         throw Error('Invio non disponibile. Nessuna attivazione o pagamento è stato effettuato.');
       }
+      const result=await request.json();
+      if(request.status!==202||result?.status!=='received')throw Error('Non è stato possibile confermare la richiesta. Riprova.');
       form.reset();
-      message.textContent='Richiesta inviata. Non hai acquistato un abbonamento e non ti verrà addebitato nulla.';
+      message.textContent='Richiesta ricevuta. Verificheremo il locale e ti ricontatteremo. Nessun costo o impegno.';
     }catch(error){message.textContent=error.message||'Impossibile inviare la richiesta.';}
     finally{pending=false;button.disabled=false;window.GoodDinerCaptcha?.resetFor(form);}
   });

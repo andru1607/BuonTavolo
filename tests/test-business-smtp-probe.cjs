@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {makeHandler,gates}=require('../workers/business-invite/qa-smtp-probe.cjs');
+const host='gooddiner-qa-fixture-alexs-projects-6caacd12.vercel.app',env={VERCEL_ENV:'preview',VERCEL_PROJECT_ID:'prj_Em2AcB5QM9DLRHbcI8c8hVf0WVzS',VERCEL_URL:host,GD_BUSINESS_INVITE_SMTP_PREFLIGHT:'verify-2026-12-24',GD_BOOKING_MAIL_QA_DB_URL:'https://mjyrzssdsxojbbahaome.supabase.co',GD_BOOKING_MAIL_SMTP_USER:'fixture',GD_BOOKING_MAIL_SMTP_PASSWORD:'fixture'};
+assert.ok(Object.values(gates(env,host)).every(Boolean));assert.equal(gates({...env,VERCEL_ENV:'production'},host).preview,false);assert.equal(gates(env,'other.invalid').host,false);
+(async()=>{let verified=0,closed=0;
+const probe=makeHandler({env,loadMailer:()=>({createTransport:()=>({verify:async()=>{verified++;return true},sendMail:()=>{throw Error('must never send')},close:()=>closed++})})});
+const res={setHeader(){},status(n){this.code=n;return this},json(x){this.body=x;return this}};
+await probe({method:'GET',headers:{host}},res);assert.equal(res.code,200);assert.equal(res.body.sent,0);assert.equal(verified,1);assert.equal(closed,1);
+await probe({method:'POST',headers:{host}},res);assert.equal(res.code,405);assert.equal(verified,1);
+console.log('PASS read-only QA SMTP preflight, production blocked and no send');
+})().catch(e=>{console.error(e);process.exitCode=1});
