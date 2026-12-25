@@ -38,6 +38,12 @@
   });
   // Only install the official application shell on the verified domain; no demo or auth query caching.
   if(w.location.hostname==='www.gooddiner.it'&&!w.location.search&&!w.location.hash&&['/','/index.html','/scopri.html'].includes(w.location.pathname)&&'serviceWorker' in n){
-    n.serviceWorker.register('/sw.js',{scope:'/'}).catch(()=>{});
+    let registration=null,lastCheck=0,checking=false;
+    const check=async()=>{if(!registration||checking||d.visibilityState==='hidden'||n.onLine===false)return;const now=Date.now();if(now-lastCheck<60000)return;lastCheck=now;checking=true;try{await registration.update?.();}catch{}finally{checking=false}};
+    n.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).then(reg=>{registration=reg;void check();}).catch(()=>{});
+    d.addEventListener('visibilitychange',()=>{if(d.visibilityState==='visible')void check()});
+    w.addEventListener('pageshow',()=>void check());
+    w.addEventListener('online',()=>void check());
+    // No forced reload: never interrupt an active booking or form.
   }
 })();

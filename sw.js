@@ -1,7 +1,7 @@
 // GoodDiner v1: production shell. Supabase API/auth data is NEVER cached.
 // Legacy regression marker: gooddiner-demo-v710.
-const CACHE='gooddiner-real-v184-network-shell'; // upgraded from gooddiner-real-v100
-const STATIC=['/','/index.html','/official.css','/design-v2.css','/official.js','/config.js','/manifest.webmanifest','/icons/icon.svg','/icons/mark.svg','/icons/mark-light.svg','/qr-core.js','/turnstile.js','/client-export.js','/auth-feedback.js','/install.js','/install.css','/icons/editions/italia-icons-arena-night-minimal.jpg','/icons/editions/italia-icons-italian-rush-minimal.jpg','/icons/editions/italia-icons-golden-brew-minimal.jpg'];
+const CACHE='gooddiner-real-v185-discovery-shell'; // upgraded from gooddiner-real-v100
+const STATIC=['/','/index.html','/official.css','/design-v2.css','/official.js','/config.js','/manifest.webmanifest','/icons/icon.svg','/icons/mark.svg','/icons/mark-light.svg','/qr-core.js','/turnstile.js','/client-export.js','/auth-feedback.js','/install.js','/install.css','/welcome-entry.css','/discovery-landing.css','/icons/welcome-restaurant.webp','/icons/editions/italia-icons-arena-night-minimal.jpg','/icons/editions/italia-icons-italian-rush-minimal.jpg','/icons/editions/italia-icons-golden-brew-minimal.jpg'];
 // HTML and executable shell code must never fall back to an older release.
 const LIVE_SHELL=new Set(STATIC.filter(path=>path==='/'||path.endsWith('.html')||path.endsWith('.js')));
 const offline=()=>new Response('Connessione necessaria per utilizzare GoodDiner. Riprova quando sei online.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
@@ -21,7 +21,7 @@ self.addEventListener('fetch',event=>{
  if(url.search||req.headers.has('Authorization')||!STATIC.includes(url.pathname))return;
  // A fresh request for app HTML/JS avoids mixing cached policy/configuration with a new backend.
  if(LIVE_SHELL.has(url.pathname)){event.respondWith(fetch(req,{cache:'no-store'}).catch(offline));return;}
- event.respondWith(fetch(req,{credentials:'omit'}).then(response=>{if(publicCacheResponse(response)){const copy=response.clone(),write=caches.open(CACHE).then(c=>c.put(req,copy)).catch(()=>{});event.waitUntil?.(write);}return response;}).catch(()=>caches.open(CACHE).then(c=>c.match(req)).then(cached=>cached||offline()).catch(offline)));
+ event.respondWith(fetch(req,{credentials:'omit',cache:'no-store'}).then(response=>{if(publicCacheResponse(response)){const copy=response.clone(),write=caches.open(CACHE).then(c=>c.put(req,copy)).catch(()=>{});event.waitUntil?.(write);}return response;}).catch(()=>caches.open(CACHE).then(c=>c.match(req)).then(cached=>cached||offline()).catch(offline)));
 });
 // Never display personal scores, names, or booking details in OS notifications.
 self.addEventListener('push',event=>{let test=false;try{test=event.data?.json()?.type==='test';}catch{}event.waitUntil(self.registration.showNotification('GoodDiner',{body:test?'Le notifiche push funzionano su questo dispositivo.':'Hai un nuovo aggiornamento. Apri GoodDiner per consultarlo.',icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',tag:'gooddiner-update',data:{url:'/\?gd_notifications=1'}}));});
