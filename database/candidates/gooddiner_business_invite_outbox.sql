@@ -113,7 +113,7 @@ begin
  if m.kind='invite' then select decrypted_secret into code from vault.decrypted_secrets where id=m.code_secret_id;end if;
  if recipient is null or (m.kind='invite' and code is null) then return null;end if;
  update gd_studio_private.business_invite_mail set state='leased',claimed_at=clock_timestamp(),lease_id=gen_random_uuid(),lease_until=now()+interval '3 minutes' where id=m.id returning * into m;
- return jsonb_build_object('id',m.id,'lease',m.lease_id,'email',recipient,'kind',m.kind,'code',code);
+ return jsonb_build_object('id',m.id,'lease',m.lease_id,'email',recipient,'kind',m.kind,'code',code,'expires_at',to_char(m.expires_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'));
 end $$;
 create function gd_studio_private.business_invite_ack(p_id uuid,p_lease uuid,p_result text)
 returns boolean language plpgsql security definer set search_path='' as $$

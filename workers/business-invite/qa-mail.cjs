@@ -14,17 +14,19 @@ function qaConfig(env){
  if(!allowed.size||allowed.size>5||!headers||env.GD_BOOKING_MAIL_QA_DB_URL!=='https://'+QA_REF+'.supabase.co')return null;
  return {host,db:env.GD_BOOKING_MAIL_QA_DB_URL,headers,allowed};
 }
-function renderMail(row){
- if(row.kind==='received')return {subject:'[TEST] GoodDiner · Richiesta ricevuta',text:'Abbiamo ricevuto la tua richiesta di invito. Il locale verrà verificato prima dell’approvazione. Nessun costo o impegno.\n\nGoodDiner · Il rispetto è reciproco.\nEmail di collaudo.'};
- if(row.kind!=='invite'||!/^[a-fA-F0-9]{32}$/.test(row.code||''))throw Object.assign(Error('Invalid invite'),{permanent:true});
- return {subject:'[TEST] GoodDiner · Il tuo invito',text:'La richiesta di invito è stata approvata. Il tuo codice monouso di prova è: '+row.code+'\nIl codice scade dopo 7 giorni dalla generazione. Non condividerlo. Questo codice appartiene soltanto all’ambiente di collaudo.\n\nGoodDiner · Il rispetto è reciproco.'};
+const {renderBusinessMail}=require('./render-mail.cjs');
+const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+function renderMail(row,now=Date.now()){
+ try{return renderBusinessMail({kind:row.kind,code:row.code,expiresAt:row.expires_at,now,mode:'qa'})}
+ catch{throw Object.assign(Error('Invalid mail payload'),{permanent:true})}
 }
-async function processOne({rpc,send,allowed}){
+async function processOne({rpc,send,allowed,now=Date.now}){
  const row=await rpc('gooddiner_business_invite_claim',{});if(!row)return {result:'empty'};
+ if(!uuid(row.id)||!uuid(row.lease))throw Error('Invalid queue identity');
  let result='uncertain';
  try{
   if(!emailValid(row.email)||!allowed.has(row.email.toLowerCase()))throw Object.assign(Error('Recipient blocked'),{permanent:true});
-  const mail=renderMail(row);const accepted=await send({...mail,to:row.email,messageId:'<gd-invite-'+row.id+'@gooddiner.it>'});
+  const mail=renderMail(row,now());const accepted=await send({...mail,to:row.email,messageId:'<gd-invite-'+row.id+'@gooddiner.it>'});
   result=Array.isArray(accepted?.accepted)&&accepted.accepted.length===1&&String(accepted.accepted[0]).toLowerCase()===row.email.toLowerCase()&&!(accepted.rejected||[]).length?'accepted':accepted?.rejected?.length?'failed':'uncertain';
  }catch(e){result=e?.permanent===true||e?.code==='EAUTH'||e?.code==='EENVELOPE'?'failed':'uncertain'}
  if(await rpc('gooddiner_business_invite_ack',{p_id:row.id,p_lease:row.lease,p_result:result})!==true)throw Error('Ack failed');
@@ -37,7 +39,7 @@ function makeHandler({env=process.env,fetchImpl=globalThis.fetch,loadMailer=()=>
   const qa=qaConfig(env);if(!qa||req.headers.host!==qa.host||!env.GD_BOOKING_MAIL_SMTP_USER||!env.GD_BOOKING_MAIL_SMTP_PASSWORD)return res.status(503).json({error:'qa_disabled'});
   let transport;
   try{
-   transport=loadMailer().createTransport({host:'smtp.mail.me.com',port:587,secure:false,requireTLS:true,auth:{user:env.GD_BOOKING_MAIL_SMTP_USER,pass:env.GD_BOOKING_MAIL_SMTP_PASSWORD},connectionTimeout:8000,greetingTimeout:8000,socketTimeout:15000,tls:{minVersion:'TLSv1.2'},disableFileAccess:true,disableUrlAccess:true});
+   transport=loadMailer().createTransport({host:'smtp.mail.me.com',port:587,secure:false,requireTLS:true,auth:{user:env.GD_BOOKING_MAIL_SMTP_USER,pass:env.GD_BOOKING_MAIL_SMTP_PASSWORD},connectionTimeout:8000,greetingTimeout:8000,socketTimeout:15000,tls:{minVersion:'TLSv1.2'},disableFileAccess:true,disableUrlAccess:true,logger:false,debug:false});
    const rpc=async(name,body)=>{const r=await fetchImpl(qa.db+'/rest/v1/rpc/'+name,{method:'POST',headers:{...qa.headers,'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('RPC failed');return r.json()};
    return res.status(200).json(await processOne({rpc,allowed:qa.allowed,send:mail=>transport.sendMail({...mail,from:{name:'GoodDiner',address:'info@gooddiner.it'},envelope:{from:'info@gooddiner.it',to:[mail.to]}})}));
   }catch{return res.status(503).json({error:'worker_failure'})}finally{try{transport?.close()}catch{}}
