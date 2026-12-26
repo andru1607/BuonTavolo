@@ -1,0 +1,11 @@
+/* Signature 06.1 — deliberately conservative. Preserve the original artwork,
+   colors, heading, scroll choreography and section order. */
+.signature-refined .signature-desc{max-width:48ch;line-height:1.55;margin-bottom:20px}
+.signature-refined .signature-actions{display:grid;justify-items:center;gap:6px;max-width:100%;margin-inline:auto}
+.signature-refined .signature-register{min-height:54px;padding-inline:24px;box-shadow:0 10px 24px #421c3929;font-size:15px}
+.signature-refined .signature-reassurance{font-size:12px;line-height:1.5;color:#604461;margin:0}
+.signature-refined .signature-secondary{min-height:44px;font-size:13px;border-bottom:0;text-decoration:underline;text-underline-offset:4px}
+.signature-refined .final-copy .final-reassurance{font-size:13px;line-height:1.5;max-width:28ch;color:#fff4fb;margin-top:-3px}
+@media(max-width:850px){.signature-refined .signature-desc{max-width:38ch;margin:16px auto 16px}.signature-refined .signature-actions{gap:4px}.signature-refined .signature-register{min-height:50px;font-size:14px;padding-inline:20px}.signature-refined .signature-reassurance{font-size:11px}}
+@media(max-width:420px){.signature-refined .signature-hero h1{font-size:clamp(43px,12.8vw,60px)}.signature-refined .signature-emblem{margin-bottom:8px}.signature-refined .signature-desc{font-size:14px;max-width:34ch;margin:14px auto}.signature-refined .signature-register{max-width:100%;padding-inline:16px}.signature-refined .signature-secondary{font-size:12px}}
+@media(max-height:650px) and (max-width:850px){.signature-refined .signature-hero{padding-block:46px 68px}.signature-refined .signature-desc{margin:10px auto 12px}.signature-refined .signature-actions{gap:2px}}
