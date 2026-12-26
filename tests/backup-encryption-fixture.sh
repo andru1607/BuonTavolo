@@ -29,8 +29,11 @@ cd "$root"
 printf 'mjyrzssdsxojbbahaome\n' | bash scripts/backup-local-encrypted.sh qa "$tmp/vault" "$fpr"
 archive=$(find "$tmp/vault" -name '*.tar.gpg' -type f)
 [[ -n "$archive" ]]
-gpg --batch --decrypt "$archive" | python3 scripts/verify-backup-stream.py
+gpg --batch --decrypt "$archive" | python3 scripts/verify-backup-stream.py qa
 [[ $(find "$tmp/vault" -type f | wc -l) == 1 ]]
+# An intact archive from the wrong project must still be rejected.
+if gpg --batch --decrypt "$archive" | python3 scripts/verify-backup-stream.py production; then exit 14;fi
+if gpg --batch --decrypt "$archive" | python3 scripts/verify-backup-stream.py; then exit 15;fi
 # Failed data dump must not leave new ciphertext or plaintext.
 if printf 'mjyrzssdsxojbbahaome\n' | FAIL_DATA=1 bash scripts/backup-local-encrypted.sh qa "$tmp/vault" "$fpr"; then exit 9;fi
 [[ $(find "$tmp/vault" -type f | wc -l) == 1 ]]
@@ -40,5 +43,5 @@ if bash scripts/backup-local-encrypted.sh wrong "$tmp/vault" "$fpr"; then exit 1
 if bash scripts/backup-local-encrypted.sh qa "$root" "$fpr"; then exit 12;fi
 # Truncated ciphertext must fail with pipefail; do not retain decrypted output.
 head -c 100 "$archive" > "$tmp/truncated.gpg"
-if gpg --batch --decrypt "$tmp/truncated.gpg" | python3 scripts/verify-backup-stream.py; then exit 13;fi
+if gpg --batch --decrypt "$tmp/truncated.gpg" | python3 scripts/verify-backup-stream.py qa; then exit 13;fi
 echo 'BACKUP_FIXTURE_PASS: real GPG encryption/decryption, integrity, failed dump, wrong target, cancellation and repository guard; stub CLI only'
