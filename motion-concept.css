@@ -123,3 +123,6 @@ html.motion-paused .chapter{min-height:0;padding-block:38px}html.motion-paused .
 @media(max-width:420px){.film-stage{aspect-ratio:1.12}.film-phone{width:40%}.film-caption strong{font-size:24px}.film-caption{bottom:9%}.film-timeline{bottom:3.5%}.film-screen{gap:2.7%}.film-slot{padding:5px}.film-mini-pass{padding:6px;gap:3px}.film-confirm-button{padding:6px}.film-screen>img{border-radius:6px}}
 html.motion-paused .film-phone,html.motion-paused .film-track,html.motion-paused .film-orb{transform:none!important}
 @media(prefers-reduced-motion:reduce){.film-phone,.film-track,.film-orb{transform:none!important}.film-screen{transition:none!important}}
+
+.film-play{font-size:12px;line-height:1.2}
+@media(max-width:420px){.film-visual figcaption{font-size:10px}.film-play{font-size:11px}}

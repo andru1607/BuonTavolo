@@ -33,4 +33,20 @@ function applyMotion(){root.classList.toggle('motion-paused',paused||reduced.mat
 control.addEventListener('click',()=>{paused=!paused;applyMotion()});
 root.classList.add('motion-ready');addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule,{passive:true});reduced.addEventListener?.('change',applyMotion);mobile.addEventListener?.('change',schedule);applyMotion();
 })();
-(()=>{'use strict';const stage=document.querySelector('.film-stage'),button=document.querySelector('.film-play'),label=document.querySelector('.film-label'),count=document.querySelector('.film-count'),marks=[...document.querySelectorAll('.film-timeline i')],control=document.querySelector('.motion-control');if(!stage||!button)return;const reduced=matchMedia('(prefers-reduced-motion: reduce)'),names=['Scopri.','Prenota.','Vivi.','DinerPass.'];let active=0,timer=null,playing=false,visible=true;const show=n=>{active=n;stage.dataset.film=String(n);label.textContent=names[n];count.textContent='0'+(n+1)+' / 04';marks.forEach((m,i)=>m.classList.toggle('active',i===n))};function stop(){if(timer!==null)clearTimeout(timer);timer=null;playing=false;button.textContent='Riproduci demo ▶'}function play(){stop();if(!visible||document.hidden||reduced.matches||document.documentElement.classList.contains('motion-paused'))return;show(0);playing=true;button.textContent='Ferma demo Ⅱ';const tick=()=>{if(!playing)return;if(active===3){stop();return}show(active+1);timer=setTimeout(tick,2200)};timer=setTimeout(tick,2200)}button.hidden=false;button.addEventListener('click',()=>{if(playing)stop();else if(reduced.matches||document.documentElement.classList.contains('motion-paused'))show((active+1)%4);else play()});control?.addEventListener('click',()=>{if(document.documentElement.classList.contains('motion-paused'))stop()});document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});reduced.addEventListener?.('change',()=>{stop();if(reduced.matches)button.textContent='Cambia schermata →'});if('IntersectionObserver' in window)new IntersectionObserver(es=>{visible=es[0].isIntersecting;if(!visible)stop()},{threshold:.1}).observe(stage);show(0);if(reduced.matches)button.textContent='Cambia schermata →';else play()})();
+(()=>{'use strict';
+const stage=document.querySelector('.film-stage'),button=document.querySelector('.film-play'),label=document.querySelector('.film-label'),count=document.querySelector('.film-count'),marks=[...document.querySelectorAll('.film-timeline i')],control=document.querySelector('.motion-control');
+if(!stage||!button)return;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)'),names=['Scopri.','Prenota.','Vivi.','DinerPass.'];
+let active=0,timer=null,playing=false,visible=false,autoStarted=false;
+const manual=()=>reduced.matches||document.documentElement.classList.contains('motion-paused');
+const show=n=>{active=n;stage.dataset.film=String(n);label.textContent=names[n];count.textContent='0'+(n+1)+' / 04';marks.forEach((m,i)=>m.classList.toggle('active',i===n))};
+function stop(){if(timer!==null)clearTimeout(timer);timer=null;playing=false;button.textContent=manual()?'Cambia schermata →':'Riproduci demo ▶'}
+function play(){stop();if(!visible||document.hidden||manual())return;autoStarted=true;show(0);playing=true;button.textContent='Ferma demo Ⅱ';const tick=()=>{if(!playing)return;if(active===3){stop();return}show(active+1);timer=setTimeout(tick,2200)};timer=setTimeout(tick,2200)}
+function maybeStart(){if(!autoStarted&&visible&&!document.hidden&&!manual())play()}
+button.hidden=false;button.addEventListener('click',()=>{if(playing)stop();else if(manual())show((active+1)%4);else play()});
+control?.addEventListener('click',()=>{if(manual())stop();else{stop();maybeStart()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else maybeStart()});
+reduced.addEventListener?.('change',()=>{stop();maybeStart()});
+show(0);stop();
+if('IntersectionObserver' in window)new IntersectionObserver(es=>{visible=es[0].isIntersecting;if(!visible)stop();else maybeStart()},{threshold:.1}).observe(stage);else{visible=true;maybeStart()}
+})();
