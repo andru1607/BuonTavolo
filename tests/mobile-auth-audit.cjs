@@ -125,4 +125,4 @@ async function run(){
  fs.writeFileSync('mobile-audit/auth-report.json',JSON.stringify(reports,null,2));
  console.log('AUTH_MOBILE_SUMMARY '+JSON.stringify({screens:reports.length,failures:0,profiles:profiles.length,fixtureOnly:true,signupProofRequired:required}));
 }
-run().catch(e=>{fs.mkdirSync('mobile-audit',{recursive:true});fs.writeFileSync('mobile-audit/auth-report.json',JSON.stringify(reports,null,2));console.error(e);process.exitCode=1;});
+run().then(()=>require('./landing-audit.cjs')()).catch(e=>{fs.mkdirSync('mobile-audit',{recursive:true});fs.writeFileSync('mobile-audit/auth-report.json',JSON.stringify(reports,null,2));console.error(e);process.exitCode=1;});
