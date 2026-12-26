@@ -13,6 +13,13 @@ async function run(){
   const report=await page.evaluate(()=>{const a=document.querySelector('.gd-primary-cta').getBoundingClientRect();return {width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,ctaBottom:a.bottom,ctaHeight:a.height,height:innerHeight,h1:document.querySelector('h1').innerText,heroImage:document.querySelector('.gd-hero-art img').naturalWidth};});
   assert.ok(report.scrollWidth<=report.width+2,name+' overflow');assert.ok(report.ctaBottom<=report.height,name+' primary CTA visible');assert.ok(report.ctaHeight>=44);assert.ok(report.heroImage>0);
   assert.equal(await page.locator('.gd-primary-cta').getAttribute('href'),'/');
+  const contrast=await page.evaluate(()=>{
+    const lum=s=>s.match(/[0-9.]+/g).slice(0,3).map(Number).map(x=>x/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+    const minBackground=lum('rgb(224, 202, 238)');
+    return [...document.querySelectorAll('.gd-landing-hero h1 span,.gd-landing-hero h1 strong,.gd-landing-hero .gd-lead,.gd-landing-hero .gd-micro,.gd-landing-hero .gd-kicker')].map(e=>({label:e.textContent,ratio:(minBackground+.05)/(lum(getComputedStyle(e).color)+.05)}));
+  });
+  assert.ok(contrast.every(x=>x.ratio>=4.5),name+' insufficient hero text contrast '+JSON.stringify(contrast));
+
   await page.locator('.gd-public-actions a[href="#come"]').click();await page.waitForFunction(()=>location.hash==='#come');await page.locator('.gd-pass-art img').evaluateAll(imgs=>Promise.all(imgs.map(img=>{img.loading='eager';return img.decode()})));
   const faq=page.locator('.gd-faq details').nth(1);await faq.locator('summary').click();assert.ok(await faq.locator('p').isVisible());
   await page.screenshot({path:'mobile-audit/'+name+'-landing.png',fullPage:true,animations:'disabled'});
