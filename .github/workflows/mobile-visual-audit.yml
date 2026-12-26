@@ -122,7 +122,7 @@ jobs:
                 await capture('booking-slots');
               }catch(e){editorial.push({name,screen:'showcase',error:String(e).slice(0,350)});}
               for(const [screen,url,selector] of [
-                ['public','http://127.0.0.1:8765/scopri.html','.gd-public-hero h1'],
+                ['public','http://127.0.0.1:8765/scopri.html','.signature-hero h1'],
                 ['business','http://127.0.0.1:8765/business.html','.business-hero h1'],
                 ['studio-login','http://127.0.0.1:8766/','#login h1']
               ]){
@@ -163,6 +163,11 @@ jobs:
         run: |
           python3 -m http.server 8767 --bind 127.0.0.1 >/tmp/gd-auth-http.log 2>&1 &
           node tests/mobile-auth-audit.cjs
+      - name: Signature 06.1 browser and registration-entry audit (fixtures only)
+        shell: bash
+        run: |
+          python3 -m http.server 8768 --bind 127.0.0.1 >/tmp/gd-signature-http.log 2>&1 &
+          node tests/signature-browser-audit.cjs
       - name: Preserve screenshots and report
         if: always()
         uses: actions/upload-artifact@v4
