@@ -25,3 +25,14 @@ html:not(.motion-ready) .pass-scene{min-height:0}html:not(.motion-ready) .pass-s
 @media(max-width:360px){.hero h1{font-size:38px}.hero-actions .button{padding-inline:10px}.chapter h2{font-size:36px}.pass-visual{height:210px}.pass-copy h2{font-size:37px}.visit-chip{padding:6px 8px}.visit-icon{width:23px;height:23px}.visit-chip strong{font-size:10px}.phone-screen .booking-group,.phone-screen .confirmation{padding:5px}.phone-screen .screen-btn{padding:6px 2px}}
 @media(prefers-reduced-motion:reduce){.personal-pass,.visit-chip,.pass-light,.hero-visual-frame>img{transform:none!important}.visit-chip{opacity:1}.personal-pass:after{display:none}.page-progress{display:none}}
 html:not(.motion-ready) .visit-chip{opacity:1;transform:none}
+
+/* Crop the legacy illustration to the phone: the former promotional cards
+   are outside the clipped area. Use a live HTML pass label with accurate copy. */
+.hero-visual-frame{aspect-ratio:3/2;background:radial-gradient(ellipse at 60% 50%,#f5e6f8,#e3cce9 68%,#d1b3df)}
+.hero-phone-crop{position:absolute;inset:0;overflow:hidden}
+.hero-phone-crop>img{width:100%;height:100%;object-fit:contain;clip-path:polygon(25% 0,58% 0,75% 100%,42% 100%);transform:scale(calc(1.02 + var(--hero-p,0)*.05))}
+.hero-pass-label{position:absolute;right:4%;top:19%;width:24%;min-width:96px;display:grid;gap:4px;padding:clamp(8px,1.3vw,16px);border:1px solid #fff8;border-radius:16px;background:linear-gradient(145deg,#8a4d94,#502250);box-shadow:0 12px 35px #421c3930;color:#fff;transform:rotate(-6deg) translateY(calc(var(--hero-p,0)*-10px))}
+.hero-pass-label img{width:22px;height:22px}.hero-pass-label strong{font-size:clamp(12px,1.5vw,19px);line-height:1.15;letter-spacing:-.03em}.hero-pass-label small{font-size:clamp(9px,.9vw,12px);line-height:1.35;color:#f2e5f6}
+@media(max-width:850px){.hero-pass-label{right:3%;top:16%;border-radius:11px;gap:2px}.hero-pass-label img{width:18px;height:18px}.chapter[id]{scroll-margin-top:clamp(244px,46svh,410px)}.scene-steps a{min-height:44px}.story-stage{padding-bottom:44px}.stage-bottom{bottom:4px}.scene-steps a[aria-current="step"]:before{bottom:5px}}
+@media(max-width:360px){.hero-pass-label{min-width:82px;padding:7px}.hero-pass-label strong{font-size:11px}.hero-pass-label small{font-size:8px}.hero-pass-label img{width:15px;height:15px}}
+@media(prefers-reduced-motion:reduce){.hero-phone-crop>img,.hero-pass-label{transform:none!important}.chapter[id]{scroll-margin-top:0}}
