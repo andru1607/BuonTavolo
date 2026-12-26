@@ -1,0 +1,12 @@
+/* Scoped marketing landing; app entry and Business remain untouched. */
+.gd-discovery .gd-public-wrap{max-width:1120px}
+.gd-discovery .gd-public-hero:first-child{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:32px;background:#421c39;overflow:hidden}
+.gd-discovery h1 span{color:#d6bceb}
+.gd-discovery-kicker{font-size:.8rem!important;letter-spacing:.14em;font-weight:800}
+.gd-discovery-visual{position:relative;min-height:290px;border-radius:24px;overflow:hidden;background:linear-gradient(145deg,#d6bceb,#805a83);display:grid;place-items:center;padding:24px}
+.gd-discovery-visual>img{position:absolute;width:100%;height:100%;object-fit:cover;opacity:.5}
+.gd-discovery-ticket{position:relative;display:grid;gap:12px;width:min(100%,240px);padding:24px;background:#faf7f5;color:#421c39;border-radius:22px;box-shadow:0 16px 40px #421c3955;transform:rotate(-4deg)}
+.gd-discovery-ticket strong{font-size:1.6rem}.gd-discovery-ticket span{font-size:.9rem}
+.gd-discovery .gd-public-grid article{border-top:4px solid #d6bceb}
+@media(prefers-reduced-motion:no-preference){.gd-discovery-copy{animation:gd-discovery-in .65s ease-out both}.gd-discovery-ticket{animation:gd-discovery-card .8s ease-out both}@keyframes gd-discovery-in{from{transform:translateY(12px)}to{transform:translateY(0)}}@keyframes gd-discovery-card{from{transform:translateY(16px) rotate(0)}to{transform:rotate(-4deg)}}}
+@media(max-width:720px){.gd-discovery .gd-public-hero:first-child{grid-template-columns:minmax(0,1fr);gap:20px}.gd-discovery-visual{min-height:200px}.gd-discovery-ticket{padding:18px}}
