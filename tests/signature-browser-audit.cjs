@@ -2,7 +2,7 @@
 // Candidate-only audit. No real account, analytics, live site requests or backend writes.
 const {chromium,webkit,devices}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs');
-const origin='http://127.0.0.1:8768',path='/scopri.html';
+const origin='https://127.0.0.1:8768',path='/scopri.html';
 const profiles=[
  ['iphone-320',webkit,{...devices['iPhone 13'],viewport:{width:320,height:568},screen:{width:320,height:568}}],
  ['iphone-390',webkit,devices['iPhone 13']],
@@ -14,20 +14,19 @@ async function audit(){
  for(const [name,engine,profile] of profiles){
   const browser=await engine.launch({headless:true});
   try{
-   const ctx=await browser.newContext({...profile,serviceWorkers:'block',reducedMotion:'no-preference'});
+   const ctx=await browser.newContext({...profile,serviceWorkers:'block',ignoreHTTPSErrors:true,reducedMotion:'no-preference'});
    const sdk='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
    
    await ctx.route('**/*',route=>{
     const req=route.request(),url=req.url();
-    if(url===origin+path&&req.method()==='GET'){return route.fetch().then(response=>route.fulfill({response,headers:{...response.headers(),'content-security-policy':"default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; worker-src 'self'; upgrade-insecure-requests"}}));}
     if(url.startsWith(origin+'/')&&['GET','HEAD'].includes(req.method()))return route.continue();
     if(url===sdk)return route.fulfill({status:200,contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:'export function createClient(){return {auth:{onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}},async getUser(){return {data:{user:null},error:null}}}}}'});
     if(url==='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit')return route.fulfill({status:200,contentType:'application/javascript',body:'window.turnstile={render(el){el.textContent="Verifica simulata";return "fixture"},remove(){},reset(){}};'});
     return route.abort();
    });
-   const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const page=await ctx.newPage(),errors=[],diagnostics=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')diagnostics.push(m.text().slice(0,200))});page.on('requestfailed',r=>{if(r.url().startsWith(origin+'/'))diagnostics.push(r.url()+' '+r.failure()?.errorText)});
    const goto=()=>page.goto(origin+path,{waitUntil:'load'});
-   await goto();await page.waitForFunction(()=>document.documentElement.classList.contains('motion-ready'));
+   await goto();try{await page.waitForFunction(()=>document.documentElement.classList.contains('motion-ready'),{},{timeout:10000});}catch(e){console.error('SIGNATURE_BOOT_FAILURE',name,JSON.stringify({errors,diagnostics,url:page.url()}));throw e;}
    await page.waitForTimeout(1400);
    const report=await page.evaluate(()=>{
     const c=document.querySelector('.signature-register').getBoundingClientRect(),nav=document.querySelector('.nav').getBoundingClientRect(),root=document.documentElement;

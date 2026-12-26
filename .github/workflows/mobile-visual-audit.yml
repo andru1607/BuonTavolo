@@ -23,6 +23,17 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
           node -e "const {chromium,webkit}=require('playwright'); (async()=>{for(const engine of [chromium,webkit]){const browser=await engine.launch({headless:true});await browser.close()}})().catch(e=>{console.error(e);process.exit(1)})"
+      - name: Signature 06.1 browser and registration-entry audit (fixtures only)
+        shell: bash
+        run: |
+          certdir="$(mktemp -d)"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$certdir/key.pem" -out "$certdir/cert.pem" >/dev/null 2>&1
+          python3 tests/signature-https-server.py "$certdir/cert.pem" "$certdir/key.pem" >/tmp/gd-signature-http.log 2>&1 &
+          serverpid=$!
+          trap 'kill "$serverpid" 2>/dev/null || true; rm -rf "$certdir"' EXIT
+          for i in $(seq 1 20); do curl -kfsS https://127.0.0.1:8768/scopri.html >/dev/null && break; sleep 1; done
+          curl -kfsS https://127.0.0.1:8768/scopri.html >/dev/null
+          node tests/signature-browser-audit.cjs
       - name: Render isolated previews
         shell: bash
         run: |
@@ -163,11 +174,6 @@ jobs:
         run: |
           python3 -m http.server 8767 --bind 127.0.0.1 >/tmp/gd-auth-http.log 2>&1 &
           node tests/mobile-auth-audit.cjs
-      - name: Signature 06.1 browser and registration-entry audit (fixtures only)
-        shell: bash
-        run: |
-          python3 -m http.server 8768 --bind 127.0.0.1 >/tmp/gd-signature-http.log 2>&1 &
-          node tests/signature-browser-audit.cjs
       - name: Preserve screenshots and report
         if: always()
         uses: actions/upload-artifact@v4
