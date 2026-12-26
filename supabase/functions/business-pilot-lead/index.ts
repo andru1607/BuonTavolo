@@ -10,7 +10,7 @@ const origin=String(Deno.env.get('GOODDINER_CANONICAL_ORIGIN')||'').replace(/\/$
 const secret=String(Deno.env.get('GOODDINER_LEAD_TURNSTILE_SECRET')||'');
 const salt=String(Deno.env.get('GOODDINER_LEAD_RATE_SALT')||'');
 const serverUrl=String(Deno.env.get('SUPABASE_URL')||'');
-const isReady=origin.startsWith('https://')&&
+const isReady=Deno.env.get('GOODDINER_BUSINESS_INVITES_ENABLED')==='true'&&origin==='https://www.gooddiner.it'&&
   serverUrl===expectedUrl&&secret.length>=10&&salt.length>=32;
 
 function answer(status:number,payload:Record<string,string>,allowOrigin=false){
@@ -45,7 +45,7 @@ Deno.serve(async req=>{
     return answer(415,{error:'Formato non supportato'},true);
   try{
     const bodyText=await req.text();
-    if(bodyText.length>2000)return answer(413,{error:'Richiesta troppo lunga'},true);
+    if(new TextEncoder().encode(bodyText).length>4096)return answer(413,{error:'Richiesta troppo lunga'},true);
     const payload=JSON.parse(bodyText);
     const restaurant=String(payload?.restaurant_name||'').trim();
     const city=String(payload?.city||'').trim();
@@ -72,7 +72,7 @@ Deno.serve(async req=>{
     if(verdict?.success!==true||!Array.isArray(verdict?.['error-codes'])&&verdict?.success===false){
       return answer(403,{error:'Verifica anti-bot non riuscita.'},true);
     }
-    if(verdict?.hostname!==new URL(origin).hostname){
+    if(verdict?.hostname!==new URL(origin).hostname||verdict?.action!=='business-lead'){
       return answer(403,{error:'Verifica non valida per questo sito.'},true);
     }
 
