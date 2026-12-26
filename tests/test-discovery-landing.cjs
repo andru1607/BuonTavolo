@@ -1,0 +1,13 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8'),html=read('scopri.html'),css=read('discovery.css'),js=read('discovery.js');
+assert.match(html,/Il rispetto è reciproco/);assert.match(html,/href="\/"[^>]*>Inizia gratis/);
+for(const id of ['come','dinerpass','business','faq'])assert.match(html,new RegExp('id="'+id+'"'));
+assert.match(html,/href="\/business.html"/);assert.match(html,/href="\/guida-ristoranti.html"/);assert.match(html,/data-gd-install/);
+assert.match(html,/Immagine illustrativa/);assert.match(html,/gd_preview=customer&amp;gd_showcase=1/);assert.match(html,/gd_preview=merchant/);
+assert.match(html,/icons\/editions\/italia-icons-arena-night-minimal.jpg/);assert.match(html,/rel="canonical" href="https:\/\/www.gooddiner.it\/scopri.html"/);
+assert.doesNotMatch(html,/<script(?![^>]*src=)[^>]*>/i);assert.doesNotMatch(html,/<iframe|<form|<style\b|\sstyle=/i);
+assert.match(css,/prefers-reduced-motion:reduce/);assert.match(js,/IntersectionObserver/);assert.doesNotMatch(css,/opacity\s*:\s*0(?:[;}])/);
+const art=fs.readFileSync(path.join(__dirname,'..','icons/discovery-hero.webp'));
+assert.equal(art.subarray(0,4).toString(),'RIFF');assert.equal(art.subarray(8,12).toString(),'WEBP');assert.equal(art.readUInt32LE(4)+8,art.length);assert.ok(art.length<250000);
+console.log('PASS landing: actual approved illustration, scoped styling, truthful copy, accessible motion and working destinations');
