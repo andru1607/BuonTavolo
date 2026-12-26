@@ -1,0 +1,25 @@
+name: GoodDiner backup encryption fixture
+on:
+  pull_request:
+    paths:
+      - 'scripts/backup-local-encrypted.sh'
+      - 'scripts/verify-backup-stream.py'
+      - 'tests/backup-encryption-fixture.sh'
+      - '.github/workflows/backup-encryption-fixture.yml'
+permissions:
+  contents: read
+jobs:
+  encryption:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate shell scripts
+        run: |
+          bash -n scripts/backup-local-encrypted.sh
+          bash -n tests/backup-encryption-fixture.sh
+          python3 -m py_compile scripts/verify-backup-stream.py
+      - name: Encrypt and verify synthetic backup; exercise failure paths
+        run: bash tests/backup-encryption-fixture.sh
