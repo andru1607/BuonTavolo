@@ -10,7 +10,7 @@
   let approvedPrivacy=false;
   try {
     const parsed=new URL(url);
-    approvedPrivacy=parsed.origin==='https://www.gooddiner.it'&&!parsed.username&&!parsed.password&&parsed.pathname!=='/'&&!parsed.search&&!parsed.hash;
+    approvedPrivacy=parsed.href==='https://www.gooddiner.it/privacy-business.html'&&!parsed.username&&!parsed.password&&cfg.businessPrivacyVersion==='business-invite-v1';
   } catch {}
   const active=cfg.businessLeadIntakeEnabled===true
     &&location.origin==='https://www.gooddiner.it'

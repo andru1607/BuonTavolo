@@ -55,11 +55,11 @@ console.log('PASS: honest mobile sales page and fail-closed CAPTCHA-protected le
 
 (async()=>{
  const vm=require('node:vm');
- for(const mode of ['valid','missing-adapter','missing-token','wrong-origin','wrong-privacy','disabled','bad-email','bad-response','rate-limit','network-error','timeout','double-click']){
+ for(const mode of ['valid','missing-adapter','missing-token','wrong-origin','wrong-privacy','wrong-version','missing-version','disabled','bad-email','bad-response','rate-limit','network-error','timeout','double-click']){
   let handler,requests=0,takes=0,resets=0,cleared=0,release,timeoutCallback;const message={textContent:''},privacy={href:''},button={disabled:false},attrs=new Map();
   const form={hidden:true,elements:{restaurant:{value:'Fixture locale'},city:{value:'QA'},email:{value:mode==='bad-email'?'foo@bar':'qa@example.invalid'},contactConsent:{checked:true}},querySelector:()=>button,addEventListener:(n,fn)=>{handler=fn},setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),reset(){cleared++}},disabled={hidden:false};
   const captcha=mode==='missing-adapter'?undefined:{mount(){},take(){takes++;return mode==='missing-token'?'':'fixture-token'},resetFor(){resets++}};
-  const ctx={URL,AbortController,setTimeout:fn=>{timeoutCallback=fn;return 1},clearTimeout(){},location:{origin:mode==='wrong-origin'?'https://preview.example.invalid':'https://www.gooddiner.it'},window:{GOODDINER_PUBLIC_CONFIG:{businessLeadIntakeEnabled:mode!=='disabled',businessPrivacyUrl:mode==='wrong-privacy'?'https://example.invalid/privacy':'https://www.gooddiner.it/fixture-privacy',turnstileSiteKey:'fixture',supabaseUrl:'https://ixczkhmvbjszgmlqznlk.supabase.co',supabasePublishableKey:'sb_publishable_fixture'},GoodDinerCaptcha:captcha},document:{getElementById:id=>({'business-lead-form':form,'lead-disabled':disabled,'business-lead-message':message,'business-privacy-link':privacy})[id]},fetch:async(url,options)=>{
+  const ctx={URL,AbortController,setTimeout:fn=>{timeoutCallback=fn;return 1},clearTimeout(){},location:{origin:mode==='wrong-origin'?'https://preview.example.invalid':'https://www.gooddiner.it'},window:{GOODDINER_PUBLIC_CONFIG:{businessLeadIntakeEnabled:mode!=='disabled',businessPrivacyUrl:mode==='wrong-privacy'?'https://www.gooddiner.it/other-privacy':'https://www.gooddiner.it/privacy-business.html',businessPrivacyVersion:mode==='wrong-version'?'old':mode==='missing-version'?undefined:'business-invite-v1',turnstileSiteKey:'fixture',supabaseUrl:'https://ixczkhmvbjszgmlqznlk.supabase.co',supabasePublishableKey:'sb_publishable_fixture'},GoodDinerCaptcha:captcha},document:{getElementById:id=>({'business-lead-form':form,'lead-disabled':disabled,'business-lead-message':message,'business-privacy-link':privacy})[id]},fetch:async(url,options)=>{
    requests++;assert.equal(options.credentials,'omit');assert.equal(JSON.parse(options.body).captcha_token,'fixture-token');
    if(mode==='network-error')throw Error('internal fixture details');
    if(mode==='timeout')return new Promise((resolve,reject)=>{options.signal.addEventListener('abort',()=>reject(Error('aborted')));timeoutCallback()});
@@ -68,7 +68,7 @@ console.log('PASS: honest mobile sales page and fail-closed CAPTCHA-protected le
    return {ok:true,status:mode==='bad-response'?200:202,json:async()=>({status:'received'})};
   }};
   vm.runInNewContext(client,ctx);
-  if(['missing-adapter','wrong-origin','wrong-privacy','disabled'].includes(mode)){assert.equal(handler,undefined,mode);assert.equal(form.hidden,true,mode);continue;}
+  if(['missing-adapter','wrong-origin','wrong-privacy','wrong-version','missing-version','disabled'].includes(mode)){assert.equal(handler,undefined,mode);assert.equal(form.hidden,true,mode);continue;}
   const evt={preventDefault(){}};const pending=handler(evt);
   if(mode==='double-click'){await handler(evt);assert.equal(requests,1);release();}
   await pending;
@@ -79,3 +79,8 @@ console.log('PASS: honest mobile sales page and fail-closed CAPTCHA-protected le
  }
  console.log('BUSINESS_CONTACT_SAFETY_PASS: disabled, missing challenge, bad origin/privacy, invalid email, duplicate submission, strict receipt, timeout and network failure');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+assert.match(client,/businessPrivacyVersion==='business-invite-v1'/);
+assert.match(read('config.js'),/businessPrivacyVersion: ""/);
+assert.match(read('config.js'),/businessLeadIntakeEnabled: false/);
+assert.match(html,/Non è un’iscrizione a comunicazioni promozionali/);
