@@ -10,3 +10,7 @@ verify_jwt = false
 # Public registration proof: provider token verified before issuing one-use receipt.
 [functions.gooddiner-signup-proof]
 verify_jwt = false
+
+# Dedicated Studio worker. Never schedule or enable before isolated QA and device proof.
+[functions.gooddiner-studio-push]
+verify_jwt = false
