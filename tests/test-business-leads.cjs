@@ -27,6 +27,7 @@ assert.match(html,/href="\/\?gd_preview=customer"/);
 assert.doesNotMatch(html,/href="\/demo\.html"/);
 assert.match(html,/Questa pagina non incassa denaro/);
 assert.match(html,/id="lead-disabled"/);
+assert.doesNotMatch(html,/<script[^>]+(?:gd-web-analytics|_vercel\/insights)/i,'Business optional analytics suspended until privacy assessment');
 assert.match(html,/id="business-lead-form" class="stack" hidden/);
 assert.match(html,/name="contactConsent"/);
 assert.match(css,/@media\(max-width:430px\)/);
