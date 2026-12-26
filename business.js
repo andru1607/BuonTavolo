@@ -10,7 +10,7 @@
   let approvedPrivacy=false;
   try {
     const parsed=new URL(url);
-    approvedPrivacy=parsed.href==='https://www.gooddiner.it/privacy-business.html'&&!parsed.username&&!parsed.password&&cfg.businessPrivacyVersion==='business-invite-v1';
+    approvedPrivacy=parsed.href==='https://www.gooddiner.it/privacy-business.html'&&!parsed.username&&!parsed.password&&cfg.businessPrivacyVersion==='business-invite-v3';
   } catch {}
   const active=cfg.businessLeadIntakeEnabled===true
     &&location.origin==='https://www.gooddiner.it'
@@ -52,7 +52,7 @@
       const request=await fetch(cfg.supabaseUrl+'/functions/v1/business-pilot-lead',{
         method:'POST',signal:controller.signal,credentials:'omit',cache:'no-store',
         headers:{'Content-Type':'application/json','apikey':cfg.supabasePublishableKey},
-        body:JSON.stringify({restaurant_name:restaurant,city,email,contact_requested:consent,captcha_token:token})
+        body:JSON.stringify({restaurant_name:restaurant,city,email,contact_requested:consent,captcha_token:token,privacy_version:cfg.businessPrivacyVersion})
       });
       if(!request.ok){
         if(request.status===429)throw Error('Troppe richieste. Riprova in un altro momento.');
