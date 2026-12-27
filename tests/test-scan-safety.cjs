@@ -11,12 +11,17 @@ vm.runInNewContext(src.slice(start,end)+';globalThis.GDScanTest={validateDinerPa
 const {validateDinerPassToken,checkinError}=scope.GDScanTest;
 const token='GD1:00000000-1111-4222-8333-444444444444';
 assert.equal(validateDinerPassToken(' '+token+' '),token);
+assert.equal(validateDinerPassToken(token.toLowerCase()),token);
+assert.equal(validateDinerPassToken(' gd1:ABCDEFAB-1111-4222-8333-ABCDEFABCDEF '),'GD1:abcdefab-1111-4222-8333-abcdefabcdef');
 for(const bad of ['', 'GD1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','GD1:00000000-1111-4222-8333-44444444444z','invalid','GD1:00000000-1111-4222-8333-444444444444\\nwrong']){
  assert.throws(()=>validateDinerPassToken(bad),/Codice non valido/);
 }
 assert.match(checkinError({message:'QR_SCADUTO_O_UTILIZZATO'}),/scaduto/);
 assert.match(checkinError({message:'VISITA_GIA_REGISTRATA'}),/già stata registrata/);
 assert.match(checkinError({message:'gd_no_self_checkin'}),/tuo DinerPass/);
+assert.match(checkinError({message:'ACCESSO_BUSINESS_NON_ATTIVO'}),/Accesso del locale/);
+assert.match(checkinError({message:'PROFILO_CLIENTE_NON_VALIDO'}),/Profilo cliente/);
+assert.match(checkinError({message:'LOGIN_RICHIESTO'}),/Accesso non valido/);
 assert.doesNotMatch(checkinError({message:'internal error: secret SQL connection details'}),/secret|SQL/);
 assert.match(src,/rejectedScanToken=scannedValue;rejectedScanUntil=Date\.now\(\)\+4000/);
 assert.match(src,/value===rejectedScanToken&&Date\.now\(\)<rejectedScanUntil/);
