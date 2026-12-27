@@ -50,3 +50,14 @@
 
 /* Shared notification center */
 .gd-notification-bell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border:1px solid currentColor;border-color:rgba(60,60,60,.15);border-radius:50%;background:transparent;color:inherit;flex-shrink:0;cursor:pointer}.gd-notification-count{position:absolute;top:-3px;right:-5px;min-width:20px;height:20px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:#a83d39;color:white;border-radius:999px;font-size:11px;font-weight:700;line-height:1}.gd-notification-count[hidden]{display:none}
+
+/* Native notification consent dialog, outside the Home layout */
+.gd-push-consent{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(420px,calc(100% - 32px));max-width:100%;max-height:calc(100% - 32px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;padding:0;border:1px solid #ded0df;border-radius:24px;background:#fff;color:#421c39;box-shadow:0 24px 80px #25152d45}
+.gd-push-consent:not([open]){display:none}
+.gd-push-consent::backdrop{background:rgba(35,20,42,.48)}
+.gd-push-consent-inner{padding:24px;gap:12px}
+.gd-push-consent-inner h2{margin:0;font-size:clamp(22px,5vw,28px);line-height:1.15}
+.gd-push-consent-inner p{margin:0}
+.gd-push-consent-inner .btn{min-height:44px}
+.gd-push-consent-inner .btn:focus-visible{outline:3px solid #8055a0;outline-offset:3px}
+@media(max-width:380px){.gd-push-consent-inner{padding:18px}}
