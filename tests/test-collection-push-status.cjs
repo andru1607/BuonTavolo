@@ -33,6 +33,23 @@ async function run(source){
  p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.resolveSub(null);await Promise.resolve();p.resolveStatus({ready:'true',subscribed:true});await pending;check(p.state.pushStatus===null,'malformed push status cannot enable controls');
  p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.resolveSub(null);await Promise.resolve();p.state.pushStatusRequest++;p.resolveStatus({ready:true,subscribed:true});await pending;check(p.state.pushStatus.subscribed===undefined,'invalidated status request cannot overwrite later operation');
  p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.state.side='merchant';p.resolveSub(null);await pending;check(p.calls.length===0,'role change suppresses pending status request');
+ const prompt=section('  function pushSetupPrompt(', '  function pushDeliveryStatus(');
+ const promptCase=new Function('code','opts',`
+ const state={user:opts.user===false?null:{id:opts.demo?'preview-only-user':'u1',user_metadata:{gd_push_wanted:false}},pushStatus:opts.status??{ready:true,subscribed:false}};
+ const window={Notification:{permission:opts.denied?'denied':'default'},GoodDinerAuthUX:{emailConfirmed:()=>!opts.unconfirmed}};
+ const pushDeviceOptedOut=()=>!!opts.off,iosPushNeedsInstall=()=>!!opts.ios,pushSupported=()=>!opts.unsupported;
+ const e=x=>x,button=(label,action)=>'<button data-action="'+action+'">'+label+'</button>';
+ return eval('(function(){'+code+';return pushSetupPrompt();})()');
+ `);
+ const show=o=>promptCase(prompt,o);
+ check(show({}).includes('Vuoi attivare le notifiche?')&&show({}).includes('push-on')&&show({}).includes('push-dismiss'),'eligible device gets explicit yes/no even without prior push preference');
+ check(!show({off:true})&&!show({demo:true})&&!show({unconfirmed:true})&&!show({user:false})&&!show({status:{ready:true,subscribed:true}}),'dismissed, subscribed, demo and unauthenticated cases do not prompt');
+ check(show({ios:true}).includes('schermata Home')&&!show({ios:true}).includes('data-action="push-on"'),'iOS browser receives installation guidance without permission request');
+ check(show({unsupported:true}).includes('Chrome su Android')&&!show({unsupported:true}).includes('data-action="push-on"'),'unsupported Android/browser gets guidance');
+ check(show({denied:true}).includes('permesso è negato')&&!show({denied:true}).includes('data-action="push-on"'),'denied permission provides settings guidance');
+ check(show({status:{ready:false,subscribed:false}}).includes('servizio non è ancora disponibile')&&!show({status:{ready:false,subscribed:false}}).includes('data-action="push-on"'),'unready server never exposes subscribe');
+ check(!source.includes('name="pushWanted" checked'),'signup push preference is not preselected');
+ check(source.includes("toast('Notifiche aggiornate.')"),'notification center refresh gives success feedback');
  check(source.includes("name==='collection-select'&&!state.dinerpassCollection?.cards?.some(c=>c.code===el.dataset.id&&c.unlocked)"),'collection selection checks server entitlement');
  check(source.includes("normalized.selected!==el.dataset.id"),'selection verifies returned selection');
  check(source.includes("Il servizio push non è al momento operativo"),'unready push notice exists');
