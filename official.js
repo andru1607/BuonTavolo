@@ -607,6 +607,35 @@ const GD = (() => {
       render();const target=document.getElementById('booking-card-'+id);target?.focus?.({preventScroll:true});target?.scrollIntoView?.({block:'center'});
     }catch(error){if(current())throw error;}finally{if(current())busy(false);}
   }
+  // Email URLs are navigation hints only; the existing authenticated booking RPC remains authoritative.
+  function bookingMailEntry(search,hash=''){
+    if(hash)return null;
+    try{
+      const p=new URLSearchParams(search||''),uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+      const booking=p.getAll('gd_booking_id'),agenda=p.getAll('gd_booking_agenda'),venue=p.getAll('gd_venue'),keys=[...p.keys()];
+      if(keys.length===1&&booking.length===1&&uuid.test(booking[0]))return {kind:'customer',id:booking[0].toLowerCase()};
+      if(keys.length===2&&agenda.length===1&&agenda[0]==='1'&&venue.length===1&&uuid.test(venue[0]))return {kind:'merchant',id:venue[0].toLowerCase()};
+      return null;
+    }catch{return null;}
+  }
+  async function openBookingMailEntry(){
+    const entry=bookingMailEntry(window.location?.search,window.location?.hash),uid=state.user?.id,g=accountLoadGeneration;
+    if(!entry||!uid||uid==='preview-only-user'||state.profile?.id!==uid||isAnon()||!state.user.email_confirmed_at||state.view!=='app')return;
+    // Consume this exact route once; never remove an Auth fragment or another feature's query.
+    try{window.history.replaceState(null,'',window.location.pathname||'/');}catch{return;}
+    const current=()=>uid===state.user?.id&&g===accountLoadGeneration;
+    if(entry.kind!==state.side){toast('Collegamento non disponibile per questo account.');return;}
+    if(entry.kind==='merchant'){
+      if(verifiedRestaurant()?.id!==entry.id||state.merchantLicense?.is_usable!==true){
+        toast('Collegamento non disponibile per il locale attivo. Se gestisci più locali, seleziona quello corretto e riapri l’email.');return;
+      }
+      state.bookingAgendaPanel='service';state.bookingAgendaStatus='all';state.bookingAgendaSearch='';
+      try{await openBookings(true,null,romeDay());}catch{if(current())toast('Agenda non disponibile. Riprova dall’app.');}
+      return;
+    }
+    state.noticeReturnSection=state.section;state.view='booking-notices';render();
+    try{await openNoticeBooking(entry.id);}catch{if(current())toast('Prenotazione non disponibile. Riprova dall’app.');}
+  }
   function bookingNoticeView(){
     const n=state.bookingNotices,items=Array.isArray(n?.items)?n.items.filter(x=>x&&typeof x==='object'):[],reminders=(Array.isArray(n?.reminders)?n.reminders:[]).filter(b=>b&&Date.parse(b.starts_at)>Date.now()&&Date.parse(b.starts_at)<=Date.now()+86400000&&(!b.status||b.status==='confirmed')).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)),unread=Number(n?.unread)||0,filter=state.noticeFilter||'all';
     const rows=items.filter(x=>filter==='all'||!x.read_at).sort((a,b)=>Number(Boolean(a.read_at))-Number(Boolean(b.read_at))||Date.parse(b.created_at||b.starts_at)-Date.parse(a.created_at||a.starts_at));
@@ -1279,6 +1308,7 @@ const GD = (() => {
         catch(error){if(generation===accountLoadGeneration&&state.user?.id===id){sessionStorage.setItem(pendingKey,raw);toast('Richiesta del locale da completare: '+error.message);}}
       }
     }
+    if(generation===accountLoadGeneration)await openBookingMailEntry();
     return failed.length===0&&!scopedVisits.error&&!scopedReviews.error;
   }
   async function refresh(){
