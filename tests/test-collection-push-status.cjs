@@ -1,0 +1,83 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+async function run(source){
+ const passed=[],check=(v,m)=>{if(!v)throw Error(m);passed.push(m)};
+ const section=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);if(i<0||j<=i)throw Error('Missing '+a);return source.slice(i,j);};
+ const code=section('  function normalizeDinerpassCollection(','  function dinerpassCollectionView(');
+ const {normalizeDinerpassCollection:normalize,nextDinerpassMilestone:next}=new Function(code+'return {normalizeDinerpassCollection,nextDinerpassMilestone};')();
+ const original={code:'original',name:'Original',threshold:0,unlocked:true},explorer={code:'explorer',name:'Explorer',threshold:10,unlocked:false},icon={code:'icon',name:'Icon',threshold:50,unlocked:false},welcome={code:'andruwear-welcome',name:'Andruwear',threshold:0,unlocked:false};
+ const d=normalize({cards:[icon,welcome,explorer,original,explorer,null,{...icon,code:'bad/code'},{...icon,code:'invalid',unlocked:'true'}],selected:'icon',progress:5});
+ check(d.cards.length===3&&d.selected==='original','malformed, duplicate, hidden welcome and locked selection handled');
+ check(next(d).code==='explorer','next milestone is earliest locked positive threshold');
+ check(d.cards.find(c=>c.code==='explorer').unlocked===false,'progress cannot grant entitlement');
+ check(normalize({cards:[explorer],selected:'explorer',progress:100}).selected===null,'no locked card selected');
+ check(normalize({cards:[{...welcome,unlocked:true}],selected:welcome.code,progress:0}).selected===welcome.code,'earned welcome edition preserved');
+ check(next(normalize({cards:[original],selected:'original',progress:100}))===null,'all available milestones exhausted');
+ check(normalize({cards:null})===null,'unavailable catalog rejected');
+ check(normalize({cards:[original],progress:-4}).progress===0,'invalid progress normalized');
+ const push=section('  async function loadPushStatus(','  function pushSetupPrompt(');
+ const setup=new Function('code',`
+ let accountLoadGeneration=1,resolveReg,resolveSub,resolveStatus;
+ const state={user:{id:'u1'},side:'customer',pushStatus:{ready:true}},sb={},calls=[];
+ const window={Notification:{permission:'granted'},GoodDinerAuthUX:{emailConfirmed:()=>true}};
+ const pushRegistration=()=>new Promise(r=>resolveReg=r);
+ const reg={pushManager:{getSubscription:()=>new Promise(r=>resolveSub=r)}};
+ const pushDeviceRPC=(a,p)=>{calls.push({a,p});return new Promise(r=>resolveStatus=r);};
+ const wantsPush=()=>false,iosPushNeedsInstall=()=>false;
+ const invoke=eval('(function(){'+code+';return loadPushStatus;})()');
+ return {state,invoke,calls,reg,bump:()=>accountLoadGeneration++,resolveReg:x=>resolveReg(x),resolveSub:x=>resolveSub(x),resolveStatus:x=>resolveStatus(x)};
+ `);
+ let p=setup(push),pending=p.invoke();p.bump();p.resolveReg(p.reg);await pending;check(p.calls.length===0,'stale service worker lookup cannot call new account push RPC');
+ p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.bump();p.resolveSub({endpoint:'fake'});await pending;check(!p.calls.length,'stale subscription lookup cannot call new account push RPC');
+ p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.resolveSub(null);await Promise.resolve();p.resolveStatus({ready:false,subscribed:false});await pending;check(p.state.pushStatus.ready===false,'current worker unready state displayed');
+ p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.resolveSub(null);await Promise.resolve();p.resolveStatus({ready:'true',subscribed:true});await pending;check(p.state.pushStatus===null,'malformed push status cannot enable controls');
+ p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.resolveSub(null);await Promise.resolve();p.state.pushStatusRequest++;p.resolveStatus({ready:true,subscribed:true});await pending;check(p.state.pushStatus.subscribed===undefined,'invalidated status request cannot overwrite later operation');
+ p=setup(push);pending=p.invoke();p.resolveReg(p.reg);await Promise.resolve();p.state.side='merchant';p.resolveSub(null);await pending;check(p.calls.length===0,'role change suppresses pending status request');
+ const prompt=section('  function pushSetupPrompt(', '  function pushDeliveryStatus(');
+ const promptCase=new Function('code','opts',`
+ const state={user:opts.user===false?null:{id:opts.demo?'preview-only-user':'u1',user_metadata:{gd_push_wanted:false}},pushStatus:opts.status??{ready:true,subscribed:false}};
+ const window={Notification:{permission:opts.denied?'denied':'default'},GoodDinerAuthUX:{emailConfirmed:()=>!opts.unconfirmed}};
+ const pushDeviceOptedOut=()=>!!opts.off,iosPushNeedsInstall=()=>!!opts.ios,pushSupported=()=>!opts.unsupported;
+ const e=x=>x,button=(label,action)=>'<button data-action="'+action+'">'+label+'</button>';
+ return eval('(function(){'+code+';return pushSetupPrompt();})()');
+ `);
+ const show=o=>promptCase(prompt,o);
+ check(show({}).includes('Vuoi attivare le notifiche?')&&show({}).includes('push-on')&&show({}).includes('push-dismiss'),'eligible device gets explicit yes/no even without prior push preference');
+ check(!show({off:true})&&!show({demo:true})&&!show({unconfirmed:true})&&!show({user:false})&&!show({status:{ready:true,subscribed:true}}),'dismissed, subscribed, demo and unauthenticated cases do not prompt');
+ check(show({ios:true}).includes('schermata Home')&&!show({ios:true}).includes('data-action="push-on"'),'iOS browser receives installation guidance without permission request');
+ check(show({unsupported:true}).includes('Chrome su Android')&&!show({unsupported:true}).includes('data-action="push-on"'),'unsupported Android/browser gets guidance');
+ check(show({denied:true}).includes('permesso è negato')&&!show({denied:true}).includes('data-action="push-on"'),'denied permission provides settings guidance');
+ check(show({status:{ready:false,subscribed:false}}).includes('servizio non è ancora disponibile')&&!show({status:{ready:false,subscribed:false}}).includes('data-action="push-on"'),'unready server never exposes subscribe');
+
+ check(show({}).includes('<dialog id="gd-push-consent"')&&show({}).includes('aria-labelledby="gd-push-consent-title"')&&show({}).includes('aria-describedby="gd-push-consent-copy"'),'native modal has a label and description');
+ check(!show({}).includes('<section class="card stack gd-push-settings"'),'consent is not an inline Home card');
+ check(source.includes("layout("+String.fromCharCode(96)+'<main class="container page">')&&!source.includes("${state.view==='app'?pushSetupPrompt():''}"),'consent removed from main content');
+ check(source.includes("state.view==='app'&&['pass','merchant'].includes(state.section)?pushSetupPrompt()"),'consent limited to customer and merchant Home, not recovery');
+ const modalCode=section('  function mountPushConsentDialog(','  function pushTestToolsEnabled(');
+ const mountCase=({missing=false,unsupported=false,busy=false,previousOpen=false,previousAction=''}={})=>{
+  const calls=[],listeners={};
+  const dismiss={click:()=>calls.push('dismiss'),focus:()=>calls.push('focus-dismiss')};
+  const yes={focus:()=>calls.push('focus-yes')};
+  const dialog={addEventListener:(name,fn)=>listeners[name]=fn,querySelector:sel=>sel.includes('push-dismiss')?dismiss:yes};
+  if(!unsupported)dialog.showModal=()=>calls.push('show');
+  const document={getElementById:id=>id==='gd-push-consent'?(missing?null:dialog):{focus:()=>calls.push('focus-bell')}};
+  new Function('document','state','previousOpen','previousAction',modalCode+';mountPushConsentDialog(previousOpen,previousAction);')(document,{user:{id:'fixture'},view:'app',busy},previousOpen,previousAction);
+  if(listeners.cancel)listeners.cancel({preventDefault:()=>calls.push('prevent')});
+  return calls;
+ };
+ check(mountCase().join(',')==='show,prevent,dismiss','Escape takes the existing opt-out path without requesting permission');
+ check(mountCase({busy:true}).join(',')==='show,prevent','Escape cannot interrupt an active operation');
+ check(mountCase({previousOpen:true,previousAction:'push-on'}).join(',')==='show,focus-yes,prevent,dismiss','rerender preserves affirmative control focus');
+ check(mountCase({missing:true,previousOpen:true}).join(',')==='focus-bell','dismissal restores focus to notification center');
+ check(mountCase({unsupported:true}).length===0,'unsupported native dialog does not block the app');
+
+ check(!source.includes('name="pushWanted" checked'),'signup push preference is not preselected');
+ check(source.includes("toast('Notifiche aggiornate.')"),'notification center refresh gives success feedback');
+ check(source.includes("name==='collection-select'&&!state.dinerpassCollection?.cards?.some(c=>c.code===el.dataset.id&&c.unlocked)"),'collection selection checks server entitlement');
+ check(source.includes("normalized.selected!==el.dataset.id"),'selection verifies returned selection');
+ check(source.includes("Il servizio push non è al momento operativo"),'unready push notice exists');
+ check(!source.includes("Accesso iniziale gratuito di almeno sei mesi"),'obsolete commercial wording removed');
+ return passed;
+}
+module.exports=run;
+if(require.main===module)run(fs.readFileSync(path.join(__dirname,'..','official.js'),'utf8')).then(rows=>{for(const r of rows)console.log('PASS '+r);}).catch(e=>{console.error(e);process.exitCode=1;});

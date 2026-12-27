@@ -30,11 +30,15 @@ assert.match(css,/@media\(max-width:360px\)/);
 assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 assert.match(demoCss,/\.v73-app \.mobile-bottom/);
 assert.match(demoCss,/\.v73-app \.sidebar/);
-assert.match(app,/const navIcons=\{merchant:'store',pass:'scan',bookings:'calendar',visits:'clock',reviews:'star',profile:'user'\}/);
+assert.match(app,/const navIcons=\{merchant:'store',pass:'scan',bookings:merchant\?'calendar':'search',visits:'clock',reviews:'star',profile:'user'\}/);
 assert.match(app,/\$\{navIcon\(s\)\}<span>\$\{label\}<\/span>/);
-assert.match(app,/Il tuo pass personale per registrare una presenza al ristorante/);
+// Guest welcome is intentionally distinct from the indexable product guide.
+assert.match(app,/<h1 id="gd-entry-title">Benvenuto<span>\.<\/span><\/h1>/);
+assert.match(app,/<p class="gd-entry-slogan">Il rispetto è reciproco\.<\/p>/);
+assert.match(home,/prenota dove disponibile e registra le visite con il DinerPass personale/);
+assert.match(read("scopri.html"),/prenota un tavolo dove disponibile/);
 assert.match(app,/Le valutazioni personali non sono attive durante il pilota/);
-const cacheVersion=sw.match(/const CACHE='gooddiner-real-v(\d+)'/);assert.ok(cacheVersion&&Number(cacheVersion[1])>=106,'production cache version must not regress');
+const cacheVersion=sw.match(/const CACHE='gooddiner-real-v(\d+)(?:-[a-z0-9-]+)?'/);assert.ok(cacheVersion&&Number(cacheVersion[1])>=106,'production cache version must not regress');
 assert.match(sw,/'\/design-v2\.css'/);
 assert.match(sw,/'\/demo-design-v2\.css'/);
 const lines=css.split('\n').filter(x=>!x.trim().startsWith('/*'));
@@ -58,6 +62,26 @@ assert.equal(css.split('{').length-1,css.split('}').length-1,'main design CSS br
 assert.equal(demoCss.split('{').length-1,demoCss.split('}').length-1,'demo design CSS braces unbalanced');
 console.log('PASS: design 2.0 pages, iPhone tabs, QR/dashboard styles, cache and readable palette');
 
-const approved=css.split('/* GoodDiner 2.0')[1];assert.ok(approved,'approved unified design missing');assert.doesNotMatch(approved,/gradient\(/,'approved design must not use decorative gradients');assert.match(approved,/--plum:#421C39/);assert.match(approved,/min-height:48px/);assert.match(approved,/min-height:60px/);assert.match(approved,/prefers-reduced-motion/);assert.match(approved,/background-image:none/);
+const approved=css.split('/* GoodDiner 2.0')[1];assert.ok(approved,'approved unified design missing');const [flat,premium]=approved.split('/* GoodDiner premium depth');assert.doesNotMatch(flat,/gradient\(/,'base identity remains unchanged');assert.ok(premium,'approved premium depth missing');assert.match(premium,/linear-gradient/);assert.match(premium,/object-fit:contain;filter:none/);assert.match(approved,/--plum:#421C39/);assert.match(approved,/min-height:48px/);assert.match(approved,/min-height:60px/);assert.match(approved,/prefers-reduced-motion/);assert.match(approved,/background-image:none/);
 for(const bg of ['#E5D6EF','#F8DECF','#F0D6E2','#FAF7F5','#FFFFFF']){const a=luminance('#421C39'),b=luminance(bg);assert.ok((b+.05)/(a+.05)>=4.5,'plum contrast on '+bg);}
 console.log('PASS: approved Plum & Pastel identity, flat surfaces, contrast and control sizing rules');
+
+/* Visual direction must preserve real artwork and readable control colors. */
+const visual=css.split('/* GoodDiner Visual Direction · 19 Dec 2026')[1];
+assert.ok(visual,'missing new visual direction');
+for(const selector of ['.gd-customer-home .client-banner','.gd-home-priority','.gd-explore-photo','.gd-home-discovery','.gd-profile-identity','.gd-collection-overview','.gd-discovery-map','.gd-merchant-metrics','.gd-review-score','.gd-booking-confirmation','.form-card','.mobile-nav','.business-body .business-hero'])assert.ok(visual.includes(selector),selector);
+assert.doesNotMatch(visual,/url\s*\(/i,'no external or fabricated image sources added');
+assert.doesNotMatch(visual,/\.gd-edition-art\s*\{/,'original DinerPass artwork styling preserved');
+for(const [fg,bg] of [['#fff','#421C39'],['#fff','#65356F'],['#625361','#ede1f4'],['#421C39','#e8d7f0'],['#625361','#fcf9fe']]){
+ const norm=x=>x==='#fff'?'#ffffff':x,a=luminance(norm(fg)),b=luminance(norm(bg));assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,fg+' on '+bg);
+}
+const studioStyle=read('studio/style.css'),publicStyle=read('install.css');
+assert.ok(studioStyle.includes('GoodDiner visual direction · 19 Dec 2026')&&publicStyle.includes('GoodDiner visual direction · public introduction'));
+for(const [name,style] of [['Studio',studioStyle],['Public',publicStyle]])assert.equal(style.split('{').length,style.split('}').length,name+' CSS braces');
+console.log('PASS: consumer and professional visual hierarchy, contrast, original artwork, no new image sources');
+
+const hospitality=css.split('/* GoodDiner hospitality flow')[1];assert.ok(hospitality,'hospitality layout');for(const selector of ['.gd-venue-editorial-header','.gd-venue-reservation-panel','.gd-booking-stage','.gd-booking-ticket','.gd-ticket-facts'])assert.ok(hospitality.includes(selector),selector);assert.doesNotMatch(hospitality,/url\s*\(/i);console.log('PASS: venue editorial layout and booking stages');
+
+const journal=css.split('/* GoodDiner activity & service design')[1];assert.ok(journal,'activity and service layout');for(const selector of ['.gd-activity-editorial','.gd-activity-four','.gd-visit-record-identity','.gd-personal-review-metrics','.gd-manager-editorial','.gd-service-date-heading','.gd-room-metrics','.gd-room-table-symbol'])assert.ok(journal.includes(selector),selector);assert.doesNotMatch(journal,/url\s*\(/i);console.log('PASS: activity journal, service and digital room design');
+
+const coherence=css.split('/* GoodDiner final coherence pass')[1];assert.ok(coherence,'final shared layout');for(const selector of ['.gd-notice-editorial','.gd-notice-inbox','.gd-notice-group','.gd-collection-editorial','.gd-collection-library','.gd-edition-caption','.gd-settings-tabs','.gd-settings-account','.gd-settings-privacy'])assert.ok(coherence.includes(selector),selector);assert.doesNotMatch(coherence,/url\s*\(/i);assert.doesNotMatch(coherence,/\.gd-edition-art\s*\{/);console.log('PASS: inbox, original DinerPass collection and settings coherence');

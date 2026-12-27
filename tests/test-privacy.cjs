@@ -19,20 +19,25 @@ async function exercise(){
  vm.runInNewContext(exportCode,{window:exportedWindow});
  const clientData=exportedWindow.GoodDinerDataExport;
  const user={id:'customer-1',email:'client@example.test',is_anonymous:false};
- const requested=[],pages=[],privateCalls=[];
+ const requested=[],pages=[],privateCalls=[];let listener=null,unsubscribed=0;
  const sb={
-  auth:{getUser:async()=>({data:{user},error:null})},
+  auth:{getUser:async()=>({data:{user},error:null}),onAuthStateChange(fn){listener=fn;return{data:{subscription:{unsubscribe(){unsubscribed++;listener=null;}}}}}},
   async rpc(name,p){assert.equal(name,'gooddiner_export_private');assert.equal(p.p_offset,0);privateCalls.push(p.p_category);return {data:p.p_category==='bookings'?[{id:'own-booking'}]:[],error:null};},
   from(table){
     let ownField=null,ownId=null;
+    const ordering=[];
     return {
-      select(){return this;},eq(field,value){ownField=field;ownId=value;return this;},order(){return this;},
+      select(){return this;},eq(field,value){ownField=field;ownId=value;return this;},order(field){ordering.push(field);return this;},
       async single(){return {data:{id:user.id,nickname:'Cliente',customer_code:'GD-OWN'},error:null};},
       async range(start,end){
         requested.push({table,ownField,ownId,start,end});
         if(ownId!==user.id)throw Error('Export not restricted to authenticated user');
         if(table!=='visits')return {data:[],error:null};
-        const result=Array.from({length:501},(_,i)=>({id:'visit-'+i,customer_id:user.id})).slice(start,end+1);
+        // Equal timestamps can be returned in different orders for separate requests.
+        const tied=Array.from({length:501},(_,i)=>({id:'visit-'+i,customer_id:user.id,checked_in_at:'2026-11-30T12:00:00Z'}));
+        if(ordering.includes('id')) tied.sort((a,b)=>a.id.localeCompare(b.id));
+        else if(start>0) tied.reverse();
+        const result=tied.slice(start,end+1);
         pages.push(result.length);
         return {data:result,error:null};
       }
@@ -41,6 +46,7 @@ async function exercise(){
  };
  const data=await clientData.collect(sb,user);
  assert.equal(data.visits.length,501,'all personal rows beyond 250 are exported');
+ assert.equal(new Set(data.visits.map(row=>row.id)).size,501,'each visit with an identical timestamp exported once');
  assert.deepEqual(pages,[500,1]);
  assert.equal(data.account.email,'client@example.test');
  assert.equal(privateCalls.length,13);assert.equal(data.bookings[0].id,'own-booking');assert.ok(privateCalls.includes('push_preferences'));
@@ -48,7 +54,12 @@ async function exercise(){
  assert.ok(requested.every(item=>item.ownId===user.id));
  assert.equal(requested.find(item=>item.table==='privacy_requests').ownField,'requester_id');
  assert.ok(!JSON.stringify(data).includes('access_token'));
- await assert.rejects(clientData.collect({auth:{getUser:async()=>({data:{user:{id:'another'}}})}},user),/Sessione non valida/);
+ assert.equal(unsubscribed,1);
+ await assert.rejects(clientData.collect({auth:{getUser:async()=>({data:{user:{id:'another'}}}),onAuthStateChange:sb.auth.onAuthStateChange}},user),/Sessione non valida/);
+ const originalRpc=sb.rpc;
+ sb.rpc=async()=>{listener('SIGNED_IN',{user:{id:'another'}});listener('SIGNED_IN',{user});return{data:[{id:'foreign-fixture'}],error:null};};
+ await assert.rejects(clientData.collect(sb,user),/Sessione cambiata/);
+ assert.equal(unsubscribed,3);sb.rpc=originalRpc;
 
  const events={},app={innerHTML:'',classList:{toggle(){}}},toast={};
  const privacyRows=[];
@@ -61,7 +72,7 @@ async function exercise(){
         select(){return this;},eq(){return this;},order(){return this;},limit(){return this;},
         get data(){return table==='privacy_requests'?privacyRows:[];},get error(){return null;},
         single(){return {data:{id:user.id,nickname:'Cliente',customer_code:'GD-OWN'},error:null};},
-        insert(payload){insertCount++;if(table==='privacy_requests')privacyRows.push({id:'req-1',...payload,status:'received',created_at:'2026-11-21T15:00:00Z'});return Promise.resolve({error:null});}
+        insert(payload){insertCount++;if(table==='privacy_requests'){const row={id:'req-1',...payload,status:'received',created_at:'2026-11-21T15:00:00Z',resolved_at:null};privacyRows.push(row);return {select(fields){assert.equal(fields,'id,requester_id,request_kind,details,status,created_at,resolved_at');return {single:async()=>({data:row,error:null})};}};}return Promise.resolve({error:null});}
        };
      }
    })},

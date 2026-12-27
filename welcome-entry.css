@@ -1,0 +1,34 @@
+/* Guest entry only: keep Auth, legal pages, logged-in screens and PWA unchanged. */
+.gooddiner-app .gd-entry-site {background:#FAF7F5;min-height:100dvh;}
+.gooddiner-app .gd-entry-site>.topbar {display:none!important;}
+.gooddiner-app .gd-entry-site>.site-view {padding:0!important;margin:0!important;min-height:0;}
+.gooddiner-app .gd-entry-site .gd-entry {width:100%;margin:0 auto;background:#FAF7F5;color:#281E29;overflow:hidden;}
+.gd-entry-visual {position:relative;display:grid;place-items:center;min-height:clamp(205px,32svh,310px);padding:max(26px,env(safe-area-inset-top)) 24px 48px;background:linear-gradient(180deg,#291527 0%,rgba(38,18,35,.90) 32%,rgba(38,18,35,.27) 100%),url('/icons/welcome-restaurant.webp') center bottom/auto 74% no-repeat,#421C39;}
+.gd-entry-brand {display:grid;justify-items:center;gap:0;position:relative;color:#fff;text-align:center;animation:gd-entry-logo .65s ease-out both;}
+.gd-entry-brand img {display:block;width:68px;height:68px;object-fit:contain;filter:drop-shadow(0 3px 8px #160c17a0);}
+.gd-entry-brand strong {font-size:clamp(32px,8.5vw,47px);font-weight:850;line-height:1.04;letter-spacing:-.065em;color:#fff;text-shadow:0 2px 14px #150b14b0;}
+.gd-entry-brand strong span,.gd-entry-content h1 span {color:#b789ce;}
+.gd-entry-wave {position:absolute;bottom:-1px;left:0;width:100%;height:44px;display:block;}
+.gd-entry-content {max-width:480px;margin:0 auto;padding:12px clamp(20px,5.5vw,32px) 25px;text-align:center;}
+.gooddiner-app .gd-entry-content h1 {margin:0 0 7px;font-size:clamp(39px,10.5vw,60px);font-weight:850;letter-spacing:-.06em;line-height:1.04;color:#421C39;overflow-wrap:anywhere;}
+.gd-entry-lead {margin:0 auto 25px;color:#625361;font-size:16px;line-height:1.45;max-width:35ch;}
+.gd-entry-actions {display:grid;gap:10px;}
+.gooddiner-app .gd-entry .gd-entry-actions .btn {width:100%;min-height:53px;display:flex;justify-content:center;align-items:center;gap:10px;padding:12px 16px;border-radius:28px;font-size:16px;font-weight:750;line-height:1.3;text-align:center;white-space:normal;}
+.gooddiner-app .gd-entry .gd-entry-primary {color:#fff;background:linear-gradient(120deg,#633653,#421C39);border:1px solid #421C39;box-shadow:0 8px 20px #421c391f;}
+.gooddiner-app .gd-entry .gd-entry-secondary {background:transparent;color:#421C39;border:1.5px solid #744a6f;box-shadow:none;}
+.gd-entry-discover {font-size:13px;line-height:1.5;color:#625361;margin:19px 0 21px;}
+.gd-entry-discover a {color:#421C39;font-weight:750;text-decoration:underline;text-underline-offset:3px;}
+.gd-entry-business {display:flex;gap:13px;align-items:center;min-height:71px;background:#F0E7F5;border:1px solid #E1D5E0;color:#421C39;border-radius:17px;padding:12px 14px;text-decoration:none;text-align:left;}
+.gd-entry-store {flex:none;display:grid;place-items:center;background:#E5D6EF;border-radius:11px;width:42px;height:42px;color:#633653;}
+.gd-entry-business-copy {min-width:0;flex:1;display:grid;gap:2px;}
+.gd-entry-business-copy strong {font-size:15px;line-height:1.25;color:#421C39;}
+.gd-entry-business-copy small {font-size:12px;line-height:1.3;color:#625361;}
+.gd-entry-chevron {flex:none;color:#633653;font-size:28px;line-height:1;}
+.gd-entry-slogan {font-size:14px;font-style:italic;font-weight:700;color:#633653;margin:22px 0 0;}
+.gooddiner-app .gd-entry-site .foot {background:#FAF7F5;color:#625361;padding:12px 16px max(16px,env(safe-area-inset-bottom));border-top:1px solid #E1D5E0;font-size:11px;}
+.gooddiner-app .gd-entry-site .foot .container {width:100%;max-width:720px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;text-align:center;}
+.gooddiner-app .gd-entry-site .foot a {color:#421C39;}
+@keyframes gd-entry-logo {from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(min-width:740px){.gooddiner-app .gd-entry-site .gd-entry{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:stretch;max-width:1050px;margin:clamp(24px,6vh,60px) auto;border:1px solid #E1D5E0;border-radius:28px;box-shadow:0 18px 65px #421c3912}.gd-entry-visual{min-height:510px;background-size:auto 90%;padding:35px}.gd-entry-wave{display:none}.gd-entry-content{align-self:center;padding:35px 30px}.gd-entry-brand strong{font-size:49px}.gd-entry-brand img{width:95px;height:95px}}
+@media(max-width:360px){.gd-entry-visual{min-height:188px}.gd-entry-content{padding-left:16px;padding-right:16px}.gd-entry-content h1{font-size:39px}.gooddiner-app .gd-entry .gd-entry-actions .btn{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.gd-entry-brand{animation:none}.gd-entry *{scroll-behavior:auto!important;transition:none!important}}

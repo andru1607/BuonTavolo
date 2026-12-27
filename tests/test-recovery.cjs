@@ -14,6 +14,7 @@ async function testRecovery() {
   let lastInsert = null;
   let profileUpdateError = null;
   const query = {
+    data: [], error: null,
     update() {
       return {eq: () => ({select: () => ({single: async () => ({error: profileUpdateError})})})};
     },
@@ -24,9 +25,9 @@ async function testRecovery() {
   const context = {
     sdk: {createClient: () => ({
       auth: {
-        onAuthStateChange(fn) { fn('PASSWORD_RECOVERY'); },
+        onAuthStateChange(fn) { fn('PASSWORD_RECOVERY',{user}); },
         getUser: async () => ({data: {user}}),
-        resetPasswordForEmail: async email => { recoveryEmails.push(email); return {error:null}; },
+        resetPasswordForEmail: async (email,options) => { recoveryEmails.push({email,redirectTo:options.redirectTo}); return {error:null}; },
         resend: async payload=>{resent.push(payload);return {error:null};},
         updateUser: async () => ({error: fail ? {message: 'Errore di prova'} : null})
       },
@@ -40,7 +41,7 @@ async function testRecovery() {
   };
   const js = fs.readFileSync(path.join(__dirname, '../official.js'), 'utf8');
   await vm.runInNewContext(js.replace(/import\('https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase[^']+'\)/, 'Promise.resolve(globalThis.sdk)'), context);
-  const submit = () => events.submit({preventDefault() {}, target: {id: 'reset-form', elements: {password: {value: 'solo-prova-locale'}}}});
+  const submit = () => events.submit({preventDefault() {}, target: {id: 'reset-form', elements: {password: {value: 'solo-prova-locale'},confirmPassword:{value:'solo-prova-locale'}}}});
   assert.match(app.innerHTML, /id="reset-form"/);
   await submit();
   assert.match(app.innerHTML, /id="reset-form"/);
@@ -65,20 +66,20 @@ async function testRecovery() {
   assert.doesNotMatch(app.innerHTML, /resend-confirm-form/);
   gd.setView('forgot');
   await requestRecovery();
-  assert.deepEqual(recoveryEmails, ['cliente@example.test', 'cliente@example.test']);
+  assert.deepEqual(recoveryEmails, [1,2].map(()=>({email:'cliente@example.test',redirectTo:'https://www.gooddiner.it/'})));
   gd.setView('confirm');
   assert.match(app.innerHTML, /resend-confirm-form/);
   const restaurant='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
-  const origin='https://example.test';
+  const origin='https://buontavolo.vercel.app', official='https://www.gooddiner.it';
   const resend=()=>events.submit({preventDefault(){},target:{id:'resend-confirm-form',elements:{email:{value:'cliente@example.test'}}}});
   for(const channel of ['flyer','social']){
     context.window.location={origin,search:'?gd_invite='+restaurant+'&gd_source='+channel};
     await resend();
-    assert.equal(resent.at(-1).options.emailRedirectTo,origin+'/?gd_invite='+restaurant+'&gd_source='+channel);
+    assert.equal(resent.at(-1).options.emailRedirectTo,official+'/?gd_invite='+restaurant+'&gd_source='+channel);
   }
   context.window.location={origin,search:'?gd_invite=invalid&gd_source=flyer'};
   await resend();
-  assert.equal(resent.at(-1).options.emailRedirectTo,origin+'/');
+  assert.equal(resent.at(-1).options.emailRedirectTo,official+'/');
   context.window.location={origin,search:''};
 
   gd.state.profile = {id:'demo', nickname:'Ospite', customer_code:'GD-TEST'};
@@ -184,9 +185,13 @@ async function testRecovery() {
   gd.state.section='reviews';gd.render();
   assert.match(app.innerHTML,/Commento della mia visita/);
   assert.doesNotMatch(app.innerHTML,/RECENSIONE DI UN ALTRO OSPITE/);
-  assert.match(app.innerHTML,/Traguardo: 10 recensioni positive/);
-  assert.doesNotMatch(app.innerHTML,/Traguardo: 20 recensioni positive/);
+  gd.state.view="customer-wallet";gd.render();
+  assert.match(app.innerHTML,/Programma premi in aggiornamento/);
+  assert.match(app.innerHTML,/Buono storico · traguardo 10<\/strong>/);
+  assert.doesNotMatch(app.innerHTML,/Buono storico · traguardo 20<\/strong>/);
+  assert.doesNotMatch(app.innerHTML,/Traguardo: \d+ recensioni positive|reward-claim-|reward-code|reward-cancel/);
   // Merchant register remains available to this verified operator.
+  gd.state.view="app";
   gd.state.side='merchant';gd.state.section='visits';gd.render();
   assert.match(app.innerHTML,/Ospite Esterno/);
 

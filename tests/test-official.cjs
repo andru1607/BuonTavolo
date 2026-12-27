@@ -22,7 +22,11 @@ assert.ok(!config.includes('eyJhbGci')&&!config.includes('service_role'));
 // The official app needs a real QR decoder on iPhone (native BarcodeDetector is not available).
 assert.ok(js.includes('jsqr@1.4.0/+esm'),'Safari iPhone has a QR decoder fallback');
 assert.ok(js.includes('getImageData(0,0,canvas.width,canvas.height)'),'fallback decodes frames locally');
-assert.ok(js.includes('generation!==cameraGeneration'),'stale camera permission responses cannot re-open the scanner');
+assert.match(js,/const current=\(\)=>scannerOpen&&generation===cameraGeneration&&!document\.hidden&&document\.getElementById\('camera'\)===camera;/,'camera generation, visibility and element identity guard');
+assert.match(js,/const active=\(\)=>current\(\)&&!!acquired&&scanStream===acquired;/,'camera stream ownership guard');
+assert.match(js,/acquired=await navigator\.mediaDevices\.getUserMedia[\s\S]*?if\(!current\(\)\)/,'stale camera permission responses cannot re-open the scanner');
+assert.match(js,/await video\.play\(\);\s*if\(!active\(\)\)/,'stale playback cannot keep a detached camera running');
+assert.match(js,/await detector\.detect\(video\)[\s\S]*?if\(!active\(\)\)/,'decoded results require current camera');
 assert.ok(js.includes('acquired.getTracks().forEach(t=>t.stop())'),'late camera tracks are released');
 assert.ok(js.includes("addEventListener('visibilitychange'"),'background/foreground lifecycle is handled');
 assert.match(sw,/gooddiner-real-v100/);assert.ok(!sw.includes('fetch(request).then(res=>caches.match') );

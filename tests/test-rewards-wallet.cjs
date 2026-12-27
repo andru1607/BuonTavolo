@@ -12,5 +12,10 @@ assert.match(sql,/gd_reward_one_per_visit unique\(redeemed_visit_id\)/);
 assert.match(sql,/customer_id=confirmed_visit.customer_id and reward_restaurant_id=venue/);
 assert.match(sql,/voucher.status<>'available'/);
 assert.match(sql,/rewards_enabled boolean not null default false/);
-assert.match(cfg,/rewardsEnabled: true/);
+assert.match(cfg,/rewardsEnabled: false/);
+assert.match(cfg,/reputationSharingEnabled: false/);
+assert.match(cfg,/bookingReputationEnabled: false/);
+assert.match(app,/function rewardWallet\(\)\{if\(!rewardsEnabled\)return/);
+assert.match(app,/Le recensioni sono indipendenti dai premi/);
+// Legacy SQL remains historical; not evidence of a completed server migration.
 console.log('PASS: reward wallet, participant offer, owner-bound claim and redemption, launch gate');

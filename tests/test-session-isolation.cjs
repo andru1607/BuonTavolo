@@ -4,7 +4,6 @@ const fs=require('node:fs');
 const path=require('node:path');
 const app=fs.readFileSync(path.join(__dirname,'..','official.js'),'utf8');
 for(const snippet of [
- 'let accountLoadGeneration=0;',
  'function clearAccountState(){',
  'resetScanner();clearTimeout(qrTimer);qrTimer=null;',
  'state.privacyRequests=[];',
@@ -16,6 +15,7 @@ for(const snippet of [
  "if(error){await refresh();throw Error(authMessage(error));}clearAccountState();",
  "sessionStorage.removeItem('gd_merchant_pending')"
 ])assert.ok(app.includes(snippet),'missing session isolation control: '+snippet);
+assert.match(app,/\blet\s+accountLoadGeneration\s*=\s*0\s*(?:[,;])/,'session generation must be initialized');
 const count=app.split('if(generation!==accountLoadGeneration)return;').length-1;
 assert.ok(count>=5,'check token after each awaited load to avoid stale-session data being rendered');
 assert.ok(app.includes("if(!['signup','signup-customer','signup-merchant','signin','forgot','confirm','recovery-sent'].includes(state.view))state.view='landing'"),'signed-out navigation may not be left in private account');

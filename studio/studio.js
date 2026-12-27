@@ -2,22 +2,80 @@
 const BASE='https://ixczkhmvbjszgmlqznlk.supabase.co',KEY='sb_publishable_e0YLlfwOSM1ReX9pjZZuJQ_4TCfqDPm';
 const $=id=>document.getElementById(id), el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
 const SESSION_KEY='gd-studio-session-v1';
+// Enable only after enrollment/recovery and coordinated backend cutover have been tested.
+const STUDIO_MFA_REQUIRED=false;
+let sessionEpoch=0,mfaAttempt=null;
 let token=null,refreshToken=null,expiresAt=0,remember=false,refreshing=null,data=null,tab='home',tool='restaurants',busy=false,decision=null,issued=null,billingLab=null,financeData=null,financeDays=30;let emailDrafts=null;let editionRows=null,editionEdit=null,editionJPEG=null,editionLoad=0;
 const labels={home:'Panoramica',requests:'Richieste ristoratori',invites:'Inviti ristoratori',tools:'Strumenti'};
 const statuses={pending:'In attesa',approved:'Approvata',rejected:'Rifiutata',active:'Attivo',used:'Utilizzato',expired:'Scaduto / revocato',trialing:'In prova',suspended:'Sospeso',received:'Ricevuta',in_review:'In esame',resolved:'Risolta',accepted:'Accolta'};
 const dt=v=>v?new Date(v).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):'—';
 function message(t){$('message').textContent=t;$('message').hidden=!t}
-async function api(path,body,auth=true){if(auth)await ensureSession();const headers={'apikey':KEY,'Content-Type':'application/json'};if(auth&&token)headers.Authorization='Bearer '+token;const r=await fetch(BASE+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});const j=await r.json();if(!r.ok){const e=new Error(j.message||j.msg||j.error_description||'Operazione non riuscita');e.status=r.status;e.code=j.code||j.error_code;throw e;}return j}
+async function api(path,body,auth=true){const epoch=sessionEpoch;const uid=studioClaims(token)?.sub;if(auth)await ensureSession();if(auth&&(epoch!==sessionEpoch||(uid&&uid!==studioClaims(token)?.sub)))throw Error('Sessione cambiata.');if(auth&&STUDIO_MFA_REQUIRED&&!path.startsWith('/auth/v1/')&&studioClaims(token)?.aal!=='aal2')throw Error('MFA_OPERATORE_RICHIESTA');const headers={'apikey':KEY,'Content-Type':'application/json'};if(auth&&token)headers.Authorization='Bearer '+token;const r=await fetch(BASE+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});const j=await r.json();if(auth&&(epoch!==sessionEpoch||(uid&&uid!==studioClaims(token)?.sub)))throw Error('Sessione cambiata.');if(!r.ok){const e=new Error(j.message||j.msg||j.error_description||'Operazione non riuscita');e.status=r.status;e.code=j.code||j.error_code;throw e;}return j}
 const rpc=(a,p={})=>api('/rest/v1/rpc/gooddiner_studio',{p_action:a,p_payload:p});
-function error(e){const m=e.message||'';return m.includes('STUDIO_ACCESS_DENIED')?'Questo account non è autorizzato a Studio.':m.includes('Invalid login')?'Email o password non valide.':m.includes('JWT')?'Sessione scaduta: esci e accedi di nuovo.':m.includes('ACCOUNT_RISTORATORE_NON_VERIFICATO')?'Il ristoratore deve confermare l’email.':'Operazione non riuscita: '+m}
-async function task(fn){if(busy)return;busy=true;const controls=[...document.querySelectorAll('button')];controls.forEach(x=>x.disabled=true);message('');try{await fn()}catch(e){message(error(e))}finally{busy=false;controls.forEach(x=>x.disabled=false)}}
+function error(e){const m=e.message||'';return m.includes('MFA_OPERATORE_RICHIESTA')?'Verifica a due fattori richiesta.':m.includes('STUDIO_ACCESS_DENIED')?'Questo account non è autorizzato a Studio.':m.includes('Invalid login')?'Email o password non valide.':m.includes('JWT')?'Sessione scaduta: esci e accedi di nuovo.':m.includes('ACCOUNT_RISTORATORE_NON_VERIFICATO')?'Il ristoratore deve confermare l’email.':'Operazione non riuscita: '+m}
+async function task(fn){if(busy)return;busy=true;const controls=[...document.querySelectorAll('button')];controls.forEach(x=>x.disabled=true);message('');try{await fn()}catch(e){if(STUDIO_MFA_REQUIRED&&['MFA_OPERATORE_RICHIESTA','Sessione aggiornata. Riprova la verifica.'].includes(e.message)&&token){try{await prepareStudioMfa()}catch{message('Verifica di sicurezza non disponibile. Accedi nuovamente.')}}else message(error(e))}finally{busy=false;controls.forEach(x=>x.disabled=false)}}
 function reset(){editionLoad++;editionRows=null;editionEdit=null;editionJPEG=null;forgetSession();emailDrafts=null;data=null;billingLab=null;financeData=null;financeDays=30;issued=null;decision=null;if($('modal').open)$('modal').close();$('note').value='';$('password').value='';$('workspace').hidden=true;$('nav').hidden=true;$('logout').hidden=true;$('login').hidden=false;$('view').replaceChildren();message('')}
 function readStored(){try{return JSON.parse(localStorage.getItem(SESSION_KEY)||'null')}catch{return null}}
-function forgetSession(){token=null;refreshToken=null;expiresAt=0;remember=false;try{localStorage.removeItem(SESSION_KEY)}catch{}}
+function forgetSession(){sessionEpoch++;clearStudioMfa();token=null;refreshToken=null;expiresAt=0;remember=false;try{localStorage.removeItem(SESSION_KEY)}catch{}}
 function acceptSession(auth){if(!auth.access_token||!auth.refresh_token)throw Error('Sessione non valida.');token=auth.access_token;refreshToken=auth.refresh_token;expiresAt=Number(auth.expires_at||Math.floor(Date.now()/1000)+Number(auth.expires_in||3600))*1000;if(remember){try{localStorage.setItem(SESSION_KEY,JSON.stringify({refreshToken,token,expiresAt}))}catch{}}}
 function denied(e){return [400,401,403].includes(e.status)||/STUDIO_ACCESS_DENIED|refresh.token.*(invalid|not found|already used)/i.test(e.message||'')}
 async function ensureSession(){if(token&&Date.now()<expiresAt-60000)return;if(refreshing)return refreshing;refreshing=(async()=>{const renew=async()=>{const saved=remember?readStored():null;if(saved?.refreshToken&&saved.refreshToken!==refreshToken){refreshToken=saved.refreshToken;token=saved.token;expiresAt=saved.expiresAt;if(token&&Date.now()<expiresAt-60000)return}if(!refreshToken)throw Error('Sessione scaduta.');try{acceptSession(await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:refreshToken},false))}catch(e){if(denied(e))reset();throw e}};if(navigator.locks?.request&&remember)await navigator.locks.request(SESSION_KEY,renew);else await renew()})();try{await refreshing}finally{refreshing=null}}
-async function openWorkspace(){data=await loadDashboard();try{await loadFinance()}catch{financeData=null}tab='home';render();$('login').hidden=true;$('workspace').hidden=false;$('nav').hidden=false;$('logout').hidden=false;$('launch').hidden=true}
+
+function studioClaims(jwt){
+ try{const part=String(jwt||'').split('.')[1];if(!part)return null;
+ const x=JSON.parse(atob(part.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(part.length/4)*4,'=')));
+ return typeof x.sub==='string'?x:null;
+ }catch{return null}
+}
+// Client-side claim is a UX check only; backend verifies the signed JWT and operator role.
+function clearStudioMfa(){mfaAttempt=null;const panel=$('studioMfa');if(panel){panel.replaceChildren();panel.hidden=true;}}
+function hideStudioForMfa(){
+ data=null;financeData=null;billingLab=null;emailDrafts=null;editionRows=null;editionEdit=null;editionJPEG=null;editionLoad++;issued=null;decision=null;
+ if($('modal').open)$('modal').close();$('note').value='';$('view').replaceChildren();$('workspace').hidden=true;$('nav').hidden=true;$('login').hidden=true;$('launch').hidden=true;$('logout').hidden=false;
+}
+async function studioAuthUser(access){
+ const r=await fetch(BASE+'/auth/v1/user',{method:'GET',headers:{apikey:KEY,Authorization:'Bearer '+access},cache:'no-store'});
+ if(!r.ok)throw Error('Verifica sessione non disponibile.');
+ return r.json();
+}
+function studioMfaCurrent(attempt){return mfaAttempt===attempt&&sessionEpoch===attempt.epoch&&token===attempt.access&&studioClaims(token)?.sub===attempt.uid;}
+function showStudioMfa(text,factors=[]){
+ const p=$('studioMfa');p.replaceChildren();p.hidden=false;p.append(el('h1','Verifica di sicurezza'),el('p',text));
+ if(!factors.length){p.append(el('p','Configura il secondo fattore nell’account GoodDiner prima di accedere a Studio. Non condividere la chiave o i codici con nessuno.'),button('Riprova',()=>task(openWorkspace),'primary'));return;}
+ const form=el('form');const label=el('label','Autenticatore');const select=el('select');select.setAttribute('aria-label','Autenticatore');
+ factors.forEach((f,i)=>{const opt=el('option',f.friendly_name||'Autenticatore '+(i+1));opt.value=f.id;select.append(opt)});label.append(select);
+ const codeLabel=el('label','Codice di sei cifre');const input=el('input');input.type='text';input.inputMode='numeric';input.autocomplete='one-time-code';input.pattern='[0-9]{6}';input.maxLength=6;input.required=true;codeLabel.append(input);
+ const submit=el('button','Verifica e accedi','primary');submit.type='submit';form.append(label,codeLabel,submit);p.append(form);
+ form.onsubmit=e=>{e.preventDefault();if(busy)return;const value=input.value.trim();input.value='';task(()=>verifyStudioMfa(select.value,value));};
+}
+async function prepareStudioMfa(){
+ clearStudioMfa();hideStudioForMfa();await ensureSession();
+ const claims=studioClaims(token);if(!claims)throw Error('Sessione non valida.');
+ const attempt=mfaAttempt={epoch:sessionEpoch,access:token,uid:claims.sub,factors:[]};
+ const u=await studioAuthUser(attempt.access);if(!studioMfaCurrent(attempt))return false;
+ if(u.id!==attempt.uid||!u.email_confirmed_at||u.is_anonymous)throw Error('Sessione non valida.');
+ attempt.factors=(Array.isArray(u.factors)?u.factors:[]).filter(f=>f.factor_type==='totp'&&f.status==='verified'&&typeof f.id==='string');
+ showStudioMfa(attempt.factors.length?'Inserisci il codice del tuo autenticatore.':'Non risulta un autenticatore TOTP verificato.',attempt.factors);return false;
+}
+async function requireStudioMfa(){
+ await ensureSession();if(studioClaims(token)?.aal==='aal2'){clearStudioMfa();return true;}
+ return prepareStudioMfa();
+}
+async function verifyStudioMfa(factorId,code){
+ const f=mfaAttempt;if(!f||!studioMfaCurrent(f)||!f.factors.some(x=>x.id===factorId))throw Error('Verifica non disponibile.');
+ if(!/^[0-9]{6}$/.test(code))throw Error('Inserisci il codice di sei cifre.');
+ await ensureSession();if(!studioMfaCurrent(f))throw Error('Sessione aggiornata. Riprova la verifica.');
+ const url='/auth/v1/factors/'+encodeURIComponent(factorId);
+ // Auth endpoints are not administrative RPCs; they authenticate the current bearer.
+ const challenge=await api(url+'/challenge',{});if(!studioMfaCurrent(f))return;
+ if(!challenge.id)throw Error('Verifica non disponibile.');
+ const result=await api(url+'/verify',{challenge_id:challenge.id,code});if(!studioMfaCurrent(f))return;
+ const claims=studioClaims(result.access_token);
+ if(claims?.aal!=='aal2'||claims.sub!==f.uid||!result.refresh_token)throw Error('Sessione MFA non valida.');
+ acceptSession(result);clearStudioMfa();await openWorkspace();
+}
+
+async function openWorkspace(){if(STUDIO_MFA_REQUIRED&&!await requireStudioMfa())return;data=await loadDashboard();try{await loadFinance()}catch{financeData=null}tab='home';render();$('login').hidden=true;$('workspace').hidden=false;$('nav').hidden=false;$('logout').hidden=false;$('launch').hidden=true}
 function launchFailure(){ $('launchError').textContent='Connessione non disponibile. Riprova senza effettuare un nuovo accesso.';$('launchError').hidden=false;$('launchRetry').hidden=false;$('launchExit').hidden=false}
 async function bootStudio(){const saved=readStored();if(!saved?.refreshToken){reset();$('launch').hidden=true;return}remember=true;refreshToken=saved.refreshToken;token=saved.token;expiresAt=Number(saved.expiresAt)||0;$('launch').hidden=false;$('launchError').hidden=true;$('launchRetry').hidden=true;$('launchExit').hidden=true;try{await ensureSession();await openWorkspace()}catch(e){if(denied(e)||!refreshToken){reset();$('launch').hidden=true;message('Accedi nuovamente per continuare.')}else launchFailure()}}
 $('launchRetry').onclick=()=>{if(!busy)task(bootStudio)};
