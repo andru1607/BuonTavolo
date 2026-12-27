@@ -490,9 +490,10 @@ const GD = (() => {
     const help=ios?'Su iPhone aggiungi GoodDiner alla schermata Home e riaprilo dall’icona.':denied?'Il permesso è negato. Puoi riattivarlo nelle impostazioni del dispositivo.':!supported?'Usa un browser compatibile con le notifiche push, ad esempio Chrome su Android.':!d?.ready?'Il servizio non è ancora disponibile. Puoi riprovare dal centro notifiche.':'Ti chiederemo il permesso del dispositivo solo dopo la tua scelta.';
     return `<section class="card stack gd-push-settings" aria-label="Preferenza notifiche"><span class="label">RESTA AGGIORNATO</span><h3>Vuoi attivare le notifiche?</h3><p>Ricevi gli aggiornamenti su prenotazioni, presenze, recensioni e premi. La scelta è facoltativa.</p><p class="small muted">${e(help)}</p>${!ios&&supported&&!denied&&d?.ready?button('Sì, attiva notifiche','push-on','btn-dark btn-block'):button('Impostazioni notifiche','booking-notices','btn-outline btn-block')}${button('No, grazie','push-dismiss','btn-ghost btn-block')}<p class="small muted">Puoi cambiare scelta nel centro notifiche in qualsiasi momento.</p></section>`;
   }
-  function pushDeliveryStatus(d){if(!d?.subscribed)return '';if(d.test_pending)return notice(Number(d.failures)>0?'Test in attesa: ultimo invio non riuscito. Il server riproverà.':'Test in coda, non ancora confermato dal servizio push.');return d.last_test_at?`<p class="small muted">Ultimo test accettato dal servizio push: ${e(date(d.last_test_at))}. La visualizzazione dipende dalle impostazioni del dispositivo.</p>`:'';}
+  function pushTestToolsEnabled(){return window.GOODDINER_PUBLIC_CONFIG?.supabaseUrl==='https://mjyrzssdsxojbbahaome.supabase.co'&&/^gooddiner-(?:qa|[a-z0-9]+-alexs-projects-6caacd12)\.vercel\.app$/.test(window.location?.hostname||'');}
+  function pushDeliveryStatus(d){if(!pushTestToolsEnabled())return '';if(!d?.subscribed)return '';if(d.test_pending)return notice(Number(d.failures)>0?'Test in attesa: ultimo invio non riuscito. Il server riproverà.':'Test in coda, non ancora confermato dal servizio push.');return d.last_test_at?`<p class="small muted">Ultimo test accettato dal servizio push: ${e(date(d.last_test_at))}. La visualizzazione dipende dalle impostazioni del dispositivo.</p>`:'';}
   function pushKey(value){const p=value.replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(p+'='.repeat((4-p.length%4)%4)),c=>c.charCodeAt(0));}
-  function pushSettingsPanel(){const d=state.pushStatus,ios=iosPushNeedsInstall(),supported=pushSupported(),demo=state.user?.id==='preview-only-user';return `<section class="card stack gd-push-settings"><div class="gd-settings-section-heading"><div><span class="label">IL TUO DISPOSITIVO</span><h2>Notifiche push</h2></div></div><p class="small muted">Ricevi aggiornamenti anche ad app chiusa. Sulla schermata di blocco compare solo un avviso generico GoodDiner, senza voti, nomi o dettagli di prenotazione.</p>${demo?notice('Anteprima: nessuna sottoscrizione reale.'):ios?notice('Su iPhone: apri GoodDiner in Safari, Condividi → Aggiungi alla schermata Home, poi apri l’icona.'):!supported?notice('Questo browser non supporta le notifiche push. Su Android usa Chrome o un browser compatibile.'):d?.subscribed?`<p class="pill">Dispositivo registrato</p>${!d.ready?notice('Il servizio push non è al momento operativo. Aggiorna lo stato prima di inviare un test.','alert'):''}${pushDeliveryStatus(d)}${window.Notification?.permission==='denied'?notice('Il dispositivo è registrato, ma il permesso del browser è negato. Riattivalo nelle impostazioni.','alert'):d.ready&&!d.test_pending?button('Invia notifica di prova','push-test','btn-outline btn-block'):''}${button('Disattiva su questo dispositivo','push-off','btn-outline btn-block')}`:d?.ready&&window.Notification?.permission!=='denied'?button('Attiva notifiche push','push-on','btn-dark btn-block'):window.Notification?.permission==='denied'?notice('Permesso negato. Modifica le autorizzazioni del browser o del dispositivo.'):notice('Il servizio push non è ancora disponibile o lo stato non è stato caricato.')}${d?.devices?button('Disattiva su tutti i dispositivi','push-off-all','btn-ghost btn-block'):''}${!demo?button('Aggiorna stato push','push-refresh','btn-outline btn-small'):''}</section>`;}
+  function pushSettingsPanel(){const d=state.pushStatus,ios=iosPushNeedsInstall(),supported=pushSupported(),demo=state.user?.id==='preview-only-user';return `<section class="card stack gd-push-settings"><div class="gd-settings-section-heading"><div><span class="label">IL TUO DISPOSITIVO</span><h2>Notifiche push</h2></div></div><p class="small muted">Ricevi aggiornamenti anche ad app chiusa. Sulla schermata di blocco compare solo un avviso generico GoodDiner, senza voti, nomi o dettagli di prenotazione.</p>${demo?notice('Anteprima: nessuna sottoscrizione reale.'):ios?notice('Su iPhone: apri GoodDiner in Safari, Condividi → Aggiungi alla schermata Home, poi apri l’icona.'):!supported?notice('Questo browser non supporta le notifiche push. Su Android usa Chrome o un browser compatibile.'):d?.subscribed?`<p class="pill">Dispositivo registrato</p>${!d.ready?notice('Il servizio push non è al momento operativo. Riprova più tardi.','alert'):''}${pushDeliveryStatus(d)}${window.Notification?.permission==='denied'?notice('Il dispositivo è registrato, ma il permesso del browser è negato. Riattivalo nelle impostazioni.','alert'):pushTestToolsEnabled()&&d.ready&&!d.test_pending?button('Invia notifica di prova','push-test','btn-outline btn-block'):''}${button('Disattiva su questo dispositivo','push-off','btn-outline btn-block')}`:d?.ready&&window.Notification?.permission!=='denied'?button('Attiva notifiche push','push-on','btn-dark btn-block'):window.Notification?.permission==='denied'?notice('Permesso negato. Modifica le autorizzazioni del browser o del dispositivo.'):notice('Il servizio push non è ancora disponibile o lo stato non è stato caricato.')}${d?.devices?button('Disattiva su tutti i dispositivi','push-off-all','btn-ghost btn-block'):''}${!demo?button(pushTestToolsEnabled()?'Aggiorna stato push':'Aggiorna stato','push-refresh','btn-outline btn-small'):''}</section>`;}
   async function handlePushAction(name){
     if(!state.user||!sb)return;
     state.pushStatusRequest=(state.pushStatusRequest||0)+1;
@@ -535,6 +536,7 @@ const GD = (() => {
         if(sub){const status=await pushDeviceRPC('unsubscribe',{endpoint:sub.endpoint});if(!current())return;if(!status||typeof status.ready!=='boolean'||status.subscribed!==false){state.pushStatus=null;render();throw Error('Disattivazione del dispositivo non verificata. Aggiorna lo stato prima di riprovare.');}state.pushStatus=status;await sub.unsubscribe();if(!current())return;}
         await loadPushStatus();
       }else if(name==='push-test'){
+        if(!pushTestToolsEnabled())return;
         if(!state.pushStatus?.ready||!state.pushStatus?.subscribed)throw Error('Aggiorna lo stato push e verifica che il dispositivo sia registrato.');
         if(state.pushStatus.test_pending)throw Error('Test già in coda. Aggiorna lo stato push.');
         if(window.Notification?.permission==='denied')throw Error('Riattiva il permesso delle notifiche nelle impostazioni del dispositivo.');
@@ -606,6 +608,35 @@ const GD = (() => {
       if(merchant){state.bookingAgendaPanel=bookingArchived(b)?'archive':'service';state.bookingAgendaDay=romeDay(new Date(b.starts_at));state.bookingAgendaStatus='all';state.bookingAgendaSearch='';}else state.customerBookingTab='history';
       render();const target=document.getElementById('booking-card-'+id);target?.focus?.({preventScroll:true});target?.scrollIntoView?.({block:'center'});
     }catch(error){if(current())throw error;}finally{if(current())busy(false);}
+  }
+  // Email URLs are navigation hints only; the existing authenticated booking RPC remains authoritative.
+  function bookingMailEntry(search,hash=''){
+    if(hash)return null;
+    try{
+      const p=new URLSearchParams(search||''),uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+      const booking=p.getAll('gd_booking_id'),agenda=p.getAll('gd_booking_agenda'),venue=p.getAll('gd_venue'),keys=[...p.keys()];
+      if(keys.length===1&&booking.length===1&&uuid.test(booking[0]))return {kind:'customer',id:booking[0].toLowerCase()};
+      if(keys.length===2&&agenda.length===1&&agenda[0]==='1'&&venue.length===1&&uuid.test(venue[0]))return {kind:'merchant',id:venue[0].toLowerCase()};
+      return null;
+    }catch{return null;}
+  }
+  async function openBookingMailEntry(){
+    const entry=bookingMailEntry(window.location?.search,window.location?.hash),uid=state.user?.id,g=accountLoadGeneration;
+    if(!entry||!uid||uid==='preview-only-user'||state.profile?.id!==uid||isAnon()||!state.user.email_confirmed_at||state.view!=='app')return;
+    // Consume this exact route once; never remove an Auth fragment or another feature's query.
+    try{window.history.replaceState(null,'',window.location.pathname||'/');}catch{return;}
+    const current=()=>uid===state.user?.id&&g===accountLoadGeneration;
+    if(entry.kind!==state.side){toast('Collegamento non disponibile per questo account.');return;}
+    if(entry.kind==='merchant'){
+      if(verifiedRestaurant()?.id!==entry.id||state.merchantLicense?.is_usable!==true){
+        toast('Collegamento non disponibile per il locale attivo. Se gestisci più locali, seleziona quello corretto e riapri l’email.');return;
+      }
+      state.bookingAgendaPanel='service';state.bookingAgendaStatus='all';state.bookingAgendaSearch='';
+      try{await openBookings(true,null,romeDay());}catch{if(current())toast('Agenda non disponibile. Riprova dall’app.');}
+      return;
+    }
+    state.noticeReturnSection=state.section;state.view='booking-notices';render();
+    try{await openNoticeBooking(entry.id);}catch{if(current())toast('Prenotazione non disponibile. Riprova dall’app.');}
   }
   function bookingNoticeView(){
     const n=state.bookingNotices,items=Array.isArray(n?.items)?n.items.filter(x=>x&&typeof x==='object'):[],reminders=(Array.isArray(n?.reminders)?n.reminders:[]).filter(b=>b&&Date.parse(b.starts_at)>Date.now()&&Date.parse(b.starts_at)<=Date.now()+86400000&&(!b.status||b.status==='confirmed')).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)),unread=Number(n?.unread)||0,filter=state.noticeFilter||'all';
@@ -1279,6 +1310,7 @@ const GD = (() => {
         catch(error){if(generation===accountLoadGeneration&&state.user?.id===id){sessionStorage.setItem(pendingKey,raw);toast('Richiesta del locale da completare: '+error.message);}}
       }
     }
+    if(generation===accountLoadGeneration)await openBookingMailEntry();
     return failed.length===0&&!scopedVisits.error&&!scopedReviews.error;
   }
   async function refresh(){
