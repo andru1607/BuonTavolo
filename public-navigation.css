@@ -1,0 +1,17 @@
+/* Keyboard shortcut shared by the public information pages. */
+.gd-skip-link {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0.5rem;
+  z-index: 1000;
+  transform: translateY(-120%);
+  padding: 0.65rem 1rem;
+  border-radius: 0.25rem;
+  background: #fff;
+  color: #421c39;
+}
+.gd-skip-link:focus {
+  inset-block-start: 0.5rem;
+  transform: none;
+  outline: 3px solid currentColor;
+}
