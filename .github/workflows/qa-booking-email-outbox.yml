@@ -6,6 +6,7 @@ on:
       - 'tests/sql/qa-booking-email-outbox.sql'
       - 'workers/booking-email/**'
       - 'tests/test-booking-email-renderer.cjs'
+      - 'tests/test-booking-email-db-worker.cjs'
       - '.github/workflows/qa-booking-email-outbox.yml'
   workflow_dispatch:
 permissions:
@@ -55,3 +56,7 @@ jobs:
           test "$(cat /tmp/gd-mail-a /tmp/gd-mail-b | grep -c '^0$')" = 1
           docker exec "$QA_PG_CONTAINER" psql -X -U postgres -d gooddiner_mail_qa -v ON_ERROR_STOP=1 -c "SELECT public.qa_mail_assert((SELECT count(*)=1 FROM gd_private.booking_email_outbox WHERE state='sending') AND (SELECT count(*)=1 FROM gd_private.booking_email_outbox WHERE state='queued'),'two parallel workers respect daily claim budget');"
           echo "PASS: two concurrent database sessions; one claim, one empty result; no SMTP"
+      - name: Real disposable queue and worker integration (capture only)
+        env:
+          QA_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/test-booking-email-db-worker.cjs
