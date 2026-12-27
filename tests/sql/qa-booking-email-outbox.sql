@@ -111,7 +111,7 @@ INSERT INTO gd_private.bookings(id,restaurant_id,customer_id,source,status,start
  ('30000000-0000-4000-8000-000000000008','20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000005','online','confirmed',now()+interval '3 hours',2),
  ('30000000-0000-4000-8000-000000000009','20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000002','online','confirmed',now()+interval '3 hours',2);
 UPDATE auth.users SET deleted_at=now() WHERE id IN ('10000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000006');
-DO $ DECLARE q jsonb; i integer; BEGIN
+DO $$ DECLARE q jsonb; i integer; BEGIN
  FOR i IN 1..2 LOOP
   q:=public.gooddiner_booking_email_claim();
   PERFORM public.qa_mail_assert(q IS NOT NULL AND ((q->>'email'='merchant@example.invalid' AND q->>'audience'='merchant' AND q->>'booking_id'='30000000-0000-4000-8000-000000000008') OR (q->>'email'='customer@example.invalid' AND q->>'audience'='customer' AND q->>'booking_id'='30000000-0000-4000-8000-000000000009')),'only active counterpart remains eligible');
@@ -119,7 +119,7 @@ DO $ DECLARE q jsonb; i integer; BEGIN
  END LOOP;
  PERFORM public.qa_mail_assert(public.gooddiner_booking_email_claim() IS NULL,'deleted recipients cannot be claimed');
  PERFORM public.qa_mail_assert((SELECT count(*)=2 FROM gd_private.booking_email_outbox WHERE recipient_id IN ('10000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000006') AND state='superseded' AND claimed_at IS NULL),'deleted customer and owner events superseded without claim');
-END $;
+END $$;
 -- Reset only disposable fixture queue for two independent concurrent sessions.
 -- Retire the earlier reminder fixture before truncation, so it cannot enqueue again.
 UPDATE gd_private.bookings SET starts_at=now()-interval '1 hour' WHERE id='30000000-0000-4000-8000-000000000005';
