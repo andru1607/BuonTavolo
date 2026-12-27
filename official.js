@@ -1327,9 +1327,9 @@ const GD = (() => {
   }
   function validateDinerPassToken(token){
     const value=String(token||'').trim();
-    if(!/^GD1:[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$/.test(value))
+    if(!/^GD1:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value))
       throw Error('Codice non valido. Fai generare un nuovo DinerPass al cliente.');
-    return value;
+    return 'GD1:'+value.slice(4).toLowerCase();
   }
   function checkinError(error){
     const message=String(error?.message||'');
@@ -1338,7 +1338,9 @@ const GD = (() => {
     if(message.includes('QR_NON_VALIDO'))return 'Questo codice QR non è valido. Fanne generare uno nuovo.';
     if(message.includes('gd_no_self_checkin'))return 'Non puoi registrare il tuo DinerPass nel ristorante che gestisci.';
     if(message.includes('RISTORANTE_NON_VERIFICATO'))return 'Il ristorante non è ancora verificato.';
-    if(message.includes('MERCHANT_LICENSE')||message.includes('ABBONAMENTO'))return 'Accesso del locale da verificare. Contatta GoodDiner.';
+    if(message.includes('PROFILO_CLIENTE_NON_VALIDO'))return 'Profilo cliente non idoneo alla registrazione della presenza. Verifica l’account cliente.';
+    if(message.includes('LOGIN_RICHIESTO'))return 'Accesso non valido o email non confermata. Accedi nuovamente e verifica la tua email.';
+    if(message.includes('ACCESSO_BUSINESS_NON_ATTIVO')||message.includes('MERCHANT_LICENSE')||message.includes('ABBONAMENTO'))return 'Accesso del locale da verificare. Contatta GoodDiner.';
     return 'Registrazione non riuscita. Controlla la connessione e riprova.';
   }
   async function claim(token){
@@ -1352,7 +1354,7 @@ const GD = (() => {
     let response;try{response=await sb.rpc('checkin_guest',{p_qr_token:token,p_restaurant_id:restaurant.id});}catch{response=null;}
     if(!sameVenue()||generation!==accountLoadGeneration)return;
     const {data,error}=response||{};
-    if(error&&/QR_SCADUTO_O_UTILIZZATO|VISITA_GIA_REGISTRATA|QR_NON_VALIDO|gd_no_self_checkin|RISTORANTE_NON_VERIFICATO|MERCHANT_LICENSE|ABBONAMENTO/.test(String(error.message||'')))throw Error(checkinError(error));
+    if(error&&/QR_SCADUTO_O_UTILIZZATO|VISITA_GIA_REGISTRATA|QR_NON_VALIDO|gd_no_self_checkin|RISTORANTE_NON_VERIFICATO|MERCHANT_LICENSE|ABBONAMENTO|ACCESSO_BUSINESS_NON_ATTIVO|PROFILO_CLIENTE_NON_VALIDO|LOGIN_RICHIESTO/.test(String(error.message||'')))throw Error(checkinError(error));
     if(!response||error){resetScanner();toast('Esito della presenza non verificato. Controlla il registro prima di ripetere la scansione.');return;}
     resetScanner();
     const result=Array.isArray(data)?(data.length===1?data[0]:null):data,verified=typeof result?.visit_id==='string'&&!!result.visit_id.trim();
@@ -1488,8 +1490,8 @@ const GD = (() => {
           if(!active()){stopOwn();return;}
           if(lockedScan||state.busy){scanTimer=setTimeout(frame,300);return;}
           if(codes.length){
-            const value=codes.map(x=>String(x?.rawValue||'').trim()).find(x=>x.startsWith('GD1:'))||'';scannedValue=value;
-            if(value.startsWith('GD1:')&&!(value===rejectedScanToken&&Date.now()<rejectedScanUntil)){lockedScan=true;await claim(value);return;}
+            const value=codes.map(x=>String(x?.rawValue||'').trim()).find(x=>/^GD1:/i.test(x))||'';scannedValue=value;
+            if(/^GD1:/i.test(value)&&!(value===rejectedScanToken&&Date.now()<rejectedScanUntil)){lockedScan=true;await claim(value);return;}
           }
         }catch(err){if(lockedScan&&scannerOpen&&generation===cameraGeneration){rejectedScanToken=scannedValue;rejectedScanUntil=Date.now()+4000;toast(err.message||'Lettura non riuscita.');lockedScan=false;}}
         if(active())scanTimer=setTimeout(frame,300);else stopOwn();
