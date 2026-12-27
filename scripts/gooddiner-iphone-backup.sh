@@ -18,9 +18,10 @@ else
   [ ! -e "$localdir/$f" ] && [ ! -e "$cloud/$f" ] || exit 1
   d=$(mktemp -d)
   trap 'rm -f "$d/backup.gpg"; rmdir "$d"' EXIT
-  printf 'Password cifratura: '; IFS= read -rs key; echo
-  printf 'Conferma: '; IFS= read -rs confirm; echo
-  [ "$key" = "$confirm" ] && [ "${#key}" -ge 20 ] || { echo 'Password non valide'; exit 1; }
+  printf 'Password cifratura: '; IFS= read -rs key </dev/tty; echo
+  printf 'Conferma: '; IFS= read -rs confirm </dev/tty; echo
+  [ "${#key}" -ge 20 ] || { echo 'ERRORE: meno di 20 caratteri'; exit 1; }
+  [ "$key" = "$confirm" ] || { echo 'ERRORE: password diverse'; exit 1; }
   unset confirm
   pg_dump -h aws-0-eu-central-1.pooler.supabase.com -p 5432 \
     -U postgres.ixczkhmvbjszgmlqznlk -d postgres -W -Fc \
