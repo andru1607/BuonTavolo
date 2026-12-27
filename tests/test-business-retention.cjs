@@ -9,6 +9,8 @@ assert.match(sql,/create extension if not exists pg_cron with schema pg_catalog/
 assert.match(sql,/select cron\.schedule\(/);
 assert.match(sql,/gooddiner-pilot-lead-retention/);
 assert.match(sql,/20 3 \* \* \*/);
+assert.match(sql,/alter table public\.business_pilot_leads alter column source_hash drop not null/);
+assert.match(sql,/update public\.business_pilot_leads set source_hash = null\s+where source_hash is not null and created_at < now\(\) - interval '24 hours'/);
 assert.match(sql,/delete from public\.business_pilot_leads where delete_after < now\(\)/);
 assert.match(leads,/delete_after timestamptz not null default \(now\(\)\+interval '90 days'\)/);
 assert.match(leads,/revoke all on public\.business_pilot_leads from public,anon,authenticated/);

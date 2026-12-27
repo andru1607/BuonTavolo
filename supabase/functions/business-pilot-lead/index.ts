@@ -10,7 +10,8 @@ const origin=String(Deno.env.get('GOODDINER_CANONICAL_ORIGIN')||'').replace(/\/$
 const secret=String(Deno.env.get('GOODDINER_LEAD_TURNSTILE_SECRET')||'');
 const salt=String(Deno.env.get('GOODDINER_LEAD_RATE_SALT')||'');
 const serverUrl=String(Deno.env.get('SUPABASE_URL')||'');
-const isReady=origin.startsWith('https://')&&
+const privacyVersion='business-invite-v3';
+const isReady=Deno.env.get('GOODDINER_BUSINESS_PRIVACY_VERSION')===privacyVersion&&Deno.env.get('GOODDINER_BUSINESS_INVITES_ENABLED')==='true'&&origin==='https://www.gooddiner.it'&&
   serverUrl===expectedUrl&&secret.length>=10&&salt.length>=32;
 
 function answer(status:number,payload:Record<string,string>,allowOrigin=false){
@@ -45,15 +46,15 @@ Deno.serve(async req=>{
     return answer(415,{error:'Formato non supportato'},true);
   try{
     const bodyText=await req.text();
-    if(bodyText.length>2000)return answer(413,{error:'Richiesta troppo lunga'},true);
+    if(new TextEncoder().encode(bodyText).length>4096)return answer(413,{error:'Richiesta troppo lunga'},true);
     const payload=JSON.parse(bodyText);
     const restaurant=String(payload?.restaurant_name||'').trim();
     const city=String(payload?.city||'').trim();
     const email=String(payload?.email||'').trim().toLowerCase();
     const captcha=String(payload?.captcha_token||'').trim();
-    if(payload?.contact_requested!==true||restaurant.length<3||restaurant.length>100||
+    if(payload?.privacy_version!==privacyVersion||payload?.contact_requested!==true||restaurant.length<3||restaurant.length>100||
       city.length<2||city.length>100||email.length<5||email.length>254||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||
+      !/^[^\s@<>;,]+@[^\s@<>;,]+\.[^\s@<>;,]+$/.test(email)||
       captcha.length<10||captcha.length>2048){
       return answer(400,{error:'Controlla i dati inseriti.'},true);
     }
@@ -72,7 +73,7 @@ Deno.serve(async req=>{
     if(verdict?.success!==true||!Array.isArray(verdict?.['error-codes'])&&verdict?.success===false){
       return answer(403,{error:'Verifica anti-bot non riuscita.'},true);
     }
-    if(verdict?.hostname!==new URL(origin).hostname){
+    if(verdict?.hostname!==new URL(origin).hostname||verdict?.action!=='business-lead'){
       return answer(403,{error:'Verifica non valida per questo sito.'},true);
     }
 
@@ -83,17 +84,14 @@ Deno.serve(async req=>{
     const adminKey=keys['default'];
     if(!adminKey)return answer(503,{error:'Servizio temporaneamente non disponibile.'},true);
     const admin=createClient(serverUrl,adminKey,{auth:{persistSession:false,autoRefreshToken:false}});
-    const windowStart=new Date(Date.now()-24*60*60*1000).toISOString();
-    const {count,error:countError}=await admin.from('business_pilot_leads')
-      .select('id',{count:'exact',head:true}).eq('source_hash',hash).gte('created_at',windowStart);
-    if(countError)return answer(503,{error:'Invio non disponibile.'},true);
-    if((count??0)>=3)return answer(429,{error:'Limite richieste raggiunto.'},true);
-    const {error}=await admin.from('business_pilot_leads').insert({
-      restaurant_name:restaurant,city,contact_email:email,
-      source_hash:hash,contact_requested:true
+    // Reuse the existing #141 atomic receive/outbox RPC. No direct insert fallback.
+    // Missing RPC, disabled DB gate or ambiguous result must fail closed.
+    const {data,error}=await admin.rpc('gooddiner_business_invite_receive',{
+      p_restaurant:restaurant,p_city:city,p_email:email,p_hash:hash,p_contact:true
     });
-    // Do not reveal whether this business email exists in the queue.
-    if(error&&error.code!=='23505')return answer(503,{error:'Invio non disponibile.'},true);
+    if(error)return answer(503,{error:'Invio non disponibile.'},true);
+    if(data==='rate_limited')return answer(429,{error:'Limite richieste raggiunto.'},true);
+    if(data!=='received')return answer(503,{error:'Invio non disponibile.'},true);
     return answer(202,{status:'received'},true);
   }catch{
     return answer(400,{error:'Richiesta non valida o invio non disponibile.'},true);
