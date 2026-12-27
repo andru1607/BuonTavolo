@@ -4,7 +4,7 @@ async function run(source){
  const passed=[],check=(v,m)=>{if(!v)throw Error(m);passed.push(m)};
  const i=source.indexOf('  async function handlePushAction('),j=source.indexOf('  async function detachPushBeforeLogout(',i);
  if(i<0||j<=i)throw Error('Missing push controller');
- const setup=new Function('code',`
+ const setup=new Function('code','qa',`
  let accountLoadGeneration=1,resolveReg,resolveSub,resolveRPC,resolveAuth,resolvePermission;
  const state={user:{id:'u1',user_metadata:{gd_push_wanted:true}},side:'customer',pushStatus:{ready:true,subscribed:true,public_key:'fake'}};
  const calls=[],toasts=[],opts=[],renders=[],unsubs=[];
@@ -14,12 +14,25 @@ async function run(source){
  const window={Notification:{requestPermission:()=>new Promise(r=>resolvePermission=r)},confirm:()=>true};
  const pushRegistration=()=>new Promise(r=>resolveReg=r);
  const pushDeviceRPC=(action,payload)=>{calls.push({action,payload});return new Promise(r=>resolveRPC=r);};
- const pushSupported=()=>true,iosPushNeedsInstall=()=>false,pushKey=()=>new Uint8Array();
+ const pushSupported=()=>true,iosPushNeedsInstall=()=>false,pushKey=()=>new Uint8Array(),pushTestToolsEnabled=()=>qa!==false;
  const setPushDeviceOptOut=(off,uid)=>opts.push({off,uid}),render=()=>renders.push(true),toast=x=>toasts.push(x),loadPushStatus=async()=>{};
  const invoke=eval('(function(){'+code+';return handlePushAction;})()');
  return {state,invoke,reg,sub,calls,toasts,opts,renders,unsubs,bump:()=>accountLoadGeneration++,resolveReg:x=>resolveReg(x),resolveSub:x=>resolveSub(x),resolveRPC:x=>resolveRPC(x),resolveAuth:x=>resolveAuth(x),resolvePermission:x=>resolvePermission(x)};
  `);
  let h=setup(source.slice(i,j)),p;
+ for(const side of ['customer','merchant']){const publicCase=setup(source.slice(i,j),false);publicCase.state.side=side;await publicCase.invoke('push-test');check(!publicCase.calls.length&&!publicCase.toasts.length,'public '+side+' cannot request a diagnostic push from the app');}
+ const start=source.indexOf('  function pushTestToolsEnabled('),end=source.indexOf('  async function handlePushAction(',start);
+ if(start<0||end<=start)throw Error('Missing push settings panel');
+ const panel=new Function('window','state','iosPushNeedsInstall','pushSupported','notice','button','e','date',source.slice(start,end)+';return pushSettingsPanel();');
+ for(const side of ['customer','merchant'])for(const qa of [false,true]){
+  const w={GOODDINER_PUBLIC_CONFIG:{supabaseUrl:qa?'https://mjyrzssdsxojbbahaome.supabase.co':'https://ixczkhmvbjszgmlqznlk.supabase.co'},location:{hostname:qa?'gooddiner-qa.vercel.app':'www.gooddiner.it'},Notification:{permission:'granted'}};
+  const state={side,user:{id:'fixture'},pushStatus:{ready:true,subscribed:true,devices:1,last_test_at:'2026-12-27T00:00:00Z'}};
+  const renderPanel=()=>panel(w,state,()=>false,()=>true,x=>x,(label,action)=>label+' '+action,x=>x,x=>x);
+  const html=renderPanel();check(html.includes('push-off')&&html.includes('push-off-all'),'ordinary push controls remain for '+side);
+  check(html.includes('push-test')===qa&&html.includes('Ultimo test')===qa,'diagnostics limited to QA for '+side);
+  state.pushStatus.test_pending=true;check(renderPanel().includes('Test in coda')===qa,'pending test status limited to QA for '+side);
+  if(!qa){w.location.hostname='gooddiner-qa.vercel.app';check(!renderPanel().includes('Test in coda'),'QA hostname alone does not enable diagnostics');}
+ }
  for(const status of [{ready:false,subscribed:true},{ready:true,subscribed:false}]){
   h.state.pushStatus=status;let failed=false;try{await h.invoke('push-test')}catch{failed=true}
   check(failed&&!h.calls.length,'test requires current readiness and registration');
