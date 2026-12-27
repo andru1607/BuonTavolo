@@ -48,6 +48,29 @@ async function run(source){
  check(show({unsupported:true}).includes('Chrome su Android')&&!show({unsupported:true}).includes('data-action="push-on"'),'unsupported Android/browser gets guidance');
  check(show({denied:true}).includes('permesso è negato')&&!show({denied:true}).includes('data-action="push-on"'),'denied permission provides settings guidance');
  check(show({status:{ready:false,subscribed:false}}).includes('servizio non è ancora disponibile')&&!show({status:{ready:false,subscribed:false}}).includes('data-action="push-on"'),'unready server never exposes subscribe');
+
+ check(show({}).includes('<dialog id="gd-push-consent"')&&show({}).includes('aria-labelledby="gd-push-consent-title"')&&show({}).includes('aria-describedby="gd-push-consent-copy"'),'native modal has a label and description');
+ check(!show({}).includes('<section class="card stack gd-push-settings"'),'consent is not an inline Home card');
+ check(source.includes("layout("+String.fromCharCode(96)+'<main class="container page">')&&!source.includes("${state.view==='app'?pushSetupPrompt():''}"),'consent removed from main content');
+ check(source.includes("state.view==='app'&&['pass','merchant'].includes(state.section)?pushSetupPrompt()"),'consent limited to customer and merchant Home, not recovery');
+ const modalCode=section('  function mountPushConsentDialog(','  function pushTestToolsEnabled(');
+ const mountCase=({missing=false,unsupported=false,busy=false,previousOpen=false,previousAction=''}={})=>{
+  const calls=[],listeners={};
+  const dismiss={click:()=>calls.push('dismiss'),focus:()=>calls.push('focus-dismiss')};
+  const yes={focus:()=>calls.push('focus-yes')};
+  const dialog={addEventListener:(name,fn)=>listeners[name]=fn,querySelector:sel=>sel.includes('push-dismiss')?dismiss:yes};
+  if(!unsupported)dialog.showModal=()=>calls.push('show');
+  const document={getElementById:id=>id==='gd-push-consent'?(missing?null:dialog):{focus:()=>calls.push('focus-bell')}};
+  new Function('document','state','previousOpen','previousAction',modalCode+';mountPushConsentDialog(previousOpen,previousAction);')(document,{user:{id:'fixture'},view:'app',busy},previousOpen,previousAction);
+  if(listeners.cancel)listeners.cancel({preventDefault:()=>calls.push('prevent')});
+  return calls;
+ };
+ check(mountCase().join(',')==='show,prevent,dismiss','Escape takes the existing opt-out path without requesting permission');
+ check(mountCase({busy:true}).join(',')==='show,prevent','Escape cannot interrupt an active operation');
+ check(mountCase({previousOpen:true,previousAction:'push-on'}).join(',')==='show,focus-yes,prevent,dismiss','rerender preserves affirmative control focus');
+ check(mountCase({missing:true,previousOpen:true}).join(',')==='focus-bell','dismissal restores focus to notification center');
+ check(mountCase({unsupported:true}).length===0,'unsupported native dialog does not block the app');
+
  check(!source.includes('name="pushWanted" checked'),'signup push preference is not preselected');
  check(source.includes("toast('Notifiche aggiornate.')"),'notification center refresh gives success feedback');
  check(source.includes("name==='collection-select'&&!state.dinerpassCollection?.cards?.some(c=>c.code===el.dataset.id&&c.unlocked)"),'collection selection checks server entitlement');
