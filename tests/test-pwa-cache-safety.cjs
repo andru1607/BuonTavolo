@@ -1,6 +1,39 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const src=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
+async function checkNotificationRecovery(handlers, clients, origin) {
+ const target = origin + '/?gd_notifications=1';
+ const closedTab = {url: origin, async navigate() { throw Error('tab closed'); }};
+ const missingDestination = {url: origin, async navigate() { return null; }};
+ const focusFailure = {url: origin, async navigate() {
+  return {async focus() { throw Error('tab closed before focus'); }};
+ }};
+ const calls = [];
+ const validTab = {url: origin, async focus() { calls.push(['focus']); }, async navigate(url) {
+  calls.push(['navigate', url]);
+  return {async focus() { calls.push(['focus']); }};
+ }};
+ clients.openWindow = async url => { calls.push(['open', url]); };
+ for (const [label, windows, expected] of [
+  ['no windows', [], [['open', target]]],
+  ['successful navigation', [validTab], [['navigate', target], ['focus']]],
+  ['closed tab', [closedTab], [['open', target]]],
+  ['missing destination', [missingDestination], [['open', target]]],
+  ['failed focus', [focusFailure], [['open', target]]],
+  ['second tab available', [closedTab, validTab], [['navigate', target], ['focus']]]
+ ]) {
+  calls.length = 0;
+  clients.matchAll = async () => windows;
+  let completion;
+  handlers.notificationclick({
+   notification: {close() { calls.push(['close']); }},
+   waitUntil(promise) { completion = promise; }
+  });
+  assert.ok(completion, label + ': event must wait for navigation');
+  await completion;
+  assert.deepEqual(calls, [['close'], ...expected], label);
+ }
+}
 async function run(){
  const currentCache=src.match(/^const CACHE='(gooddiner-[^']+)';/m)?.[1];
  assert.ok(currentCache,'versioned GoodDiner cache must be declared');
@@ -43,5 +76,6 @@ async function run(){
  let activation;handlers.activate({waitUntil:p=>{activation=p}});await activation;
  assert.deepEqual(deleted,['gooddiner-old']);assert.equal(claimed,true);
  assert.ok(opened.every(name=>name===currentCache));
+ await checkNotificationRecovery(handlers, self.clients, origin);
 }
-run().then(()=>console.log('PASS PWA cache isolation and offline fallback')).catch(err=>{console.error(err);process.exitCode=1});
+run().then(()=>console.log('PASS PWA cache isolation, offline fallback and notification click recovery')).catch(err=>{console.error(err);process.exitCode=1});
