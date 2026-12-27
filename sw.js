@@ -18,7 +18,11 @@ self.addEventListener('fetch',event=>{
  const req=event.request;if(req.method!=='GET')return;const url=new URL(req.url);if(url.origin!==self.location.origin)return;
  // No store of user data, auth responses or requests bearing Authorization.
  // Only public, query-free shell assets can enter the cache. Auth links, preview, APIs and dynamic routes stay network-only.
- if(url.search||req.headers.has('Authorization')||!STATIC.includes(url.pathname))return;
+ if(url.search||req.headers.has('Authorization'))return;
+ if(url.pathname==='/business.html'||url.pathname==='/scopri.html'){
+   event.respondWith(fetch(req,{cache:'no-store'}).catch(offline));return;
+ }
+ if(!STATIC.includes(url.pathname))return;
  // A fresh request for app HTML/JS avoids mixing cached policy/configuration with a new backend.
  if(LIVE_SHELL.has(url.pathname)){event.respondWith(fetch(req,{cache:'no-store'}).catch(offline));return;}
  event.respondWith(fetch(req,{credentials:'omit'}).then(response=>{if(publicCacheResponse(response)){const copy=response.clone(),write=caches.open(CACHE).then(c=>c.put(req,copy)).catch(()=>{});event.waitUntil?.(write);}return response;}).catch(()=>caches.open(CACHE).then(c=>c.match(req)).then(cached=>cached||offline()).catch(offline)));
