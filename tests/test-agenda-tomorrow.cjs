@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-async function tomorrowInPreview(timestamp) {
+async function tomorrowInPreview(timestamp, expected) {
   const app = { innerHTML: '', classList: { toggle() {} } };
   const handlers = {};
   const instant = Date.parse(timestamp);
@@ -32,7 +32,17 @@ async function tomorrowInPreview(timestamp) {
   });
   await click('bookings');
   await click('booking-agenda-tomorrow');
-  return context.GD.state.bookingAgendaDay;
+  const selectedDay = context.GD.state.bookingAgendaDay;
+  // Render the correct day independently to catch a display-only regression.
+  context.GD.state.bookingAgendaDay = expected;
+  context.GD.render();
+  const button = app.innerHTML.match(/<button\b[^>]*data-action="booking-agenda-tomorrow"[^>]*>/)?.[0];
+  assert.ok(button, 'Tomorrow button is present');
+  return {
+    selectedDay,
+    pressed: button.includes('aria-pressed="true"'),
+    highlighted: /\bbtn-dark\b/.test(button)
+  };
 }
 
 for (const [label, instant, expected] of [
@@ -40,5 +50,7 @@ for (const [label, instant, expected] of [
   ['autumn transition', '2026-10-24T22:30:00Z', '2026-10-26'],
   ['year boundary', '2026-12-31T12:00:00Z', '2027-01-01']
 ]) {
-  test(label, async () => assert.equal(await tomorrowInPreview(instant), expected));
+  test(label, async () => assert.deepEqual(await tomorrowInPreview(instant, expected), {
+    selectedDay: expected, pressed: true, highlighted: true
+  }));
 }
