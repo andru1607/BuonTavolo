@@ -167,5 +167,7 @@
       "destination": "/",
       "permanent": false
     }
-  ]
+  ],
+  "buildCommand": "node build-public.cjs",
+  "outputDirectory": "dist"
 }
