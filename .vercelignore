@@ -1,0 +1,20 @@
+# Defense in depth: exclude known internal inputs from the build.
+# The build-public.cjs explicit allowlist, not ignore negation, controls public output.
+/database
+/docs
+/tests
+/scripts
+/supabase
+/.github
+/.git
+/dist
+/.env*
+/*.pem
+/*.key
+/*.bak
+/*.sql
+/*.zip
+/*.tar
+/*.tar.gz
+/credentials.json
+/README.md
