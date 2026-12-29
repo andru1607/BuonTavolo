@@ -2012,3 +2012,65 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 @media(prefers-reduced-motion:reduce){
   .gooddiner-app .gd-home-tile,.gooddiner-app .gd-service-tiles .gd-menu-item,.gooddiner-app .mobile-nav button{animation:none!important;transition:none!important}
 }
+
+
+/* GoodDiner hospitality refinement · 29 Dec 2026.
+   A quieter venue header and reservation flow; state and consent untouched. */
+.gooddiner-app .gd-venue-public{gap:16px}
+.gooddiner-app .gd-venue-editorial-header{gap:12px}
+.gooddiner-app .gd-venue-editorial-header .gd-venue-hero{border-radius:20px;box-shadow:none}
+.gooddiner-app .gd-venue-editorial-header .gd-venue-hero img{aspect-ratio:16/10;max-height:380px}
+.gooddiner-app .gd-venue-editorial-title{padding:4px 2px 6px;background:transparent;color:#281e29;border-radius:0}
+.gooddiner-app .gd-venue-editorial-title h1{color:#421c39;line-height:1.13;font-size:clamp(1.7rem,6.8vw,2.85rem)}
+.gooddiner-app .gd-venue-editorial-title .label,.gooddiner-app .gd-venue-editorial-title p{color:#625361}
+.gooddiner-app .gd-venue-verified-icon{color:#421c39;background:#ede1f4;border-color:#ded0e5;border-radius:50%}
+.gooddiner-app .gd-venue-public .gd-venue-reservation-panel{padding:16px;border-radius:18px;background:#fff;border-color:#ded0e5;gap:12px}
+.gooddiner-app .gd-venue-reservation-copy h2{font-size:1.3rem;line-height:1.25}
+.gooddiner-app .gd-venue-reservation-panel>.btn,.gooddiner-app .gd-venue-bottom-action>.btn{background:#65356f;border-color:#65356f;color:#fff;min-height:54px;border-radius:14px}
+.gooddiner-app .gd-venue-section-nav{gap:6px;flex-wrap:wrap}
+.gooddiner-app .gd-venue-section-nav .btn{min-height:44px;background:#fff;border-color:#ded0e5;color:#421c39;box-shadow:none}
+.gooddiner-app .gd-venue-public section.gd-venue-content{border-radius:18px;padding:16px;box-shadow:none}
+.gooddiner-app .gd-venue-public .gd-venue-section-heading h2{font-size:1.25rem}
+.gooddiner-app .gd-venue-public .gd-venue-text{font-size:.95rem;line-height:1.65}
+.gooddiner-app .gd-venue-bottom-action{background:#f4edf7;border:1px solid #ded0e5;border-radius:18px;box-shadow:none}
+.gooddiner-app .gd-booking-editorial-venue{gap:12px;padding:12px;background:#fff;border:1px solid #ded0e5;border-radius:18px;color:#421c39}
+.gooddiner-app .gd-booking-editorial-photo{width:80px;border-radius:12px}
+.gooddiner-app .gd-booking-editorial-photo img{height:80px}
+.gooddiner-app .gd-booking-editorial-symbol{background:#ede1f4;color:#421c39;border-color:#ded0e5;border-radius:14px}
+.gooddiner-app .gd-booking-editorial-copy .label,.gooddiner-app .gd-booking-editorial-copy p{color:#625361}
+.gooddiner-app .gd-booking-screen .gd-booking-editorial-copy h2{color:#421c39;font-size:clamp(1.2rem,4.7vw,1.8rem)}
+.gooddiner-app .gd-reservation-editorial-progress>span{padding:10px 8px;gap:8px;min-height:48px;border-radius:12px}
+.gooddiner-app .gd-reservation-editorial-progress>span[aria-current=step]{background:#ede1f4;border-color:#79517e;color:#421c39;border-radius:12px}
+.gooddiner-app .gd-reservation-editorial-progress>span[aria-current=step]>b{background:#65356f;color:#fff}
+.gooddiner-app .gd-booking-stage{padding:16px;gap:14px;border-radius:18px;box-shadow:none}
+.gooddiner-app .gd-booking-stage .gd-booking-quick-days .btn{min-height:48px;border-radius:12px}
+.gooddiner-app .gd-booking-stage .gd-booking-quick-days [aria-pressed=true]{background:#65356f;border-color:#65356f;color:#fff}
+.gooddiner-app .gd-booking-stage .gd-booking-fields :is(input,select),.gooddiner-app .gd-booking-stage .gd-booking-name input{font-size:16px;background:#fff;border-radius:12px}
+.gooddiner-app .gd-booking-stage .gd-slots{gap:8px}
+.gooddiner-app .gd-booking-stage .gd-slot span{min-height:52px;font-size:1rem;font-variant-numeric:tabular-nums;border-radius:12px;background:#fff}
+.gooddiner-app .gd-booking-stage .gd-slot input:checked+span{background:#65356f;color:#fff;border-color:#65356f;box-shadow:0 0 0 2px #e6d8eb}
+.gooddiner-app .gd-booking-policy{background:#fff;border-color:#ded0e5;border-radius:16px;padding:14px}
+.gooddiner-app .gd-booking-policy p,.gooddiner-app .gd-booking-policy small{font-size:.84rem;line-height:1.55}
+.gooddiner-app .gd-booking-policy summary{min-height:44px}
+.gooddiner-app .gd-booking-ticket{padding:16px;border-radius:18px;background:#fff;color:#421c39;border:1px solid #ded0e5}
+.gooddiner-app .gd-booking-ticket .gd-checkout-details small,.gooddiner-app .gd-ticket-facts small{color:#625361;font-size:.84rem}
+.gooddiner-app .gd-booking-ticket .gd-checkout-venue,.gooddiner-app .gd-ticket-facts strong,.gooddiner-app .gd-booking-ticket #gd-checkout-time{color:#421c39}
+.gooddiner-app .gd-ticket-facts{border-color:#ded0e5;gap:8px}
+.gooddiner-app .gd-ticket-facts>div>span{background:#ede1f4;color:#421c39}
+.gooddiner-app .gd-ticket-facts strong,.gooddiner-app .gd-booking-ticket #gd-checkout-time{font-size:.95rem;line-height:1.4}
+.gooddiner-app .gd-booking-screen .gd-booking-checkout>.btn,.gooddiner-app .gd-booking-stage-date>button[type=submit]{background:#65356f;border-color:#65356f;color:#fff;min-height:56px;border-radius:14px}
+.gooddiner-app .gd-booking-screen .gd-booking-checkout>.btn:disabled,.gooddiner-app .gd-booking-stage-date>button[type=submit]:disabled{opacity:.55}
+@media(min-width:851px){
+  .gooddiner-app .gd-booking-stage{padding:24px}
+  .gooddiner-app .gd-venue-public .gd-venue-reservation-panel{padding:20px}
+}
+@media(max-width:360px){
+  .gooddiner-app .gd-venue-public section.gd-venue-content,.gooddiner-app .gd-booking-stage,.gooddiner-app .gd-booking-ticket{padding:12px}
+  .gooddiner-app .gd-booking-editorial-photo{width:64px}
+  .gooddiner-app .gd-booking-editorial-photo img{height:70px}
+  .gooddiner-app .gd-reservation-editorial-progress>span{gap:5px;padding:8px 5px}
+  .gooddiner-app .gd-ticket-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){
+  .gooddiner-app .gd-venue-public .btn,.gooddiner-app .gd-booking-stage .btn,.gooddiner-app .gd-booking-stage .gd-slot span{animation:none!important;transition:none!important}
+}
