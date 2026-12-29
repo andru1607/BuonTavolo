@@ -2089,10 +2089,10 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .site:has(.mobile-nav) .gd-account-shortcut .avatar{background:#ede1f4;color:#421c39}
 .gooddiner-app .site:has(.mobile-nav) :is(.mobile-nav,.gd-signature-home,.gd-signature-wallet,.gd-service-priority) .icon{stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .gooddiner-app .gd-signature-home{gap:20px}
-.gooddiner-app .gd-signature-home .gd-home-editorial .client-banner{display:block;min-height:0;padding:12px 0 0;background:none;box-shadow:none;border:0}
+.gooddiner-app .gd-signature-home .gd-home-editorial .client-banner{display:block;min-height:0;padding:12px 0 0;background:none;color:#421c39;box-shadow:none;border:0}
 .gooddiner-app .gd-signature-home .client-banner .label{font-size:.7rem;letter-spacing:.13em;color:#65356f;font-weight:750}
 .gooddiner-app .gd-signature-home .client-banner .gd-home-greeting{font-size:clamp(1.7rem,7vw,2.7rem);font-weight:770;letter-spacing:-.045em;line-height:1.14;margin:12px 0 2px;color:#421c39}
-.gooddiner-app .gd-signature-home .gd-home-editorial .client-banner h2{margin:0 0 9px;font-size:clamp(1.95rem,7.8vw,3rem);line-height:1.08;letter-spacing:-.04em}
+.gooddiner-app .gd-signature-home .gd-home-editorial .client-banner h2{color:#421c39;margin:0 0 9px;font-size:clamp(1.95rem,7.8vw,3rem);line-height:1.08;letter-spacing:-.04em}
 .gooddiner-app .gd-signature-home .client-banner h2 em{font-family:Georgia,serif;font-weight:400;font-style:italic}
 .gooddiner-app .gd-signature-home .client-banner p:last-child{font-size:.95rem;color:#625361}
 .gooddiner-app .gd-signature-search{display:grid;grid-template-columns:24px minmax(0,1fr) 20px;align-items:center;text-align:start;gap:12px;background:#fff;color:#625361;border:1px solid #e5dbe3;border-radius:15px;min-height:55px;padding:12px 15px;box-shadow:none;font-weight:600;white-space:normal}
@@ -2228,9 +2228,10 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 
 
 /* Signature V3 · profile and notification preferences, 29 December 2026 */
-.gooddiner-app .gd-profile-cover{display:flex;align-items:center;gap:14px;padding:12px 0 16px;margin:0;background:transparent;border:0;box-shadow:none}
+.gooddiner-app .gd-profile-cover{display:flex;align-items:center;gap:14px;padding:12px 0 16px;margin:0;background:transparent;color:#421c39;border:0;box-shadow:none}
 .gooddiner-app .gd-profile-cover .gd-profile-avatar{display:grid;place-items:center;flex:0 0 62px;width:62px;height:62px;border-radius:50%;background:#ede1f4;color:#421c39;box-shadow:none}
-.gooddiner-app .gd-profile-cover h1{font-size:clamp(1.7rem,6.8vw,2.4rem);line-height:1.13;letter-spacing:-.045em;margin:4px 0}
+.gooddiner-app .gd-profile-cover h1{color:#421c39;font-size:clamp(1.7rem,6.8vw,2.4rem);line-height:1.13;letter-spacing:-.045em;margin:4px 0}
+.gooddiner-app .gd-profile-cover .label{color:#65356f}
 .gooddiner-app .gd-profile-cover p{font-size:.84rem;color:#625361;margin:0}
 .gooddiner-app .gd-signature-profile-links{display:grid;gap:0;padding:4px 14px;margin:0 0 16px;border:1px solid #e8dfe6;background:#fff;border-radius:17px}
 .gooddiner-app .gd-signature-profile-links .gd-menu-item{border:0;border-bottom:1px solid #eee6eb;border-radius:0;box-shadow:none;min-height:60px;background:transparent}
@@ -2239,7 +2240,8 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
 .gooddiner-app .gd-settings-tabs .btn{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;min-width:0;min-height:66px;padding:8px 2px;font-size:.75rem;line-height:1.2;white-space:normal;border:0;border-radius:11px;color:#625361;background:transparent;box-shadow:none}
 .gooddiner-app .gd-settings-tabs .btn[aria-pressed=true]{background:#fff;color:#421c39;box-shadow:0 1px 5px #421c3910}
 .gooddiner-app .gd-settings-tabs .gd-settings-tab-icon{display:grid;place-items:center;width:25px;height:25px;background:none;color:inherit}
-.gooddiner-app .gd-settings-tabs .icon{width:21px;height:21px;stroke-width:1.75}
+.gooddiner-app .gd-settings-tabs .btn[aria-pressed=true] .gd-settings-tab-icon{background:transparent;color:#421c39}
+.gooddiner-app .gd-settings-tabs .icon{display:block;width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.75}
 .gooddiner-app .gd-settings-account,.gooddiner-app .gd-preferences-stack{display:grid;gap:12px;min-width:0}
 .gooddiner-app .gd-settings-account>.card,.gooddiner-app .gd-preferences-stack>.card,.gooddiner-app .gd-settings-privacy{background:#fff;border:1px solid #e8dfe6;box-shadow:none;border-radius:17px;padding:16px;gap:12px}
 .gooddiner-app .gd-settings-section-heading{gap:10px;align-items:center}
