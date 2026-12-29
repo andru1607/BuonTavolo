@@ -154,6 +154,15 @@
           "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; worker-src 'self'; upgrade-insecure-requests"
         }
       ]
+    },
+    {
+      "source": "/gd-web-analytics.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
     }
   ],
   "redirects": [
@@ -167,5 +176,7 @@
       "destination": "/",
       "permanent": false
     }
-  ]
+  ],
+  "buildCommand": "node build-public.cjs",
+  "outputDirectory": "dist"
 }
