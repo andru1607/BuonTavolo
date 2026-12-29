@@ -47,6 +47,16 @@ async function run(source){
   check(failed&&!h.calls.length&&!h.toasts.length,'readiness rechecked immediately before test RPC');
  }
  h=setup(source.slice(i,j));p=h.invoke('push-on');h.bump();h.resolvePermission('granted');await p;check(!h.calls.length&&!h.opts.length,'permission result from old session ignored');
+ h=setup(source.slice(i,j));p=h.invoke('push-on');h.resolvePermission('granted');await Promise.resolve();h.resolveReg(h.reg);await Promise.resolve();h.resolveSub(h.sub);await Promise.resolve();h.resolveRPC({ready:true,subscribed:true,devices:1});await p;
+ check(h.state.pushStatus.subscribed===true&&h.opts.some(x=>x.off===false&&x.uid==='u1')&&h.renders.length===1&&h.toasts.length===1,'verified subscribe immediately renders active state');
+ h=setup(source.slice(i,j));h.state.user.user_metadata.gd_push_wanted=false;p=h.invoke('push-on');h.resolvePermission('granted');await Promise.resolve();h.resolveReg(h.reg);await Promise.resolve();h.resolveSub(h.sub);await Promise.resolve();h.resolveRPC({ready:true,subscribed:true,devices:1});await Promise.resolve();h.resolveAuth({error:{message:'unavailable'}});let preferenceError=false;try{await p}catch{preferenceError=true}
+ check(preferenceError&&h.state.pushStatus.subscribed===true&&h.renders.length===1&&!h.toasts.length,'verified registration rendered even when preference write fails, no false success');
+ const grantedPanel={side:'customer',user:{id:'fixture'},pushStatus:{ready:true,subscribed:true,devices:1}};
+ const wGranted={Notification:{permission:'granted'},location:{hostname:'www.gooddiner.it'}};
+ const grantedHTML=panel(wGranted,grantedPanel,()=>false,()=>true,x=>x,(label,action)=>label+' '+action,x=>x,x=>x);
+ check(grantedHTML.includes('Notifiche attive')&&!grantedHTML.includes('push-on')&&grantedHTML.includes('push-off'),'registered and permitted device has active status, not activation prompt');
+ wGranted.Notification.permission='denied';const blockedHTML=panel(wGranted,grantedPanel,()=>false,()=>true,x=>x,(label,action)=>label+' '+action,x=>x,x=>x);
+ check(!blockedHTML.includes('Notifiche attive')&&blockedHTML.includes('permesso del browser è negato'),'denied permission cannot be presented as active');
  h=setup(source.slice(i,j));p=h.invoke('push-off-all');h.state.user={id:'u2'};h.resolveAuth({data:{user:{id:'u1'}}});await p;check(h.calls.length===1&&h.state.user.id==='u2','old preference update cannot unsubscribe new account');
  h=setup(source.slice(i,j));p=h.invoke('push-off');h.resolveReg(h.reg);await Promise.resolve();h.resolveSub(h.sub);await Promise.resolve();h.bump();h.resolveRPC({});await p;check(!h.unsubs.length&&!h.renders.length,'old unsubscribe cannot detach new session browser subscription');
  for(const status of [null,{ready:true,subscribed:true,test_pending:false},{ready:true,subscribed:false,test_pending:true}]){
