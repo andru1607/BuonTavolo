@@ -34,6 +34,63 @@ jobs:
           for i in $(seq 1 20); do curl -kfsS https://127.0.0.1:8768/scopri.html >/dev/null && break; sleep 1; done
           curl -kfsS https://127.0.0.1:8768/scopri.html >/dev/null
           node tests/signature-browser-audit.cjs
+      - name: Signature computed contrast (isolated fixtures only)
+        shell: bash
+        run: |
+          python3 -m http.server 8769 --bind 127.0.0.1 >/tmp/gd-contrast-http.log 2>&1 &
+          serverpid=$!
+          trap 'kill "$serverpid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8769/index.html >/dev/null && break; sleep 1; done
+          node <<'JS'
+          const {chromium,webkit,devices}=require('playwright');
+          (async()=>{
+            let checks=0;
+            for(const [engine,device] of [[webkit,devices['iPhone 13']],[chromium,devices['Pixel 7']]]){
+              const browser=await engine.launch({headless:true});
+              try{
+                for(const role of ['customer','merchant']){
+                  const context=await browser.newContext(device);
+                  await context.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8769/')?route.continue():route.abort());
+                  const page=await context.newPage();
+                  await page.goto('http://127.0.0.1:8769/?gd_preview='+role,{waitUntil:'load'});
+                  await page.locator('main.page').waitFor();
+                  async function contrast(selector,min=4.5){
+                    const node=page.locator(selector).first();
+                    await node.waitFor({state:'visible'});
+                    const result=await node.evaluate((el)=>{
+                      const rgba=x=>(x.match(/[0-9.]+/g)||[]).map(Number);
+                      const composite=(fg,bg)=>fg.slice(0,3).map((v,i)=>v*(fg[3]??1)+bg[i]*(1-(fg[3]??1)));
+                      const chain=[];for(let n=el;n;n=n.parentElement)chain.unshift(n);
+                      let bg=[255,255,255];
+                      for(const n of chain){
+                        const s=getComputedStyle(n);
+                        if(s.backgroundImage!=='none')throw Error('Unexpected image/gradient in contrast target '+n.className);
+                        bg=composite(rgba(s.backgroundColor),bg);
+                      }
+                      const s=getComputedStyle(el),fg=composite(rgba(el instanceof SVGElement?s.stroke:s.color),bg);
+                      const lum=rgb=>rgb.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+                      return {ratio:(Math.max(lum(fg),lum(bg))+.05)/(Math.min(lum(fg),lum(bg))+.05),fg,bg};
+                    });
+                    if(!(result.ratio>=min))throw Error(role+' '+selector+' contrast '+JSON.stringify(result));
+                    checks++;
+                  }
+                  await page.locator('[data-action="profile"][aria-label="Apri il profilo"]').first().click();
+                  for(const panel of ['account','notifications','privacy','tools']){
+                    await page.locator('[data-action="profile-panel"][data-id="'+panel+'"]').click();
+                    await contrast('.gd-profile-cover h1');
+                    await contrast('.gd-profile-cover .label');
+                    await contrast('.gd-profile-cover p');
+                    await contrast('.gd-settings-tabs [aria-pressed="true"] span:last-child');
+                    await contrast('.gd-settings-tabs [aria-pressed="true"] .gd-settings-tab-icon svg',3);
+                    await contrast('.gd-settings-tabs [aria-pressed="false"] .gd-settings-tab-icon svg',3);
+                  }
+                  await context.close();
+                }
+              }finally{await browser.close();}
+            }
+            console.log('PASS computed contrast: '+checks+' assertions, customer/merchant, WebKit/Chromium');
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
       - name: Render isolated previews
         shell: bash
         run: |
