@@ -2225,3 +2225,46 @@ body.gooddiner-app,body.business-body{background:var(--cream);background-image:n
  .gooddiner-app .gd-booking-client .section-label{font-size:1.05rem;line-height:1.3;letter-spacing:-.02em}
 }
 @media(max-width:340px){.gooddiner-app .gd-booking-client .gd-booking-record .booking-actions{grid-template-columns:1fr}}
+
+
+/* Signature V3 · profile and notification preferences, 29 December 2026 */
+.gooddiner-app .gd-profile-cover{display:flex;align-items:center;gap:14px;padding:12px 0 16px;margin:0;background:transparent;border:0;box-shadow:none}
+.gooddiner-app .gd-profile-cover .gd-profile-avatar{display:grid;place-items:center;flex:0 0 62px;width:62px;height:62px;border-radius:50%;background:#ede1f4;color:#421c39;box-shadow:none}
+.gooddiner-app .gd-profile-cover h1{font-size:clamp(1.7rem,6.8vw,2.4rem);line-height:1.13;letter-spacing:-.045em;margin:4px 0}
+.gooddiner-app .gd-profile-cover p{font-size:.84rem;color:#625361;margin:0}
+.gooddiner-app .gd-signature-profile-links{display:grid;gap:0;padding:4px 14px;margin:0 0 16px;border:1px solid #e8dfe6;background:#fff;border-radius:17px}
+.gooddiner-app .gd-signature-profile-links .gd-menu-item{border:0;border-bottom:1px solid #eee6eb;border-radius:0;box-shadow:none;min-height:60px;background:transparent}
+.gooddiner-app .gd-signature-profile-links .gd-menu-item:last-child{border-bottom:0}
+.gooddiner-app .gd-settings-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;border:0;background:#eee7ed;padding:5px;border-radius:15px;margin:0 0 18px}
+.gooddiner-app .gd-settings-tabs .btn{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;min-width:0;min-height:66px;padding:8px 2px;font-size:.75rem;line-height:1.2;white-space:normal;border:0;border-radius:11px;color:#625361;background:transparent;box-shadow:none}
+.gooddiner-app .gd-settings-tabs .btn[aria-pressed=true]{background:#fff;color:#421c39;box-shadow:0 1px 5px #421c3910}
+.gooddiner-app .gd-settings-tabs .gd-settings-tab-icon{display:grid;place-items:center;width:25px;height:25px;background:none;color:inherit}
+.gooddiner-app .gd-settings-tabs .icon{width:21px;height:21px;stroke-width:1.75}
+.gooddiner-app .gd-settings-account,.gooddiner-app .gd-preferences-stack{display:grid;gap:12px;min-width:0}
+.gooddiner-app .gd-settings-account>.card,.gooddiner-app .gd-preferences-stack>.card,.gooddiner-app .gd-settings-privacy{background:#fff;border:1px solid #e8dfe6;box-shadow:none;border-radius:17px;padding:16px;gap:12px}
+.gooddiner-app .gd-settings-section-heading{gap:10px;align-items:center}
+.gooddiner-app .gd-settings-section-heading h2{font-size:1.15rem;letter-spacing:-.025em;line-height:1.25;color:#421c39}
+.gooddiner-app .gd-settings-section-heading .label{font-size:.68rem;letter-spacing:.1em;color:#65356f}
+.gooddiner-app .gd-profile-disclosure{border-top:1px solid #eee6eb;padding-top:4px}
+.gooddiner-app .gd-profile-disclosure>summary{display:flex;align-items:center;min-height:46px;color:#65356f;font-weight:650;font-size:.9rem;cursor:pointer;list-style:none}
+.gooddiner-app .gd-profile-disclosure>summary::-webkit-details-marker{display:none}
+.gooddiner-app .gd-profile-disclosure>summary::after{content:"";width:8px;height:8px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:rotate(45deg);margin-inline-start:auto;margin-inline-end:4px}
+.gooddiner-app .gd-profile-disclosure[open]>summary::after{transform:rotate(225deg)}
+.gooddiner-app .gd-profile-disclosure form{padding:8px 0 4px;gap:12px}
+.gooddiner-app .gd-settings-account [data-action=signout]{color:#8b3d45;border-color:#e8dfe6;background:#fff;box-shadow:none;min-height:44px}
+.gooddiner-app .gd-push-device-state{padding:12px 14px;background:#faf7f5;border:1px solid #e8dfe6;border-radius:12px}
+.gooddiner-app .gd-push-device-state strong{font-size:1rem;color:#421c39}
+.gooddiner-app .gd-push-device-state p{margin:4px 0 0;line-height:1.4}
+.gooddiner-app .gd-preferences-stack .btn{min-height:44px;border-radius:11px;font-size:.86rem;white-space:normal;box-shadow:none}
+.gooddiner-app .gd-preferences-stack .btn-dark{background:#65356f;border-color:#65356f;color:#fff}
+.gooddiner-app .gd-notification-center .gd-notice-editorial{padding:4px 0;background:none;color:#421c39;border:0;box-shadow:none;gap:12px}
+.gooddiner-app .gd-notification-center .gd-notice-editorial h1{font-size:clamp(2rem,8vw,3rem);letter-spacing:-.05em;color:#421c39;margin:7px 0}
+.gooddiner-app .gd-notification-center .gd-notice-editorial .label,.gooddiner-app .gd-notification-center .gd-notice-editorial p{color:#625361}
+.gooddiner-app .gd-notification-center .gd-signature-refresh{display:grid;place-items:center;width:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid #e7dce5;background:#fff;color:#65356f;box-shadow:none}
+.gooddiner-app .gd-notice-settings-link{margin:0;padding:0;background:none;border:0}
+.gooddiner-app .gd-notification-preferences-link{width:100%;display:grid;grid-template-columns:22px minmax(0,1fr) 12px;align-items:center;gap:10px;padding:12px 14px;border:1px solid #e8dfe6;border-radius:13px;background:#fff;color:#65356f;text-align:start;min-height:48px;box-shadow:none;font-size:.85rem}
+.gooddiner-app .gd-notification-center .gd-notice-inbox,.gooddiner-app .gd-notification-center .gd-notice-group{background:#fff;border:1px solid #e8dfe6;border-radius:17px;box-shadow:none;padding:14px;gap:10px}
+.gooddiner-app .gd-notification-center .gd-notice-filters{gap:6px}
+.gooddiner-app .gd-notification-center .gd-notice-filters .btn{min-height:44px;border-radius:10px;box-shadow:none;font-size:.85rem}
+@media(max-width:600px){.gooddiner-app .gd-settings-account{grid-template-columns:1fr}.gooddiner-app .gd-settings-tabs .btn{font-size:.72rem}.gooddiner-app .gd-profile-cover{padding-top:6px}}
+@media(min-width:851px){.gooddiner-app .gd-settings-account{grid-template-columns:repeat(2,minmax(0,1fr))}}
