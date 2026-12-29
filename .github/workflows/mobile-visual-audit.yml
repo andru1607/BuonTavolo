@@ -34,6 +34,63 @@ jobs:
           for i in $(seq 1 20); do curl -kfsS https://127.0.0.1:8768/scopri.html >/dev/null && break; sleep 1; done
           curl -kfsS https://127.0.0.1:8768/scopri.html >/dev/null
           node tests/signature-browser-audit.cjs
+      - name: Signature computed contrast (isolated fixtures only)
+        shell: bash
+        run: |
+          python3 -m http.server 8769 --bind 127.0.0.1 >/tmp/gd-contrast-http.log 2>&1 &
+          serverpid=$!
+          trap 'kill "$serverpid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8769/index.html >/dev/null && break; sleep 1; done
+          node <<'JS'
+          const {chromium,webkit,devices}=require('playwright');
+          (async()=>{
+            let checks=0;
+            for(const [engine,device] of [[webkit,devices['iPhone 13']],[chromium,devices['Pixel 7']]]){
+              const browser=await engine.launch({headless:true});
+              try{
+                for(const role of ['customer','merchant']){
+                  const context=await browser.newContext(device);
+                  await context.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8769/')?route.continue():route.abort());
+                  const page=await context.newPage();
+                  await page.goto('http://127.0.0.1:8769/?gd_preview='+role,{waitUntil:'load'});
+                  await page.locator('main.page').waitFor();
+                  async function contrast(selector,min=4.5){
+                    const node=page.locator(selector).first();
+                    await node.waitFor({state:'visible'});
+                    const result=await node.evaluate((el)=>{
+                      const rgba=x=>(x.match(/[0-9.]+/g)||[]).map(Number);
+                      const composite=(fg,bg)=>fg.slice(0,3).map((v,i)=>v*(fg[3]??1)+bg[i]*(1-(fg[3]??1)));
+                      const chain=[];for(let n=el;n;n=n.parentElement)chain.unshift(n);
+                      let bg=[255,255,255];
+                      for(const n of chain){
+                        const s=getComputedStyle(n);
+                        if(s.backgroundImage!=='none')throw Error('Unexpected image/gradient in contrast target '+n.className);
+                        bg=composite(rgba(s.backgroundColor),bg);
+                      }
+                      const s=getComputedStyle(el),fg=composite(rgba(el instanceof SVGElement?s.stroke:s.color),bg);
+                      const lum=rgb=>rgb.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+                      return {ratio:(Math.max(lum(fg),lum(bg))+.05)/(Math.min(lum(fg),lum(bg))+.05),fg,bg};
+                    });
+                    if(!(result.ratio>=min))throw Error(role+' '+selector+' contrast '+JSON.stringify(result));
+                    checks++;
+                  }
+                  await page.locator('[data-action="profile"][aria-label="Apri il profilo"]').first().click();
+                  for(const panel of ['account','notifications','privacy','tools']){
+                    await page.locator('[data-action="profile-panel"][data-id="'+panel+'"]').click();
+                    await contrast('.gd-profile-cover h1');
+                    await contrast('.gd-profile-cover .label');
+                    await contrast('.gd-profile-cover p');
+                    await contrast('.gd-settings-tabs [aria-pressed="true"] span:last-child');
+                    await contrast('.gd-settings-tabs [aria-pressed="true"] .gd-settings-tab-icon svg',3);
+                    await contrast('.gd-settings-tabs [aria-pressed="false"] .gd-settings-tab-icon svg',3);
+                  }
+                  await context.close();
+                }
+              }finally{await browser.close();}
+            }
+            console.log('PASS computed contrast: '+checks+' assertions, customer/merchant, WebKit/Chromium');
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
       - name: Render isolated previews
         shell: bash
         run: |
@@ -60,10 +117,10 @@ jobs:
                 page.on('pageerror',e=>errors.push(e.message));
                 await page.goto('http://127.0.0.1:8765/?gd_preview='+role,{waitUntil:'load'});
                 await page.locator('main.page').waitFor({timeout:10000});
-                const steps=role==='customer'?[['home',null],['bookings','section:bookings'],['booking-form','booking-select'],['booking-slots','submit:slots'],['booking-discover-return','booking-back'],['booking-history','customer-booking-tab:history'],['booking-wait','customer-booking-tab:wait'],['notices','booking-notices'],['profile','section:profile'],['guide','guide-open'],['activity','section:visits'],['reviews','reviews'],['profile-return','section:profile'],['privacy-settings','profile-panel:privacy'],['account-tools','profile-panel:tools'],['collection','collection-open'],['help','help'],['privacy-rights','privacy-rights'],['account-tools-again','profile-panel:tools']]:[['overview',null],['agenda','section:bookings'],['room','room-open'],['room-list','room-view-mode:list'],['table','room-table:t1'],['schedule','booking-settings-panel'],['reception','merchant-settings-tab:options'],['notices','booking-notices'],['profile','section:profile'],['guide','guide-open'],['profile-return','section:profile'],['privacy-settings','profile-panel:privacy'],['account-tools','profile-panel:tools'],['add-restaurant','venue-add'],['restaurant-list','profile-tools'],['showcase','venue-page-edit'],['showcase-return','profile-tools'],['venue-tools','venue-tools'],['home-return','section:merchant'],['marketing','marketing-open'],['marketing-results','marketing-tab:results'],['marketing-checkins','marketing-tab:checkins'],['visits-return','section:visits'],['flyer-requests','marketing-open:checkins'],['marketing-home','section:merchant'],['marketing-reopen','marketing-open'],['profile-help','section:profile'],['tools-help','profile-panel:tools'],['help','help'],['privacy-rights','privacy-rights']];
-                for(const [screen,action] of steps){
+                const steps=role==='customer'?[["home",null,"home"],["bookings","section:bookings","bookings"],["booking-form","booking-select","bookings"],["booking-slots","submit:slots","bookings"],["booking-discover-return","booking-back","bookings"],["booking-history","section:my-bookings","my-bookings"],["booking-wait","customer-booking-tab:wait","my-bookings"],["notices","header:bell",null],["notification-preferences","notification-preferences","profile"],["profile","profile-panel:account","profile"],["activity","visits","profile"],["reviews","reviews","profile"],["profile-return","header:profile","profile"],["privacy-settings","profile-panel:privacy","profile"],["account-tools","profile-panel:tools","profile"],["guide","guide-open","profile"],["guide-profile-return","header:profile","profile"],["tools-return","profile-panel:tools","profile"],["collection","collection-open","dinerpass-open"],["wallet","section:dinerpass-open","dinerpass-open"],["profile-help","header:profile","profile"],["tools-help","profile-panel:tools","profile"],["help","help","profile"],["privacy-rights","privacy-rights","profile"],["account-tools-again","profile-panel:tools","profile"]]:[["overview",null,"merchant"],["agenda","section:bookings","bookings"],["room","room-open","bookings"],["room-list","room-view-mode:list","bookings"],["table","room-table:t1","bookings"],["schedule","booking-settings-panel","bookings"],["reception","merchant-settings-tab:options","bookings"],["notices","header:bell","booking-notices"],["notification-preferences","notification-preferences",null],["profile","profile-panel:account",null],["privacy-settings","profile-panel:privacy",null],["account-tools","profile-panel:tools",null],["guide","guide-open",null],["guide-profile-return","header:profile",null],["tools-return","profile-panel:tools",null],["add-restaurant","venue-add",null],["restaurant-list","profile-tools",null],["showcase","venue-page-edit",null],["showcase-return","profile-tools",null],["venue-tools","venue-tools",null],["home-return","section:merchant","merchant"],["marketing","marketing-open","merchant"],["marketing-results","marketing-tab:results","merchant"],["marketing-checkins","marketing-tab:checkins",null],["visits-return","visits",null],["flyer-requests","marketing-open:checkins",null],["marketing-home","section:merchant","merchant"],["marketing-reopen","marketing-open","merchant"],["profile-help","header:profile",null],["tools-help","profile-panel:tools",null],["help","help",null],["privacy-rights","privacy-rights",null]];
+                for(const [screen,action,expectedActive] of steps){
                   try{
-                    if(action==='booking-notices'){await page.locator('.mobile-nav [data-section="'+(role==='merchant'?'merchant':'pass')+'"]').click({timeout:8000});}if(action){let selector;if(action==='submit:slots')selector='#booking-create-form button[value="slots"]';else if(action.startsWith('section:'))selector='.mobile-nav [data-section="'+action.split(':')[1]+'"]';else{const [a,id]=action.split(':');selector='[data-action="'+a+'"]'+(id?'[data-id="'+id+'"]':'');}await page.locator(selector+':visible').first().click({timeout:8000});}
+                    if(action){let selector;if(action==='header:bell')selector='#gd-notification-bell';else if(action==='header:profile')selector='.gd-account-shortcut';else if(action==='submit:slots')selector='#booking-create-form button[value="slots"]';else if(action.startsWith('section:'))selector='.mobile-nav [data-section="'+action.split(':')[1]+'"]';else{const [a,id]=action.split(':');selector='[data-action="'+a+'"]'+(id?'[data-id="'+id+'"]':'');}await page.locator(selector+':visible').first().click({timeout:8000});}
                     await page.waitForTimeout(150);
                     const report=await page.evaluate(()=>{
                       const root=document.documentElement,w=root.clientWidth;
@@ -72,13 +129,13 @@ jobs:
                       const touchPolicy=site?getComputedStyle(site).touchAction:'';
                       const mapPresent=!!document.querySelector('#reward-map-canvas');
                       const nav=document.querySelector('.mobile-nav'),nr=nav?.getBoundingClientRect();
-                      const navButtons=nav?.querySelectorAll('button').length,activeButtons=nav?.querySelectorAll('button[aria-current="page"]').length;
+                      const navButtons=nav?.querySelectorAll('button').length,activeButtons=nav?.querySelectorAll('button[aria-current="page"]').length,activeDestination=nav?.querySelector('button[aria-current="page"]')?.dataset.section??null;
                       const bell=document.querySelector('#gd-notification-bell'),bellActive=bell?.getAttribute('aria-current')==='page';
                       const visible=[...document.querySelectorAll('main button,main input,main select,.mobile-nav button,#gd-notification-bell')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=='hidden'});
-                      return {navButtons,activeButtons,bellActive,viewportMeta,touchPolicy,mapPresent,viewport:w,documentWidth:root.scrollWidth,overflow:root.scrollWidth>w+2,navOutside:!!nr&&(nr.left< -2||nr.right>w+2),tinyTargets:visible.filter(el=>{const r=el.getBoundingClientRect();return r.height<43.5&&el.type!=='checkbox'&&el.type!=='radio'}).map(el=>(el.textContent||el.name||el.id).trim().slice(0,60)).slice(0,15),heading:document.querySelector('main h1,main h2')?.textContent||''};
+                      return {navButtons,activeButtons,activeDestination,bellActive,viewportMeta,touchPolicy,mapPresent,viewport:w,documentWidth:root.scrollWidth,overflow:root.scrollWidth>w+2,navOutside:!!nr&&(nr.left< -2||nr.right>w+2),tinyTargets:visible.filter(el=>{const r=el.getBoundingClientRect();return r.height<43.5&&el.type!=='checkbox'&&el.type!=='radio'}).map(el=>(el.textContent||el.name||el.id).trim().slice(0,60)).slice(0,15),heading:document.querySelector('main h1,main h2')?.textContent||''};
                     });
                     await page.screenshot({path:'mobile-audit/'+name+'-'+role+'-'+screen+'.png',fullPage:true,animations:'disabled'});
-                    results.push({name,role,screen,...report,errors:[...errors]});
+                    results.push({name,role,screen,expectedActive,...report,errors:[...errors]});
                   }catch(e){results.push({name,role,screen,error:String(e).slice(0,350)});}
                 }
                 await context.close();
@@ -114,7 +171,7 @@ jobs:
                 await visualPage.goto('http://127.0.0.1:8765/?gd_preview=customer&gd_showcase=1',{waitUntil:'load'});
                 await imageReady('.gd-explore-photo',4);
                 await capture('explore');
-                await visualPage.locator('.mobile-nav [data-section="pass"]').click({timeout:8000});
+                await visualPage.locator('.mobile-nav [data-section="home"]').click({timeout:8000});
                 await imageReady('.gd-home-venue img',2);
                 verify(await visualPage.locator('.gd-home-venue').count()===2,'bounded home photo selection');
                 verify(await visualPage.locator('.gd-home-venue').first().innerText().then(s=>s.includes('Foto illustrativa')),'demo imagery disclosed');
@@ -160,7 +217,7 @@ jobs:
             }
             fs.writeFileSync('mobile-audit/report.json',JSON.stringify(results,null,2));
             console.log('MOBILE_REPORT '+JSON.stringify(results));
-            const failures=results.filter(r=>r.error||!r.viewportMeta?.includes('maximum-scale=1,user-scalable=no')||(!r.mapPresent&&!['pan-x pan-y','pan-y pan-x'].includes(r.touchPolicy))||r.overflow||r.navOutside||r.navButtons!==4||(r.screen==='notices'?(r.activeButtons!==0||r.bellActive!==true):(r.activeButtons!==1||r.bellActive===true))||r.errors?.length||!r.heading);
+            const failures=results.filter(r=>r.error||!r.viewportMeta?.includes('maximum-scale=1,user-scalable=no')||(!r.mapPresent&&!['pan-x pan-y','pan-y pan-x'].includes(r.touchPolicy))||r.overflow||r.navOutside||r.navButtons!==(r.role==='customer'?5:4)||r.activeButtons!==(r.expectedActive===null?0:1)||r.activeDestination!==r.expectedActive||r.bellActive!==(r.screen==='notices')||r.errors?.length||!r.heading);
             console.log('MOBILE_SUMMARY '+JSON.stringify({screens:results.length,failures:failures.length,touchWarnings:results.filter(r=>r.tinyTargets?.length).length}));
             const editorialFailures=editorial.filter(r=>r.error||r.overflow||r.errors?.length||!r.heading);
             fs.writeFileSync('mobile-audit/editorial-report.json',JSON.stringify(editorial,null,2));
