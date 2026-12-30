@@ -25,4 +25,23 @@ self.addEventListener('fetch',event=>{
 });
 // Never display personal scores, names, or booking details in OS notifications.
 self.addEventListener('push',event=>{let test=false;try{test=event.data?.json()?.type==='test';}catch{}event.waitUntil(self.registration.showNotification('GoodDiner',{body:test?'Le notifiche push funzionano su questo dispositivo.':'Hai un nuovo aggiornamento. Apri GoodDiner per consultarlo.',icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',tag:'gooddiner-update',data:{url:'/\?gd_notifications=1'}}));});
-self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const url=new URL('/?gd_notifications=1',self.location.origin).href;const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const c of clients){if(new URL(c.url).origin===self.location.origin){await c.navigate(url);return c.focus();}}return self.clients.openWindow(url);})());});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const url = new URL('/?gd_notifications=1', self.location.origin).href;
+    const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+    for (const client of windows) {
+      if (new URL(client.url).origin !== self.location.origin) continue;
+      try {
+        const destination = await client.navigate(url);
+        if (!destination) continue;
+        await destination.focus();
+        return;
+      } catch {
+        // The tab may have closed during navigation or before focus.
+        continue;
+      }
+    }
+    await self.clients.openWindow(url);
+  })());
+});
