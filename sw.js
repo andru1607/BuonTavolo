@@ -32,11 +32,14 @@ self.addEventListener('notificationclick', event => {
     const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
     for (const client of windows) {
       if (new URL(client.url).origin !== self.location.origin) continue;
-      // A tab can disappear between enumeration and navigation.
-      const destination = await client.navigate(url).catch(() => null);
-      if (destination) {
+      try {
+        const destination = await client.navigate(url);
+        if (!destination) continue;
         await destination.focus();
         return;
+      } catch {
+        // The tab may have closed during navigation or before focus.
+        continue;
       }
     }
     await self.clients.openWindow(url);
