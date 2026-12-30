@@ -459,9 +459,19 @@ const GD = (() => {
       labels.set(slot, label);
     }
     if (repeated.size) {
+      seen.clear();
+      const ambiguous = new Set();
+      for (const [slot, label] of labels) {
+        const time = repeated.has(label) && slot.label ? bookingClock(slot.starts_at) : label;
+        const display = time === label ? label : label + ' · ' + time;
+        labels.set(slot, display);
+        if (seen.has(display)) ambiguous.add(display);
+        seen.add(display);
+      }
+      if (!ambiguous.size) return labels;
       const formatter = new Intl.DateTimeFormat('it-IT', {timeZone: 'Europe/Rome', timeZoneName: 'shortOffset'});
       for (const [slot, label] of labels) {
-        if (!repeated.has(label)) continue;
+        if (!ambiguous.has(label)) continue;
         const offset = formatter.formatToParts(new Date(slot.starts_at)).find(part => part.type === 'timeZoneName').value;
         labels.set(slot, label + ' (' + offset + ')');
       }
