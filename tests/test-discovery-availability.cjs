@@ -58,11 +58,20 @@ function run(source){
  listeners.input();check(rebuilds===2,'following equivalent input does not redraw');
  input.isConnected=false;input.value='Detached';listeners.input();check(rebuilds===2&&searchState.bookingQuery==='Trattoria Verona','detached search cannot mutate active filters');input.isConnected=true;
 
- const status={textContent:''},focusCalls=[],search={value:'Garda',addEventListener:(k,f)=>listeners[k]=f,focus:o=>focusCalls.push(['search',o])},countNode={textContent:'2 ristoranti'},resultList={innerHTML:'',querySelector:()=>countNode};let card={querySelector:()=>({focus:o=>focusCalls.push(['favorite',o])})};
- const doc={getElementById:id=>({'gd-booking-search':search,'gd-booking-results':resultList,'gd-discovery-announcement':status,'gd-discovery-place-a':card})[id]||null};
+ const status={textContent:''},focusCalls=[],search={value:'Garda',addEventListener:(k,f)=>listeners[k]=f,focus:o=>focusCalls.push(['search',o])},countNode={textContent:'2 ristoranti'},mapSummary={textContent:'1 di 1 risultati con posizione pubblica disponibile.'},
+   mapToggle={addEventListener:(event,handler)=>listeners[event]=handler},
+   resultList={innerHTML:'',querySelector:selector=>({
+     '.gd-discovery-result-count strong':countNode,
+     '.gd-discovery-map-summary':mapSummary
+   })[selector] || null};let card={querySelector:()=>({focus:o=>focusCalls.push(['favorite',o])})};
+ const doc={getElementById:id=>({'gd-booking-search':search,'gd-booking-results':resultList,'gd-discovery-announcement':status,'gd-discovery-map-toggle':mapToggle,'gd-discovery-place-a':card})[id]||null};
  const bindMount=new Function('state','document','discoverySearchText','disconnectDiscoveryCovers','clearDiscoveryMap','bookingCatalogRows','mountDiscoveryCovers','mountDiscoveryMap',mount+'return mountBookingSearch;')(searchState,doc,v=>foldSearch(v),()=>{},()=>{},()=>{countNode.textContent='1 ristorante';return 'filtered'},()=>{},()=>{});
  bindMount();check(status.textContent==='2 ristoranti nei risultati caricati','screen reader receives only compact result count');
  search.value='Garda';listeners.input();check(status.textContent==='1 ristorante nei risultati caricati','search updates the separate status region');
+ listeners.click();
+ check(status.textContent==='1 ristorante nei risultati caricati. '+mapSummary.textContent,'opening the map announces available positions');
+ listeners.click();
+ check(status.textContent==='1 ristorante nei risultati caricati','closing the map clears the position announcement');
  const focusCode=source.slice(source.indexOf('  function focusDiscoveryFavorite('),source.indexOf('  function mountBookingSearch('));
  const favoriteFocus=new Function('document',focusCode+'return focusDiscoveryFavorite;')(doc);favoriteFocus('a');check(focusCalls.at(-1)[0]==='favorite'&&focusCalls.at(-1)[1].preventScroll===true,'favorite retains focus without scrolling');
  card=null;favoriteFocus('a');check(focusCalls.at(-1)[0]==='search','removed favorite returns focus to search');
