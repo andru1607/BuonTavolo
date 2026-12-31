@@ -21,11 +21,43 @@ const profiles=[
 ];
 const required=/signupCaptchaRequired:\s*true/.test(fs.readFileSync('config.js','utf8'));
 const reports=[];
+async function auditOfflineRetry(browser) {
+ const context = await browser.newContext({viewport: {width: 320, height: 568}, serviceWorkers: 'block'});
+ try {
+  const page = await context.newPage();
+  const url = origin + '/?gd_notifications=1';
+  const sandbox = {self: {addEventListener() {}}, Response};
+  const source = fs.readFileSync('sw.js', 'utf8');
+  const response = require('node:vm').runInNewContext(source + '\nofflinePage()', sandbox);
+  const html = await response.text();
+  let requests = 0;
+  await context.route('**/*', route => {
+   if (route.request().url() !== url) return route.abort();
+   requests++;
+   return route.fulfill({status: requests === 1 ? response.status : 200, contentType: 'text/html',
+    body: requests === 1 ? html : '<title>Rete ripristinata</title>'});
+  });
+  assert.equal((await page.goto(url)).status(), 503);
+  const retry = page.getByRole('link', {name: 'Riprova', exact: true});
+  const box = await retry.boundingBox();
+  assert.ok(box && box.width >= 44 && box.height >= 48);
+  await page.keyboard.press('Tab');
+  assert.ok(await retry.evaluate(link => link === document.activeElement));
+  await Promise.all([page.waitForNavigation(), page.keyboard.press('Enter')]);
+  assert.equal(await page.title(), 'Rete ripristinata');
+  assert.equal(page.url(), url);
+  assert.equal(requests, 2);
+  console.log('OFFLINE_RETRY_PASS', JSON.stringify(box));
+ } finally {
+  await context.close();
+ }
+}
 async function run(){
  fs.mkdirSync('mobile-audit',{recursive:true});
  for(const [name,engine,profile] of profiles){
   const browser=await engine.launch({headless:true});
   try{
+   if (name === 'android-small') await auditOfflineRetry(browser);
    const ctx=await browser.newContext({...profile,serviceWorkers:'block'});
    const proofCalls=[],errors=[];
    await ctx.route('**/*',async route=>{
