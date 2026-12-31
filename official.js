@@ -737,7 +737,7 @@ const GD = (() => {
   function mountBookingSearch(){
     const input=document.getElementById('gd-booking-search'),out=document.getElementById('gd-booking-results');if(!input||!out)return;
     const announcement=document.getElementById('gd-discovery-announcement');
-    const announce=()=>{if(!announcement)return;const count=out.querySelector?.('.gd-discovery-result-count strong')?.textContent;const message=count?count+' nei risultati caricati':state.bookingCatalogUnavailable||state.discoveryDirectoryUnavailable?'Risultati non disponibili. Aggiorna per riprovare.':'Nessun ristorante corrisponde ai filtri.';const mapSummary=out.querySelector?.('.gd-discovery-map-summary')?.textContent;
+    const announce=()=>{if(!announcement)return;const count=out.querySelector?.('.gd-discovery-result-count strong')?.textContent;const message=count?count+' nei risultati caricati':state.bookingCatalogUnavailable||state.discoveryDirectoryUnavailable?'Risultati non disponibili. Aggiorna per riprovare.':'Nessun ristorante corrisponde ai filtri.';const mapSummary=state.discoveryMapOpen&&out.querySelector?.('.gd-discovery-map-summary')?.textContent;
       const spoken=mapSummary?message+'. '+mapSummary:message;
       if(announcement.textContent!==spoken)announcement.textContent=spoken;};
     const update=()=>{disconnectDiscoveryCovers();clearDiscoveryMap();out.innerHTML=bookingCatalogRows(state.bookingQuery);announce();mountDiscoveryCovers(out);void mountDiscoveryMap();};
