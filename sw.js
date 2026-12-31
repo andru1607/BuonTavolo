@@ -5,6 +5,15 @@ const STATIC=['/','/index.html','/official.css','/design-v2.css','/official.js',
 // HTML and executable shell code must never fall back to an older release.
 const LIVE_SHELL=new Set(STATIC.filter(path=>path==='/'||path.endsWith('.html')||path.endsWith('.js')));
 const offline=()=>new Response('Connessione necessaria per utilizzare GoodDiner. Riprova quando sei online.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
+function offlinePage() {
+  const page = `<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connessione assente · GoodDiner</title>
+<main><h1>Connessione assente</h1><p>Riprova quando sei online.</p><a href="">Riprova</a></main></html>`;
+  return new Response(page, {status: 503, headers: {
+    'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'
+  }});
+}
 // Old UI assets remain available on /demo.html only, for regression testing.
 const LEGACY=['/demo.html','/demo-design-v2.css','/v76-onboarding.css','/theme-v77.css','/ux-v78.css','/v79-boot.js','/personalize-v79.css','/v79-customize.js','/visit-core-v710.js','/v710-visits.js','/visits-v710.css','/v76-onboarding.js'];
 function publicCacheResponse(response){
@@ -23,7 +32,11 @@ self.addEventListener('fetch',event=>{
  const notificationEntry=req.mode==='navigate' && url.pathname==='/' && url.search==='?gd_notifications=1';
  if(url.search && !notificationEntry)return;
  // A fresh request for app HTML/JS avoids mixing cached policy/configuration with a new backend.
- if(LIVE_SHELL.has(url.pathname)){event.respondWith(fetch(req,{cache:'no-store'}).catch(offline));return;}
+ if(LIVE_SHELL.has(url.pathname)){
+   const isPage=req.mode==='navigate' && (url.pathname==='/' || url.pathname==='/index.html');
+   event.respondWith(fetch(req,{cache:'no-store'}).catch(isPage ? offlinePage : offline));
+   return;
+ }
  event.respondWith(fetch(req,{credentials:'omit'}).then(response=>{if(publicCacheResponse(response)){const copy=response.clone(),write=caches.open(CACHE).then(c=>c.put(req,copy)).catch(()=>{});event.waitUntil?.(write);}return response;}).catch(()=>caches.open(CACHE).then(c=>c.match(req)).then(cached=>cached||offline()).catch(offline)));
 });
 // Never display personal scores, names, or booking details in OS notifications.
