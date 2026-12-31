@@ -54,6 +54,22 @@ function run(source,qr,css){
  nodes['gd-favorites-only'].checked=true;nodes['gd-favorites-only'].handlers.change();nodes['gd-discovery-reset'].handlers.click();
  check(st.bookingQuery===''&&!st.bookingOnly&&!st.bookingFavoritesOnly&&search.value===''&&!nodes['gd-bookable-only'].checked&&!nodes['gd-favorites-only'].checked,'reset clears query and both filters');
  check(results.innerHTML.includes('Osteria della Torre')&&results.innerHTML.includes('Caffè d’Angolo'),'reset restores full results');
+ st.bookingCatalog = [];
+ const mapVenue = {id:'map-test', name:'Locale QA mappa', published:true};
+ for (const [label, latitude, longitude, expected] of [
+   ['hexadecimal latitude', '0x2d', 10, 0],
+   ['binary longitude', 45, '0b1010', 0],
+   ['zero meridian', '45.5', 0, 1],
+   ['equator', 0, '1e1', 1],
+   ['missing location', 0, 0, 0]
+ ]) {
+   st.discoveryDirectory = [{...mapVenue, latitude, longitude}];
+   win.GD.render();
+   nodes['gd-discovery-map-toggle'].handlers.click();
+   check(results.innerHTML.includes(expected + ' di 1 risultati con posizione pubblica disponibile') &&
+     results.innerHTML.includes(mapVenue.name + '</h3>'), 'map and venue list handle ' + label);
+   nodes['gd-discovery-map-toggle'].handlers.click();
+ }
  st.bookingCatalog=catalogBefore;st.discoveryDirectory=directoryBefore;win.GD.render();
  click('customer-booking-tab','history');
  const fixture={...old,status:'confirmed',arrived_at:null,voucher_id:null,discount_percent:null};
