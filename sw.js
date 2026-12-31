@@ -9,6 +9,7 @@ function offlinePage() {
   const page = `<!doctype html>
 <html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Connessione assente · GoodDiner</title>
+<style>a { display: inline-block; padding: 12px 16px; line-height: 24px; }</style>
 <main><h1>Connessione assente</h1><p>Riprova quando sei online.</p><a href="">Riprova</a></main></html>`;
   return new Response(page, {status: 503, headers: {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'
