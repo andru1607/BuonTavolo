@@ -19,9 +19,14 @@ function run(source){
  state.bookingOnly=false;html=render('trattoria');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'accent-insensitive name matching preserved');
  html=render('Verona');check(html.includes('Locale B')&&!html.includes('data-action="booking-select"'),'city filter preserves availability');
  state.bookingCatalogUnavailable=true;html=render('');check(!html.includes('data-action="booking-select"')&&html.includes('Disponibilità da verificare'),'failed catalog does not expose stale booking CTA');
+ check(html.includes('Risultati parziali. Premi Aggiorna per riprovare.'),'catalog outage labels surviving results as partial');
  check(html.includes('data-action="venue-page-open"'),'public venue pages remain accessible during outage');
  state.bookingOnly=true;check(render('').includes('Impossibile caricare'),'bookable-only outage displays retry guidance');
  state.bookingOnly=false;state.bookingCatalogUnavailable=false;state.bookingCatalog=[{id:'c',name:'Locale C',city:'Affi'}];html=render('Affi');check(html.includes('data-action="booking-select"')&&!html.includes('data-action="venue-page-open"'),'catalog-only venue can be booked without fabricated public card');
+ state.discoveryDirectoryUnavailable=true;
+ check(render('Affi').includes('Risultati parziali.'),'directory outage labels catalog results as partial');
+ state.discoveryDirectoryUnavailable=false;
+ check(!render('Affi').includes('Risultati parziali.'),'successful reload clears partial results warning');
  state.bookingCatalog=[null,{id:'',name:'Invalid'},a];state.discoveryDirectory=[null,{},b];html=render('');check(html.includes('Trattoría A')&&html.includes('Locale B')&&!html.includes('Invalid'),'malformed catalog rows do not break discovery');
  state.bookingCatalogUnavailable=false;state.bookingCatalog=[{...a,latitude:44,longitude:10}];state.discoveryDirectory=[{...a,latitude:45.5,longitude:10.7},{...b,latitude:'',longitude:11}];state.bookingCity='garda';html=render('');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'city selector combines with discovery filters');check(helpers.discoveryCities().length===2,'city choices derived from loaded results');
  state.discoveryMapOpen=true;html=render('');check(html.includes('1 di 1')&&html.includes('gd-discovery-map-canvas')&&html.includes('Cerca su Maps'),'general map uses public location and independent external search');
@@ -72,6 +77,10 @@ function run(source){
  check(status.textContent==='1 ristorante nei risultati caricati. '+mapSummary.textContent,'opening the map announces available positions');
  listeners.click();
  check(status.textContent==='1 ristorante nei risultati caricati','closing the map clears the position announcement');
+ const previousSelector=resultList.querySelector;
+ resultList.querySelector=selector=>selector==='.gd-discovery-partial'?{textContent:'Risultati parziali. Premi Aggiorna per riprovare.'}:previousSelector(selector);
+ bindMount();
+ check(status.textContent.includes('Risultati parziali. Premi Aggiorna per riprovare.'),'partial results guidance reaches the status region');
  const emptyTitle={textContent:'Nessun preferito salvato'};
  resultList.querySelector=selector=>selector==='.gd-empty-state strong'?emptyTitle:null;
  bindMount();
