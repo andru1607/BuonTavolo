@@ -135,6 +135,10 @@ function run(source){
  emptyTitle.textContent='Nessun preferito trovato';
  bindMount();
  check(status.textContent===emptyTitle.textContent,'unmatched favorite search is distinguished from no saved favorites');
+ const emptyHint='Prova un altro nome o modifica i filtri per ritrovare i locali salvati.';
+ resultList.querySelector=selector=>selector==='.gd-empty-state p'?{textContent:emptyHint}:selector==='.gd-empty-state strong'?emptyTitle:null;
+ bindMount();
+ check(status.textContent===emptyTitle.textContent+'. '+emptyHint,'empty search announces the visible recovery instruction');
  searchState.discoveryDirectoryUnavailable=true;
  bindMount();
  check(status.textContent==='Risultati non disponibili. Aggiorna per riprovare.','directory error takes precedence over empty heading');
