@@ -39,6 +39,15 @@ function run(source){
  check(!render('Affi').includes('Risultati parziali.'),'successful reload clears partial results warning');
  state.bookingCatalog=[null,{id:'',name:'Invalid'},a];state.discoveryDirectory=[null,{},b];html=render('');check(html.includes('Trattoría A')&&html.includes('Locale B')&&!html.includes('Invalid'),'malformed catalog rows do not break discovery');
  state.bookingCatalogUnavailable=false;state.bookingCatalog=[{...a,latitude:44,longitude:10}];state.discoveryDirectory=[{...a,latitude:45.5,longitude:10.7},{...b,latitude:'',longitude:11}];state.bookingCity='garda';html=render('');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'city selector combines with discovery filters');check(helpers.discoveryCities().length===2,'city choices derived from loaded results');
+ state.discoveryDirectory=[{...a,city:'Comune precedente'},b];
+ state.bookingCatalog=[{...a,city:'  Città Nuova  '}];
+ check(!helpers.discoveryCities().some(([key])=>key==='comune precedente'),'city filter excludes a superseded directory city');
+ state.bookingCity='citta nuova';
+ check(helpers.discoveryCities().some(([key])=>key===state.bookingCity)&&helpers.discoveryResults('').some(row=>row.id===a.id),'normalized catalog city has a matching result');
+ state.bookingCatalogUnavailable=true;
+ check(helpers.discoveryCities().some(([key])=>key==='comune precedente'),'directory city returns when catalog is unavailable');
+ state.bookingCatalogUnavailable=false;state.bookingCity='garda';
+ state.bookingCatalog=[{...a,latitude:44,longitude:10}];state.discoveryDirectory=[{...a,latitude:45.5,longitude:10.7},{...b,latitude:'',longitude:11}];
  state.discoveryMapOpen=true;html=render('');check(html.includes('1 di 1')&&html.includes('gd-discovery-map-canvas')&&html.includes('Cerca su Maps'),'general map uses public location and independent external search');
  check(helpers.discoveryMapPoints(helpers.discoveryResults(''))[0].latitude===45.5,'catalog coordinates cannot override public location');
  state.bookingCity='';state.discoveryDirectory=[{...a,latitude:45.5,longitude:10.7,published:false},{...b,latitude:0,longitude:0}];html=render('');check(!html.includes('gd-discovery-map-canvas')&&html.includes('Nessuna posizione pubblica'),'unpublished and invalid coordinates never produce map pins');
