@@ -17,6 +17,12 @@ function run(source){
    check(html.includes('aria-label="Cerca su Maps: '+venue.name+' (si apre in una nuova scheda)"'),
      'Maps link identifies its venue and new tab: '+venue.id);
  }
+ for (const venue of [a,b]) {
+   check(html.includes('data-id="'+venue.id+'" aria-label="Scopri il locale: '+venue.name+'"'),
+     'public card button identifies the venue: '+venue.id);
+ }
+ check(html.includes('data-id="a" aria-label="Prenota: '+a.name+'"') &&
+   !html.includes('aria-label="Prenota: '+b.name+'"'),'booking label identifies only the bookable venue');
  check((html.match(/data-action="booking-select"/g)||[]).length===1,'only confirmed catalog result offers booking');
  check(html.includes('Prenotazioni online non disponibili'),'unlisted directory result is not bookable');
  state.bookingOnly=true;html=render('');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'bookable filter uses catalog membership');
