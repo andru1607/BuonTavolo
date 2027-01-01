@@ -147,6 +147,10 @@ function run(source){
  const favoriteFocus=new Function('document',focusCode+'return focusDiscoveryFavorite;')(doc);favoriteFocus('a');check(focusCalls.at(-1)[0]==='favorite'&&focusCalls.at(-1)[1].preventScroll===true,'favorite retains focus without scrolling');
  card=null;favoriteFocus('a');check(focusCalls.at(-1)[0]==='search','removed favorite returns focus to search');
  check(source.includes('id="gd-discovery-announcement" class="gd-screen-reader-status" role="status"')&&!source.includes('class="gd-discovery-results" aria-live='),'full result list is not a live region');
+ const searchField=source.match(/<input id="gd-booking-search"[^>]+>/)?.[0] || '';
+ check(searchField.includes('placeholder="Nome, città o indirizzo"') &&
+   searchField.includes('aria-label="Cerca ristorante per nome, città o indirizzo"'),
+   'visible and accessible search prompts include address lookup');
  return passed;
 }
 module.exports=run;
