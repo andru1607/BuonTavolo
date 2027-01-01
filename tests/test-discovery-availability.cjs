@@ -25,6 +25,12 @@ function run(source){
    !html.includes('aria-label="Prenota: '+b.name+'"'),'booking label identifies only the bookable venue');
  check((html.match(/data-action="booking-select"/g)||[]).length===1,'only confirmed catalog result offers booking');
  check(html.includes('Prenotazioni online non disponibili'),'unlisted directory result is not bookable');
+ state.bookingCatalog=[a,a];
+ state.discoveryDirectory=[b];
+ check(!helpers.discoveryResults('').find(row=>row.id===a.id).public_card,
+   'duplicate catalog rows cannot create a public profile');
+ state.bookingCatalog=[a];
+ state.discoveryDirectory=[a,b];
  state.bookingOnly=true;html=render('');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'bookable filter uses catalog membership');
  state.bookingOnly=false;html=render('trattoria');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'accent-insensitive name matching preserved');
  html=render('Verona');check(html.includes('Locale B')&&!html.includes('data-action="booking-select"'),'city filter preserves availability');
