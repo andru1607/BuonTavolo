@@ -39,6 +39,16 @@ function run(source){
  check(!render('Affi').includes('Risultati parziali.'),'successful reload clears partial results warning');
  state.bookingCatalog=[null,{id:'',name:'Invalid'},a];state.discoveryDirectory=[null,{},b];html=render('');check(html.includes('Trattoría A')&&html.includes('Locale B')&&!html.includes('Invalid'),'malformed catalog rows do not break discovery');
  state.bookingCatalogUnavailable=false;state.bookingCatalog=[{...a,latitude:44,longitude:10}];state.discoveryDirectory=[{...a,latitude:45.5,longitude:10.7},{...b,latitude:'',longitude:11}];state.bookingCity='garda';html=render('');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'city selector combines with discovery filters');check(helpers.discoveryCities().length===2,'city choices derived from loaded results');
+ state.bookingCity='';
+ state.discoveryDirectory=[{...a,address:'Via Esempio QA'},b];
+ for (const address of [null,'   ']) {
+   state.bookingCatalog=[{...a,address}];
+   check(helpers.discoveryResults('Via Esempio QA').some(row=>row.id===a.id && row.booking_available),
+     'public street remains searchable when catalog address is missing: '+JSON.stringify(address));
+ }
+ state.bookingCatalog=[{...a,address:'Via Nuova QA'}];
+ check(!helpers.discoveryResults('Via Esempio QA').length && helpers.discoveryResults('Via Nuova QA').length===1,
+   'nonempty catalog address takes precedence');
  state.discoveryDirectory=[{...a,city:'Comune precedente'},b];
  state.bookingCity='comune precedente';
  for (const city of [null,'   ']) {
