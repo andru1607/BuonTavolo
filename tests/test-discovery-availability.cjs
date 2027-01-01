@@ -72,6 +72,11 @@ function run(source){
  state.bookingCatalogUnavailable=false;state.bookingCity='garda';
  state.bookingCatalog=[{...a,latitude:44,longitude:10}];state.discoveryDirectory=[{...a,latitude:45.5,longitude:10.7},{...b,latitude:'',longitude:11}];
  state.discoveryMapOpen=true;html=render('');check(html.includes('1 di 1')&&html.includes('gd-discovery-map-canvas')&&html.includes('Cerca su Maps'),'general map uses public location and independent external search');
+ state.discoveryDirectory=[];
+ const catalogOnlyMap=render('');
+ check(catalogOnlyMap.includes('Nessuna posizione pubblica') && !catalogOnlyMap.includes('Cerca su Maps'),
+   'empty map does not direct users to a missing Maps link');
+ state.discoveryDirectory=[{...a,latitude:45.5,longitude:10.7},{...b,latitude:'',longitude:11}];
  check(helpers.discoveryMapPoints(helpers.discoveryResults(''))[0].latitude===45.5,'catalog coordinates cannot override public location');
  state.bookingCity='';state.discoveryDirectory=[{...a,latitude:45.5,longitude:10.7,published:false},{...b,latitude:0,longitude:0}];html=render('');check(!html.includes('gd-discovery-map-canvas')&&html.includes('Nessuna posizione pubblica'),'unpublished and invalid coordinates never produce map pins');
  state.discoveryDirectory=[{...a,latitude:45,longitude:10},{...a,latitude:46,longitude:11}];check(helpers.discoveryMapPoints(helpers.discoveryResults('')).length===0,'ambiguous duplicate locations excluded');
