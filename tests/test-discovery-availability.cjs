@@ -72,6 +72,17 @@ function run(source){
  check(status.textContent==='1 ristorante nei risultati caricati. '+mapSummary.textContent,'opening the map announces available positions');
  listeners.click();
  check(status.textContent==='1 ristorante nei risultati caricati','closing the map clears the position announcement');
+ const emptyTitle={textContent:'Nessun preferito salvato'};
+ resultList.querySelector=selector=>selector==='.gd-empty-state strong'?emptyTitle:null;
+ bindMount();
+ check(status.textContent===emptyTitle.textContent,'empty favorites announcement matches the visible heading');
+ emptyTitle.textContent='Nessun preferito trovato';
+ bindMount();
+ check(status.textContent===emptyTitle.textContent,'unmatched favorite search is distinguished from no saved favorites');
+ searchState.discoveryDirectoryUnavailable=true;
+ bindMount();
+ check(status.textContent==='Risultati non disponibili. Aggiorna per riprovare.','directory error takes precedence over empty heading');
+ searchState.discoveryDirectoryUnavailable=false;
  const focusCode=source.slice(source.indexOf('  function focusDiscoveryFavorite('),source.indexOf('  function mountBookingSearch('));
  const favoriteFocus=new Function('document',focusCode+'return focusDiscoveryFavorite;')(doc);favoriteFocus('a');check(focusCalls.at(-1)[0]==='favorite'&&focusCalls.at(-1)[1].preventScroll===true,'favorite retains focus without scrolling');
  card=null;favoriteFocus('a');check(focusCalls.at(-1)[0]==='search','removed favorite returns focus to search');
