@@ -690,7 +690,8 @@ const GD = (() => {
   function discoveryCoverFromPage(page,id){return page?.id===id&&page.published===true?venueImages(page)[0]||'':'';}
   function validDiscoveryRows(rows){return (Array.isArray(rows)?rows:[]).filter(r=>r&&typeof r.id==='string'&&r.id.trim()&&typeof r.name==='string'&&r.name.trim());}
   function discoveryVenues(){const catalog=validDiscoveryRows(state.bookingCatalog),directory=[...discoveryPublicIndex(state.discoveryDirectory).values()],byId=new Map(directory.map(r=>[r.id,{...r,public_card:true,booking_available:false}]));for(const o of (state.bookingCatalogUnavailable?[]:catalog)){const old=byId.get(o.id);const city=typeof o.city==='string'&&o.city.trim()?o.city:old?.city;
-      byId.set(o.id,{...old,...o,city,public_card:!!old,booking_available:true});}return [...byId.values()];}
+      const address=typeof o.address==='string'&&o.address.trim()?o.address:old?.address;
+      byId.set(o.id,{...old,...o,city,address,public_card:!!old,booking_available:true});}return [...byId.values()];}
   function discoveryResults(query){const favorites=favoriteVenueIds(),normalized=discoverySearchText(query),terms=normalized.split(/\s+/).filter(Boolean),rows=discoveryVenues().filter(o=>{if((state.bookingOnly&&!o.booking_available)||(state.bookingFavoritesOnly&&!favorites.has(o.id))||(state.bookingCity&&discoverySearchText(o.city)!==state.bookingCity))return false;const fields=[o.name,o.city,o.address].filter(Boolean).join(' ');
       const haystack=discoverySearchText(fields);
       if(terms.every(term=>haystack.includes(term)))return true;
