@@ -13,6 +13,10 @@ function run(source){
  state.discoveryDirectory=[a,b];state.bookingCatalog=[a];
  let html=render('');
  check(html.includes('Trattoría A')&&html.includes('Locale B'),'both public directory cards visible');
+ for (const venue of [a,b]) {
+   check(html.includes('aria-label="Cerca su Maps: '+venue.name+' (si apre in una nuova scheda)"'),
+     'Maps link identifies its venue and new tab: '+venue.id);
+ }
  check((html.match(/data-action="booking-select"/g)||[]).length===1,'only confirmed catalog result offers booking');
  check(html.includes('Prenotazioni online non disponibili'),'unlisted directory result is not bookable');
  state.bookingOnly=true;html=render('');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'bookable filter uses catalog membership');
