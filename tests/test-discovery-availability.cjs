@@ -40,6 +40,13 @@ function run(source){
  state.bookingCatalog=[null,{id:'',name:'Invalid'},a];state.discoveryDirectory=[null,{},b];html=render('');check(html.includes('Trattoría A')&&html.includes('Locale B')&&!html.includes('Invalid'),'malformed catalog rows do not break discovery');
  state.bookingCatalogUnavailable=false;state.bookingCatalog=[{...a,latitude:44,longitude:10}];state.discoveryDirectory=[{...a,latitude:45.5,longitude:10.7},{...b,latitude:'',longitude:11}];state.bookingCity='garda';html=render('');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'city selector combines with discovery filters');check(helpers.discoveryCities().length===2,'city choices derived from loaded results');
  state.discoveryDirectory=[{...a,city:'Comune precedente'},b];
+ state.bookingCity='comune precedente';
+ for (const city of [null,'   ']) {
+   state.bookingCatalog=[{...a,city}];
+   check(helpers.discoveryCities().some(([key])=>key===state.bookingCity) &&
+     helpers.discoveryResults('').some(row=>row.id===a.id && row.booking_available),
+     'missing catalog city retains the public city and booking action: '+JSON.stringify(city));
+ }
  state.bookingCatalog=[{...a,city:'  Città Nuova  '}];
  check(!helpers.discoveryCities().some(([key])=>key==='comune precedente'),'city filter excludes a superseded directory city');
  state.bookingCity='citta nuova';
