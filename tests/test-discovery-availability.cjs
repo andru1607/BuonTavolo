@@ -10,6 +10,9 @@ function run(source){
  const button=(label,action,cls,attrs)=>'<button data-action="'+action+'" '+attrs+'>'+label+'</button>';
  const helpers=new Function('state','e','foldSearch','button','notice','empty','svg','rewardsEnabled','venueImages',source.slice(i,j)+'return {bookingCatalogRows,discoveryMapPoints,discoveryResults,discoveryCities,discoveryPublicIndex,discoveryCoverFromPage};')(state,esc,foldSearch,button,x=>x,(a,b)=>a+' '+b,()=>'',false,x=>Array.isArray(x?.photos)?x.photos.filter(p=>typeof p==='string'&&p.startsWith('data:image/jpeg;base64,/9j/')):[]);const render=helpers.bookingCatalogRows;
  const a={id:'a',name:'Trattoría A',city:'Garda',booking_available:true},b={id:'b',name:'Locale B',city:'Verona',booking_available:true};
+ state.discoveryDirectory=[{...a,name:'Locale QA 10'},{...b,name:'Locale QA 2'}];
+ check(helpers.discoveryResults('Locale QA').map(row=>row.id).join(',')==='b,a',
+   'equally relevant numbered venue names follow natural order');
  state.discoveryDirectory=[a,b];state.bookingCatalog=[a];
  let html=render('');
  check(html.includes('Trattoría A')&&html.includes('Locale B'),'both public directory cards visible');
