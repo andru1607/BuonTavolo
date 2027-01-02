@@ -698,7 +698,7 @@ const GD = (() => {
       // Also accept omitted apostrophes, e.g. "doro" for "D’Oro".
       if(!/['’]/u.test(fields))return false;
       const withoutApostrophes=discoverySearchText(fields.replace(/['’]/gu,''));
-      return terms.every(term=>haystack.includes(term)||withoutApostrophes.includes(term));}).map(o=>({venue:o,rank:discoverySearchRank(o,normalized),favorite:Number(favorites.has(o.id))})).sort((a,b)=>b.favorite-a.favorite||b.rank-a.rank||String(a.venue.name||'').localeCompare(String(b.venue.name||''),'it',{sensitivity:'base'})).map(x=>x.venue);return rows;}
+      return terms.every(term=>haystack.includes(term)||withoutApostrophes.includes(term));}).map(o=>({venue:o,rank:discoverySearchRank(o,normalized),favorite:Number(favorites.has(o.id))})).sort((a,b)=>b.favorite-a.favorite||b.rank-a.rank||String(a.venue.name||'').localeCompare(String(b.venue.name||''),'it',{sensitivity:'base',numeric:true})).map(x=>x.venue);return rows;}
   function discoveryCities(){const cities=new Map();for(const r of discoveryVenues()){const city=typeof r.city==='string'?r.city.trim():'',key=discoverySearchText(city);if(key&&!cities.has(key))cities.set(key,city);}return [...cities].sort((a,b)=>a[1].localeCompare(b[1],'it'));}
   function discoveryMapPoints(rows){
     const publicRows=validDiscoveryRows(state.discoveryDirectory),ids=new Set(rows.map(r=>r.id)),counts=new Map();for(const r of publicRows)counts.set(r.id,(counts.get(r.id)||0)+1);
