@@ -49,6 +49,13 @@ function run(source){
  check(html.includes('data-action="venue-page-open"'),'public venue pages remain accessible during outage');
  state.bookingOnly=true;check(render('').includes('Impossibile caricare'),'bookable-only outage displays retry guidance');
  check(render('').includes('Disattiva «Solo prenotabili online»'),'catalog outage offers public results behind the active booking filter');
+ check(!render('Locale QA inesistente').includes('Disattiva «Solo prenotabili online»'),'no recovery suggestion when query excludes all public venues');
+ state.bookingCity='affi';
+ check(!render('').includes('Disattiva «Solo prenotabili online»'),'no recovery suggestion when city excludes public venues');
+ state.bookingCity='';
+ state.bookingFavoritesOnly=true;
+ check(!render('').includes('Disattiva «Solo prenotabili online»'),'no recovery suggestion when no public favorite matches');
+ state.bookingFavoritesOnly=false;
  state.discoveryDirectory=[];
  check(!render('').includes('Disattiva «Solo prenotabili online»'),'no directory venues means no suggestion to reveal them');
  state.discoveryDirectory=[a,b];
