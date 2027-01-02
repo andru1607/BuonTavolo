@@ -31,6 +31,11 @@ function run(source){
    'duplicate catalog rows cannot create a public profile');
  state.bookingCatalog=[a];
  state.discoveryDirectory=[a,b];
+ state.discoveryDirectoryUnavailable=true;
+ const unavailable=render('Locale QA inesistente');
+ check(unavailable.includes('Ricerca non disponibile') && unavailable.includes('Premi Aggiorna per riprovare.') && !unavailable.includes('Prova un altro nome'),
+   'directory outage offers retry instead of suggesting a different search');
+ state.discoveryDirectoryUnavailable=false;
  state.bookingOnly=true;html=render('');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'bookable filter uses catalog membership');
  state.bookingOnly=false;html=render('trattoria');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'accent-insensitive name matching preserved');
  html=render('Verona');check(html.includes('Locale B')&&!html.includes('data-action="booking-select"'),'city filter preserves availability');
