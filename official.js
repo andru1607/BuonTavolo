@@ -705,7 +705,10 @@ const GD = (() => {
     return publicRows.filter(r=>{if(!ids.has(r.id)||r.published===false||counts.get(r.id)!==1)return false;const lat=r.latitude,lon=r.longitude;return [lat,lon].every(v=>(typeof v==='number'||typeof v==='string'&&/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(v.trim()))&&Number.isFinite(Number(v)))&&Math.abs(Number(lat))<=85&&Math.abs(Number(lon))<=180&&(Number(lat)!==0||Number(lon)!==0);});
   }
   function discoveryMapSearch(venue){const query=[venue.name,venue.address,venue.city].filter(v=>typeof v==='string'&&v.trim()).join(', ');return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(query+', Italia');}
-  function bookingCatalogRows(query){const rows=discoveryResults(query),directory=discoveryPublicIndex(state.discoveryDirectory),favorites=favoriteVenueIds();if(!rows.length&&state.bookingCatalogUnavailable)return notice('Impossibile caricare i ristoranti prenotabili. Premi Aggiorna per riprovare.','alert');if(!rows.length&&state.bookingFavoritesOnly){
+  function bookingCatalogRows(query){const rows=discoveryResults(query),directory=discoveryPublicIndex(state.discoveryDirectory),favorites=favoriteVenueIds();if(!rows.length&&state.bookingCatalogUnavailable){
+      const hint=state.bookingOnly&&directory.size?' Disattiva «Solo prenotabili online» per cercare tra le schede pubbliche.':'';
+      return notice('Impossibile caricare i ristoranti prenotabili. Premi Aggiorna per riprovare.'+hint,'alert');
+    }if(!rows.length&&state.bookingFavoritesOnly){
       if(state.discoveryDirectoryUnavailable)return notice('Impossibile caricare tutti i locali. Premi Aggiorna per riprovare.','alert');
       if(!favorites.size)return empty('Nessun preferito salvato','Disattiva il filtro preferiti e salva un locale dalla ricerca.');
       return empty('Nessun preferito trovato','Prova un altro nome o modifica i filtri per ritrovare i locali salvati.');

@@ -48,6 +48,10 @@ function run(source){
  check(html.includes('Risultati parziali. Premi Aggiorna per riprovare.'),'catalog outage labels surviving results as partial');
  check(html.includes('data-action="venue-page-open"'),'public venue pages remain accessible during outage');
  state.bookingOnly=true;check(render('').includes('Impossibile caricare'),'bookable-only outage displays retry guidance');
+ check(render('').includes('Disattiva «Solo prenotabili online»'),'catalog outage offers public results behind the active booking filter');
+ state.discoveryDirectory=[];
+ check(!render('').includes('Disattiva «Solo prenotabili online»'),'no directory venues means no suggestion to reveal them');
+ state.discoveryDirectory=[a,b];
  state.bookingOnly=false;state.bookingCatalogUnavailable=false;state.bookingCatalog=[{id:'c',name:'Locale C',city:'Affi'}];html=render('Affi');check(html.includes('data-action="booking-select"')&&!html.includes('data-action="venue-page-open"'),'catalog-only venue can be booked without fabricated public card');
  state.discoveryDirectoryUnavailable=true;
  check(render('Affi').includes('Risultati parziali.'),'directory outage labels catalog results as partial');
