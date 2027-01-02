@@ -37,7 +37,12 @@ function run(source){
    'directory outage offers retry instead of suggesting a different search');
  state.discoveryDirectoryUnavailable=false;
  state.bookingOnly=true;html=render('');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'bookable filter uses catalog membership');
- state.bookingOnly=false;html=render('trattoria');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'accent-insensitive name matching preserved');
+ check(render('Locale B').includes('Azzera filtri'),'bookable-only empty search points to the reset control');
+ state.bookingOnly=false;
+ state.bookingCity='garda';
+ check(render('Locale B').includes('Azzera filtri'),'city-filtered empty search points to the reset control');
+ state.bookingCity='';
+ html=render('trattoria');check(html.includes('Trattoría A')&&!html.includes('Locale B'),'accent-insensitive name matching preserved');
  html=render('Verona');check(html.includes('Locale B')&&!html.includes('data-action="booking-select"'),'city filter preserves availability');
  state.bookingCatalogUnavailable=true;html=render('');check(!html.includes('data-action="booking-select"')&&html.includes('Disponibilità da verificare'),'failed catalog does not expose stale booking CTA');
  check(html.includes('Risultati parziali. Premi Aggiorna per riprovare.'),'catalog outage labels surviving results as partial');
