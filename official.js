@@ -692,7 +692,7 @@ const GD = (() => {
   function discoveryVenues(){const catalog=validDiscoveryRows(state.bookingCatalog),directory=[...discoveryPublicIndex(state.discoveryDirectory).values()],byId=new Map(directory.map(r=>[r.id,{...r,public_card:true,booking_available:false}]));for(const o of (state.bookingCatalogUnavailable?[]:catalog)){const old=byId.get(o.id);const city=typeof o.city==='string'&&o.city.trim()?o.city:old?.city;
       const address=typeof o.address==='string'&&o.address.trim()?o.address:old?.address;
       byId.set(o.id,{...old,...o,city,address,public_card:old?.public_card===true,booking_available:true});}return [...byId.values()];}
-  function discoveryResults(query){const favorites=favoriteVenueIds(),normalized=discoverySearchText(query),terms=normalized.split(/\s+/).filter(Boolean),rows=discoveryVenues().filter(o=>{if((state.bookingOnly&&!o.booking_available)||(state.bookingFavoritesOnly&&!favorites.has(o.id))||(state.bookingCity&&discoverySearchText(o.city)!==state.bookingCity))return false;const fields=[o.name,o.city,o.address].filter(Boolean).join(' ');
+  function discoveryResults(query,{bookingOnly=state.bookingOnly}={}){const favorites=favoriteVenueIds(),normalized=discoverySearchText(query),terms=normalized.split(/\s+/).filter(Boolean),rows=discoveryVenues().filter(o=>{if((bookingOnly&&!o.booking_available)||(state.bookingFavoritesOnly&&!favorites.has(o.id))||(state.bookingCity&&discoverySearchText(o.city)!==state.bookingCity))return false;const fields=[o.name,o.city,o.address].filter(Boolean).join(' ');
       const haystack=discoverySearchText(fields);
       if(terms.every(term=>haystack.includes(term)))return true;
       // Also accept omitted apostrophes, e.g. "doro" for "D’Oro".
@@ -706,7 +706,7 @@ const GD = (() => {
   }
   function discoveryMapSearch(venue){const query=[venue.name,venue.address,venue.city].filter(v=>typeof v==='string'&&v.trim()).join(', ');return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(query+', Italia');}
   function bookingCatalogRows(query){const rows=discoveryResults(query),directory=discoveryPublicIndex(state.discoveryDirectory),favorites=favoriteVenueIds();if(!rows.length&&state.bookingCatalogUnavailable){
-      const hint=state.bookingOnly&&directory.size?' Disattiva «Solo prenotabili online» per cercare tra le schede pubbliche.':'';
+      const hint=state.bookingOnly&&directory.size&&discoveryResults(query,{bookingOnly:false}).length?' Disattiva «Solo prenotabili online» per cercare tra le schede pubbliche.':'';
       return notice('Impossibile caricare i ristoranti prenotabili. Premi Aggiorna per riprovare.'+hint,'alert');
     }if(!rows.length&&state.bookingFavoritesOnly){
       if(state.discoveryDirectoryUnavailable)return notice('Impossibile caricare tutti i locali. Premi Aggiorna per riprovare.','alert');
