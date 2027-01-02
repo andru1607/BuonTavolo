@@ -111,7 +111,7 @@ function run(source){
  input.isConnected=false;input.value='Detached';listeners.input();check(rebuilds===2&&searchState.bookingQuery==='Trattoria Verona','detached search cannot mutate active filters');input.isConnected=true;
 
  const status={textContent:''},focusCalls=[],search={value:'Garda',addEventListener:(k,f)=>listeners[k]=f,focus:o=>focusCalls.push(['search',o])},countNode={textContent:'2 ristoranti'},mapSummary={textContent:'1 di 1 risultati con posizione pubblica disponibile.'},
-   mapToggle={addEventListener:(event,handler)=>listeners[event]=handler},
+   mapToggle={setAttribute(name,value){this[name]=value;},addEventListener:(event,handler)=>listeners[event]=handler},
    resultList={innerHTML:'',querySelector:selector=>({
      '.gd-discovery-result-count strong':countNode,
      '.gd-discovery-map-summary':mapSummary
@@ -121,8 +121,10 @@ function run(source){
  bindMount();check(status.textContent==='2 ristoranti nei risultati caricati','screen reader receives only compact result count');
  search.value='Garda';listeners.input();check(status.textContent==='1 ristorante nei risultati caricati','search updates the separate status region');
  listeners.click();
+ check(mapToggle['aria-expanded']==='true','opening the map exposes its expanded state');
  check(status.textContent==='1 ristorante nei risultati caricati. '+mapSummary.textContent,'opening the map announces available positions');
  listeners.click();
+ check(mapToggle['aria-expanded']==='false','closing the map exposes its collapsed state');
  check(status.textContent==='1 ristorante nei risultati caricati','closing the map clears the position announcement');
  const previousSelector=resultList.querySelector;
  resultList.querySelector=selector=>selector==='.gd-discovery-partial'?{textContent:'Risultati parziali. Premi Aggiorna per riprovare.'}:previousSelector(selector);
