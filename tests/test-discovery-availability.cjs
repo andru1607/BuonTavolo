@@ -13,6 +13,12 @@ function run(source){
  state.discoveryDirectory=[{...a,name:'Locale QA 10'},{...b,name:'Locale QA 2'}];
  check(helpers.discoveryResults('Locale QA').map(row=>row.id).join(',')==='b,a',
    'equally relevant numbered venue names follow natural order');
+ const homonyms=[{...a,name:'Locale QA',city:'Verona'},{...b,name:'Locale QA',city:'Affi'}];
+ for (const pair of [homonyms,[...homonyms].reverse()]) {
+   state.discoveryDirectory=pair;
+   check(helpers.discoveryResults('Locale QA').map(row=>row.city).join(',')==='Affi,Verona',
+     'equally ranked homonyms sort by city regardless of directory order');
+ }
  state.discoveryDirectory=[a,b];state.bookingCatalog=[a];
  let html=render('');
  check(html.includes('Trattoría A')&&html.includes('Locale B'),'both public directory cards visible');
